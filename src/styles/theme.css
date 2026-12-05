@@ -23,7 +23,7 @@
  */
 
 :root {
-  --radius: 0.625rem; /* md = 8px (buttons, inputs), lg = 10px, xl = 14px (cards) */
+  --radius: 0.5rem; /* the radius scale is derived from this: sm 4px, md 6px, lg 8px (buttons, inputs), xl 12px (cards), 2xl 16px */
 
   /* Surfaces and text */
   --background: #f6f5f1;            /* warm canvas (page background) */
