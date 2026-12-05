@@ -1,3 +1,6 @@
+/* Brand theme tokens (shared with the marketing site). Tailwind utilities for them arrive with the Tailwind v4 upgrade. */
+@import "./styles/theme.css";
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;

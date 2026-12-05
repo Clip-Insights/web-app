@@ -1,0 +1,75 @@
+/*
+ * Clip Insights brand theme: design tokens for shadcn/ui.
+ *
+ * ONE SOURCE OF TRUTH, TWO COPIES. Keep this file identical in:
+ *   - clip-insights/main-site  app/theme.css
+ *   - clip-insights/web-app    src/styles/theme.css
+ * Change both copies in the same pass.
+ *
+ * This file only defines CSS variables, so it works in any setup. Each
+ * project maps them to Tailwind utilities (bg-primary, text-muted-foreground,
+ * border-border, ...) with its own `@theme inline` block.
+ *
+ * Token names follow shadcn/ui (https://ui.shadcn.com/docs/theming): each
+ * color has a background value and a `-foreground` value for text/icons on it.
+ * Light mode only for now; neither site has a dark mode yet.
+ *
+ * Contrast (WCAG 2.1), checked:
+ *   foreground on background ......... 14.3:1   muted-foreground on background . 5.3:1
+ *   primary-foreground on primary ..... 5.3:1    muted-foreground on muted ...... 5.0:1
+ *   secondary-foreground on secondary . 7.1:1    destructive-foreground on it ... 5.7:1
+ *   input border on card / background . 3.3 / 3.0:1 (non-text minimum is 3:1)
+ *   `border` is decorative (dividers, card edges) and is not meant to carry meaning.
+ */
+
+:root {
+  --radius: 0.625rem; /* md = 8px (buttons, inputs), lg = 10px, xl = 14px (cards) */
+
+  /* Surfaces and text */
+  --background: #f6f5f1;            /* warm canvas (page background) */
+  --foreground: #202331;            /* ink (default text) */
+  --card: #fffefa;                  /* paper (cards, panels) */
+  --card-foreground: #202331;
+  --popover: #fffefa;               /* menus, dropdowns, tooltips */
+  --popover-foreground: #202331;
+
+  /* Brand */
+  --primary: #4255ff;               /* brand blue: main buttons, links, active states */
+  --primary-foreground: #ffffff;
+  --primary-hover: #2d3cc1;         /* brand extension, not part of stock shadcn */
+  --secondary: #e9ecff;             /* soft blue: secondary buttons, highlights */
+  --secondary-foreground: #2d3cc1;
+
+  /* Supporting */
+  --muted: #eeede7;                 /* subdued surfaces (insets, skeletons) */
+  --muted-foreground: #626571;      /* secondary text, descriptions, placeholders */
+  --accent: #eeede7;                /* hover/selected background (menus, ghost buttons) */
+  --accent-foreground: #202331;
+  --destructive: #c42a2a;           /* errors, delete actions */
+  --destructive-foreground: #ffffff;
+
+  /* Lines and focus */
+  --border: #deded9;                /* dividers, card edges */
+  --input: #858da3;                 /* form control borders */
+  --ring: #4255ff;                  /* focus outline */
+
+  /* Charts: categorical order, assign in this order and never cycle.
+   * Validated for color-blind separation on the card surface. Slots 2-5 are
+   * below 3:1 contrast, so charts that use them need visible labels or a
+   * table view. */
+  --chart-1: #4255ff;               /* brand blue */
+  --chart-2: #f47230;               /* orange */
+  --chart-3: #00b894;               /* aqua */
+  --chart-4: #f2a600;               /* yellow */
+  --chart-5: #ee7fac;               /* magenta */
+
+  /* App sidebar */
+  --sidebar: #f6f5f1;
+  --sidebar-foreground: #202331;
+  --sidebar-primary: #4255ff;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #eeede7;
+  --sidebar-accent-foreground: #202331;
+  --sidebar-border: #deded9;
+  --sidebar-ring: #4255ff;
+}
