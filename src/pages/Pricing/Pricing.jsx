@@ -282,8 +282,8 @@ const Pricing = () => {
                 key={option}
                 aria-pressed={cycle === option}
                 onClick={() => setCycle(option)}
-                className={`min-h-11 rounded-full px-5 text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-auth-accent ${
-                  cycle === option ? 'bg-white shadow text-gray-900' : 'text-auth-muted'
+                className={`min-h-11 rounded-full px-5 text-sm font-medium transition-colors focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-auth-accent ${
+                  cycle === option ? 'bg-white shadow-sm text-gray-900' : 'text-auth-muted'
                 }`}
               >
                 {option === 'monthly' ? 'Monthly' : 'Annual'}
@@ -312,7 +312,7 @@ const Pricing = () => {
       )}
 
       {checkoutError && <div className="mb-6"><Notice tone="error">{checkoutError}</Notice></div>}
-      {activation.status !== 'idle' && <div className="mb-6"><Notice tone={activation.status === 'confirmed' ? 'success' : activation.status === 'error' ? 'error' : 'info'} action={['delayed', 'error'].includes(activation.status) && <div className="flex flex-wrap gap-4"><button type="button" onClick={activation.retry} className="min-h-11 rounded font-medium text-auth-accent">Check plan status</button><a href="https://clipinsights.org/contact" className="inline-flex min-h-11 items-center rounded text-auth-muted underline underline-offset-4">Contact support</a></div>}>{activation.status === 'checking' ? 'Payment received. We’re waiting for your plan to activate. You don’t need to pay again.' : activation.status === 'confirmed' ? 'Your plan is active. Your updated allowances are ready to use.' : activation.status === 'error' ? 'We couldn’t check your plan status. Check your connection and try again before making another payment.' : 'Your payment is taking a little longer to confirm. Check your plan status again in a moment, or contact support. Please don’t pay again.'}</Notice></div>}
+      {activation.status !== 'idle' && <div className="mb-6"><Notice tone={activation.status === 'confirmed' ? 'success' : activation.status === 'error' ? 'error' : 'info'} action={['delayed', 'error'].includes(activation.status) && <div className="flex flex-wrap gap-4"><button type="button" onClick={activation.retry} className="min-h-11 rounded-sm font-medium text-auth-accent">Check plan status</button><a href="https://clipinsights.org/contact" className="inline-flex min-h-11 items-center rounded-sm text-auth-muted underline underline-offset-4">Contact support</a></div>}>{activation.status === 'checking' ? 'Payment received. We’re waiting for your plan to activate. You don’t need to pay again.' : activation.status === 'confirmed' ? 'Your plan is active. Your updated allowances are ready to use.' : activation.status === 'error' ? 'We couldn’t check your plan status. Check your connection and try again before making another payment.' : 'Your payment is taking a little longer to confirm. Check your plan status again in a moment, or contact support. Please don’t pay again.'}</Notice></div>}
       {!plans && !error && <PricingSkeleton />}
       {(billingError || accountError) && !error && <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-auth-line bg-white p-4 text-sm text-auth-muted"><p>Some billing details couldn’t be loaded. Please retry before choosing a plan.</p><button type="button" onClick={() => setAttempt(value => value + 1)} className="min-h-11 rounded-lg border border-auth-line px-4 hover:bg-auth-panel">Retry billing</button></div>}
 

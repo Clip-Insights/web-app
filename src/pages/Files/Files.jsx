@@ -257,13 +257,13 @@ const Files = () => {
 
   return (
     <div className="mx-auto max-w-7xl">
-      <LibraryToolbar loading={loading} title={title} description="Your saved PDFs, ready for another look." count={sortedFiles.length} query={searchQuery} onQueryChange={setSearchQuery} sort={sortType} onSortChange={setSortType} sortOptions={sortOptions} action={<button disabled={uploading} aria-busy={uploading} onClick={handleUpload} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-auth-accent px-4 text-sm font-semibold text-white hover:bg-auth-hover disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-auth-accent"><Upload size={16} aria-hidden="true" />{uploading ? 'Uploading…' : 'Upload PDF'}</button>}>
-        {folder_id !== -1 && <Link to="/folders" className="mb-5 inline-block rounded text-sm text-auth-accent hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-auth-accent">← All folders</Link>}
+      <LibraryToolbar loading={loading} title={title} description="Your saved PDFs, ready for another look." count={sortedFiles.length} query={searchQuery} onQueryChange={setSearchQuery} sort={sortType} onSortChange={setSortType} sortOptions={sortOptions} action={<button disabled={uploading} aria-busy={uploading} onClick={handleUpload} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-auth-accent px-4 text-sm font-semibold text-white hover:bg-auth-hover disabled:opacity-60 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-auth-accent"><Upload size={16} aria-hidden="true" />{uploading ? 'Uploading…' : 'Upload PDF'}</button>}>
+        {folder_id !== -1 && <Link to="/folders" className="mb-5 inline-block rounded-sm text-sm text-auth-accent hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-auth-accent">← All folders</Link>}
       </LibraryToolbar>
       <input type="file" ref={fileInputRef} onChange={handleFileChange} accept=".pdf,application/pdf" className="hidden" />
 
       <p className="mb-4 text-xs text-auth-muted">PDF files{uploadLimits ? ` · Up to ${uploadLimits.max_file_size_mb} MB per file on your plan` : ' · Size and storage limits depend on your plan'}.</p>
-      {uploadError && <div className="mb-5"><Notice tone="error" action={<button type="button" onClick={handleUpload} className="min-h-11 rounded font-medium text-auth-accent">Choose a file</button>}>{uploadError}</Notice></div>}
+      {uploadError && <div className="mb-5"><Notice tone="error" action={<button type="button" onClick={handleUpload} className="min-h-11 rounded-sm font-medium text-auth-accent">Choose a file</button>}>{uploadError}</Notice></div>}
       {/* Library content */}
       {loadError ? <LibraryLoadError onRetry={() => setAttempt(value => value + 1)} unavailable={folder_id !== -1 && [400, 403, 404].includes(loadError)} /> : loading ? (
         <FileListSkeleton />

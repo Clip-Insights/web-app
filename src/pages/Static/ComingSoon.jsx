@@ -35,7 +35,7 @@ const ComingSoon = () => {
         </div>
 
         {/* Progress Bar */}
-        <div className="bg-white rounded-lg p-3 sm:p-4 md:p-6 shadow mb-4 sm:mb-6 mx-0">
+        <div className="bg-white rounded-lg p-3 sm:p-4 md:p-6 shadow-sm mb-4 sm:mb-6 mx-0">
           <div className="relative pt-1">
             <div className="flex items-center justify-between mb-1 sm:mb-2">
               <span className="text-sm sm:text-base md:text-lg font-semibold text-blue-600">
@@ -55,7 +55,7 @@ const ComingSoon = () => {
         </div>
 
         {/* Email Signup */}
-        <div className="bg-white rounded-lg p-3 sm:p-4 md:p-6 shadow">
+        <div className="bg-white rounded-lg p-3 sm:p-4 md:p-6 shadow-sm">
           <div className="mb-3 text-center">
             <span className="text-sm sm:text-base md:text-lg font-medium">
               Get notified when we launch
@@ -73,7 +73,7 @@ const ComingSoon = () => {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="Your email"
-                className="px-3 sm:px-4 py-2 border border-gray-300 rounded-lg sm:rounded-l-lg sm:rounded-r-none flex-grow focus:outline-none focus:ring-2 focus:ring-blue-500 text-xs sm:text-sm md:text-base"
+                className="px-3 sm:px-4 py-2 border border-gray-300 rounded-lg sm:rounded-l-lg sm:rounded-r-none grow focus:outline-hidden focus:ring-2 focus:ring-blue-500 text-xs sm:text-sm md:text-base"
                 required
               />
               <button

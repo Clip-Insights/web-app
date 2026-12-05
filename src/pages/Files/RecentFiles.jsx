@@ -161,7 +161,7 @@ const RecentFiles = () => {
                 <h2 className="text-lg font-semibold text-gray-900">Recently saved</h2>
                 <button
                     onClick={viewFilesPage}
-                    className="min-h-11 px-3 py-2 text-auth-accent rounded-lg flex items-center justify-center gap-2 hover:bg-white transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-auth-accent"
+                    className="min-h-11 px-3 py-2 text-auth-accent rounded-lg flex items-center justify-center gap-2 hover:bg-white transition-colors focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-auth-accent"
                 >
                     <span>All files</span>
                     <ArrowRight size={16} aria-hidden="true" />

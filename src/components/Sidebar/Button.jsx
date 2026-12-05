@@ -4,7 +4,7 @@ const Button = ({ icon, text, active, onClick }) => {
       type="button"
       className={`flex items-center gap-3 ml-9 px-4 py-3 cursor-pointer transition-colors ${
         active ? "text-customPrimary" : "text-gray-700"
-      } focus:outline-none`}
+      } focus:outline-hidden`}
       onClick={onClick}
     >
       {/* Always render the icon div with the same dimensions */}

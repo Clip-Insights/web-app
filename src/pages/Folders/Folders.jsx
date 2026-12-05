@@ -186,7 +186,7 @@ const Folders = () => {
 
   return (
     <div className="mx-auto w-full max-w-7xl">
-      <LibraryToolbar loading={loading} title="Folders" description="A little structure for everything you’re learning." count={sortedFolders.length} query={searchQuery} onQueryChange={setSearchQuery} sort={sortType} onSortChange={setSortType} sortOptions={sortOptions} action={<button onClick={() => setShowCreateFolderModal(true)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-auth-accent px-4 text-sm font-semibold text-white hover:bg-auth-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-auth-accent"><FolderPlus size={17} aria-hidden="true" />New folder</button>} />
+      <LibraryToolbar loading={loading} title="Folders" description="A little structure for everything you’re learning." count={sortedFolders.length} query={searchQuery} onQueryChange={setSearchQuery} sort={sortType} onSortChange={setSortType} sortOptions={sortOptions} action={<button onClick={() => setShowCreateFolderModal(true)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-auth-accent px-4 text-sm font-semibold text-white hover:bg-auth-hover focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-auth-accent"><FolderPlus size={17} aria-hidden="true" />New folder</button>} />
 
       {/* Folders Grid with loading state handling similar to RecentFiles */}
       {loadError ? <LibraryLoadError onRetry={() => setAttempt(value => value + 1)} /> : loading ? (
@@ -236,7 +236,7 @@ const Folders = () => {
                 onChange={(e) => setNewFolderName(e.target.value)}
                 autoFocus
                 placeholder="For example, Machine learning"
-                className="min-h-12 w-full rounded-lg border border-auth-field px-4 text-sm focus:border-auth-accent focus:outline-none focus:ring-2 focus:ring-auth-accent/20"
+                className="min-h-12 w-full rounded-lg border border-auth-field px-4 text-sm focus:border-auth-accent focus:outline-hidden focus:ring-2 focus:ring-auth-accent/20"
               />
             </div>
 
@@ -248,13 +248,13 @@ const Folders = () => {
                   setShowCreateFolderModal(false);
                   setNewFolderName("");
                 }}
-                className="min-h-11 rounded-lg border border-auth-line px-4 text-sm font-medium text-auth-ink hover:bg-auth-panel focus-visible:outline focus-visible:outline-2 focus-visible:outline-auth-accent"
+                className="min-h-11 rounded-lg border border-auth-line px-4 text-sm font-medium text-auth-ink hover:bg-auth-panel focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-auth-accent"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="min-h-11 rounded-lg bg-auth-accent px-4 text-sm font-semibold text-white hover:bg-auth-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-auth-accent disabled:opacity-50"
+                className="min-h-11 rounded-lg bg-auth-accent px-4 text-sm font-semibold text-white hover:bg-auth-hover focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-auth-accent disabled:opacity-50"
                 disabled={creating || !newFolderName.trim()}
               >
                 {creating ? 'Creating…' : 'Create'}

@@ -80,7 +80,7 @@
 //         <button
 //           onClick={toggleMenu}
 //           aria-label="Toggle menu"
-//           className="text-gray-600 focus:outline-none hover:text-gray-900 transition-colors duration-200"
+//           className="text-gray-600 focus:outline-hidden hover:text-gray-900 transition-colors duration-200"
 //         >
 //           <svg
 //             className="h-6 w-6"
@@ -237,7 +237,7 @@
 //       role="navigation"
 //     >
 //       {/* Logo */}
-//       <div className="flex-shrink-0">
+//       <div className="shrink-0">
 //         <Logo />
 //       </div>
 
@@ -278,7 +278,7 @@
 //         <button
 //           onClick={toggleMenu}
 //           aria-label="Toggle menu"
-//           className="text-gray-600 focus:outline-none hover:text-gray-900 transition-colors duration-200"
+//           className="text-gray-600 focus:outline-hidden hover:text-gray-900 transition-colors duration-200"
 //         >
 //           <svg
 //             className="h-6 w-6"

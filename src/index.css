@@ -1,8 +1,47 @@
 /* Brand theme tokens (shared with the marketing site). Tailwind utilities for them arrive with the Tailwind v4 upgrade. */
-@import "./styles/theme.css";
+@import './styles/theme.css' layer(base);
 
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
-.Toastify__toast { @apply rounded-xl border border-auth-line bg-white font-primary text-sm text-auth-ink shadow-sm; }
+@import 'tailwindcss';
+
+@theme {
+  --width-fill-available: -webkit-fill-available;
+
+  --min-height-92vh: 92vh;
+
+  --color-auth-ink: #26283b;
+  --color-auth-muted: #606478;
+  --color-auth-subtle: #b7bac3;
+  --color-auth-line: #dfe2ed;
+  --color-auth-field: #858da3;
+  --color-auth-panel: #f6f5f1;
+  --color-auth-accent: #4255ff;
+  --color-auth-hover: #3343dc;
+  --color-auth-olive: #e6eadc;
+
+  --color-customPrimary: #3e4ffd;
+  --color-customPrimaryHover: #3947e9;
+  --color-customPrimaryDark: #4255aa;
+
+  --font-primary: Inter, ui-sans-serif, system-ui;
+}
+
+/*
+  The default border color has changed to `currentcolor` in Tailwind CSS v4,
+  so we've added these compatibility styles to make sure everything still
+  looks the same as it did with Tailwind CSS v3.
+
+  If we ever want to remove these styles, we need to add an explicit border
+  color utility to any element that depends on these defaults.
+*/
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-gray-200, currentcolor);
+  }
+}
+
+.Toastify__toast { @apply rounded-xl border border-auth-line bg-white font-primary text-sm text-auth-ink shadow-xs; }
 .Toastify__close-button { @apply min-h-11 min-w-11 text-auth-muted; }

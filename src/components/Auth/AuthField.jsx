@@ -15,10 +15,10 @@ export default function AuthField({ label, hint, type = 'text', id, ...inputProp
           type={isPassword && visible ? 'text' : type}
           required
           aria-describedby={hint ? `${id}-hint` : undefined}
-          className={`min-h-12 w-full rounded-lg border !border-auth-field bg-white px-4 text-base text-auth-ink outline-none transition-colors placeholder:text-auth-muted hover:!border-auth-muted focus:!border-auth-accent focus:ring-2 focus:ring-auth-accent/20 disabled:bg-auth-panel ${isPassword ? 'pr-12' : ''}`}
+          className={`min-h-12 w-full rounded-lg border border-auth-field! bg-white px-4 text-base text-auth-ink outline-hidden transition-colors placeholder:text-auth-muted hover:border-auth-muted! focus:border-auth-accent! focus:ring-2 focus:ring-auth-accent/20 disabled:bg-auth-panel ${isPassword ? 'pr-12' : ''}`}
         />
         {isPassword && (
-          <button type="button" aria-label={`${visible ? 'Hide' : 'Show'} ${label.toLowerCase()}`} aria-pressed={visible} onClick={() => setVisible(!visible)} className="absolute right-0 top-0 flex h-12 w-12 items-center justify-center rounded-lg text-auth-muted hover:text-auth-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-auth-accent">
+          <button type="button" aria-label={`${visible ? 'Hide' : 'Show'} ${label.toLowerCase()}`} aria-pressed={visible} onClick={() => setVisible(!visible)} className="absolute right-0 top-0 flex h-12 w-12 items-center justify-center rounded-lg text-auth-muted hover:text-auth-ink focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-auth-accent">
             {visible ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
           </button>
         )}

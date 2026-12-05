@@ -20,7 +20,7 @@ export default function GetStarted() {
           <p className="text-xs font-semibold uppercase tracking-widest text-auth-muted">Start beside the video</p>
           <h2 id="extension-heading" className="mt-4 text-2xl font-semibold leading-tight tracking-tight">Your learning workspace,<br />right where you watch.</h2>
           <p className="mt-4 max-w-md text-sm leading-6 text-auth-muted">Take notes, capture screenshots, and use AI to explore the available transcript without losing your place.</p>
-          <a href={storeUrl} target="_blank" rel="noopener noreferrer" className="mt-6 inline-flex min-h-11 items-center gap-3 rounded-lg bg-auth-accent px-4 text-sm font-semibold text-white hover:bg-auth-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-auth-accent">Get the Chrome extension<ArrowUpRight size={16} aria-hidden="true" /></a>
+          <a href={storeUrl} target="_blank" rel="noopener noreferrer" className="mt-6 inline-flex min-h-11 items-center gap-3 rounded-lg bg-auth-accent px-4 text-sm font-semibold text-white hover:bg-auth-hover focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-auth-accent">Get the Chrome extension<ArrowUpRight size={16} aria-hidden="true" /></a>
           <p className="mt-3 text-xs leading-5 text-auth-muted">Already installed? Open a YouTube video to begin.</p>
         </div>
         <div className="overflow-hidden rounded-lg bg-auth-ink">
@@ -37,8 +37,8 @@ export default function GetStarted() {
       </section>
 
       <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-auth-line pt-6">
-        <Link to="/files" className="inline-flex min-h-11 items-center gap-2 rounded text-sm font-medium text-auth-accent hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-auth-accent">Open your files<ArrowRight size={16} aria-hidden="true" /></Link>
-        <a href="https://youtu.be/qP1heQSfVUA" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded text-sm text-auth-muted hover:text-auth-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-auth-accent"><Play size={15} aria-hidden="true" />Watch the walkthrough<ArrowUpRight size={14} aria-hidden="true" /></a>
+        <Link to="/files" className="inline-flex min-h-11 items-center gap-2 rounded-sm text-sm font-medium text-auth-accent hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-auth-accent">Open your files<ArrowRight size={16} aria-hidden="true" /></Link>
+        <a href="https://youtu.be/qP1heQSfVUA" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-sm text-sm text-auth-muted hover:text-auth-ink focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-auth-accent"><Play size={15} aria-hidden="true" />Watch the walkthrough<ArrowUpRight size={14} aria-hidden="true" /></a>
       </div>
       <p className="mt-4 max-w-2xl text-xs leading-5 text-auth-muted">AI features require sign-in, internet access, and an available transcript. Local notes stay in your browser; upload an exported PDF to save it to your account.</p>
     </div>

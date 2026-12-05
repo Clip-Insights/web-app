@@ -35,10 +35,10 @@ export default function FileCard({ file, onRename, onDelete, onMove, folders = [
     }} className={`group transition-colors ${selection?.checked ? 'bg-blue-50' : 'hover:bg-auth-panel/60'}`}>
       {selection && <td className="border-t border-auth-line pl-1.5 align-middle"><SelectionCheckbox label={`Select ${file.name}`} checked={selection.checked} disabled={selection.disabled} onClick={(event) => selection.onSelect(file.id, event)} /></td>}
       <td className="border-t border-auth-line px-4 py-3 align-middle sm:px-5">
-        <a href={file.path} target="_blank" rel="noopener noreferrer" aria-label={`Open ${file.name}`} className="flex min-w-0 items-center gap-3 rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-auth-accent">
+        <a href={file.path} target="_blank" rel="noopener noreferrer" aria-label={`Open ${file.name}`} className="flex min-w-0 items-center gap-3 rounded-md focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-auth-accent">
           <FileTypeIcon name={file.name} />
           <span className="min-w-0">
-            <h2 className="line-clamp-2 break-words text-sm font-medium leading-5 text-auth-ink group-hover:text-auth-accent" title={file.name}>{name}</h2>
+            <h2 className="line-clamp-2 wrap-break-word text-sm font-medium leading-5 text-auth-ink group-hover:text-auth-accent" title={file.name}>{name}</h2>
             <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs tabular-nums text-auth-muted">
               {hasFolder ? (foldersLoading && !folderName ? <span role="status" aria-label="Loading folder name"><Skeleton className="h-3 w-24" /></span> : <span className="inline-flex min-w-0 items-center gap-1.5" title={folderName ? `Folder: ${folderName}` : 'Folder name unavailable'}><Folder size={12} className="shrink-0" aria-hidden="true" /><span className="max-w-48 truncate">{folderName || (foldersError ? 'Folder unavailable' : 'In a folder')}</span></span>) : <span className="text-auth-subtle">No folder</span>}
               {compact && size && <span>{size}</span>}

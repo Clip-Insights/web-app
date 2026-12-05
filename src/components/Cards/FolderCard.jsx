@@ -13,10 +13,10 @@ export default function FolderCard({ folderName, itemCount = 0, size = 0, onRena
         { label: 'Rename', onClick: () => setRenaming(true) },
         { label: 'Delete', destructive: true, onClick: async () => { setDeleting(true); try { await onDelete(folderName); } finally { setDeleting(false); } } },
       ]} />
-      <button type="button" disabled={deleting} aria-busy={deleting} onClick={onClick} className="flex min-h-20 w-full items-center gap-3 rounded-xl py-4 pl-4 pr-14 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-auth-accent">
+      <button type="button" disabled={deleting} aria-busy={deleting} onClick={onClick} className="flex min-h-20 w-full items-center gap-3 rounded-xl py-4 pl-4 pr-14 text-left focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-auth-accent">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-auth-panel text-auth-accent"><Folder size={23} strokeWidth={1.5} aria-hidden="true" /></span>
         <span className="min-w-0">
-          <h2 className="line-clamp-2 break-words text-sm font-medium leading-5 text-auth-ink" title={folderName}>{folderName}</h2>
+          <h2 className="line-clamp-2 wrap-break-word text-sm font-medium leading-5 text-auth-ink" title={folderName}>{folderName}</h2>
           <span className="mt-1 block text-xs tabular-nums text-auth-muted">{deleting ? <span role="status">Deleting…</span> : <>{itemCount} {itemCount === 1 ? 'file' : 'files'}<span className="mx-2">·</span>{(size / 1024 / 1024).toFixed(1)} MB</>}</span>
         </span>
       </button>

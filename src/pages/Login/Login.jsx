@@ -112,9 +112,9 @@ const Login = () => {
           <AuthField label="Email address" id="email" type="email" autoComplete="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
           <AuthField label="Password" id="password" type="password" autoComplete="current-password" placeholder="Enter your password" value={password} onChange={(e) => setPassword(e.target.value)} />
           <div className="flex justify-end">
-            <Link to="/reset-password" className="rounded text-sm text-auth-muted underline-offset-4 hover:text-auth-accent hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-auth-accent">Forgot password?</Link>
+            <Link to="/reset-password" className="rounded-sm text-sm text-auth-muted underline-offset-4 hover:text-auth-accent hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-auth-accent">Forgot password?</Link>
           </div>
-          <button type="submit" disabled={loading} aria-busy={loading} className="flex min-h-12 w-full items-center justify-center gap-3 rounded-lg bg-auth-accent px-4 text-sm font-semibold text-white transition-colors hover:bg-auth-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-auth-accent disabled:cursor-wait disabled:opacity-60">
+          <button type="submit" disabled={loading} aria-busy={loading} className="flex min-h-12 w-full items-center justify-center gap-3 rounded-lg bg-auth-accent px-4 text-sm font-semibold text-white transition-colors hover:bg-auth-hover focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-auth-accent disabled:cursor-wait disabled:opacity-60">
             {loading ? <><LoaderCircle size={18} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />Signing in…</> : <>Sign in<ArrowRight size={18} aria-hidden="true" /></>}
           </button>
         </fieldset>
@@ -123,7 +123,7 @@ const Login = () => {
       <div className="flex min-h-11 justify-center">
         <GoogleLogin size="large" shape="rectangular" text="continue_with" width="256" onSuccess={handleGoogleLogin} onError={() => handleError("Google login failed")} />
       </div>
-      <p className="mt-8 text-center text-sm text-auth-muted">New to Clip Insights? <Link to={withPlanSelection("/signup", selection)} className="rounded font-semibold text-auth-accent underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-auth-accent">Create an account</Link></p>
+      <p className="mt-8 text-center text-sm text-auth-muted">New to Clip Insights? <Link to={withPlanSelection("/signup", selection)} className="rounded-sm font-semibold text-auth-accent underline-offset-4 hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-auth-accent">Create an account</Link></p>
 
     </AuthLayout>
   );

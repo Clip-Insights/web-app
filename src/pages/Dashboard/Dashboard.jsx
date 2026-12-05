@@ -44,7 +44,7 @@ const Dashboard = () => {
           {profile.status === 'loading' ? <span className="ml-2 inline-block align-middle" role="status" aria-label="Loading your name"><Skeleton className="h-7 w-24" /></span> : name ? `, ${name.split(" ")[0]}` : ""}
         </h1>
         <p className="text-sm text-auth-muted mt-1">{today}</p>
-        {profile.status === 'error' && <button type="button" onClick={profile.retry} className="mt-2 min-h-11 rounded text-sm text-auth-muted underline underline-offset-4">Your profile couldn’t load. Try again</button>}
+        {profile.status === 'error' && <button type="button" onClick={profile.retry} className="mt-2 min-h-11 rounded-sm text-sm text-auth-muted underline underline-offset-4">Your profile couldn’t load. Try again</button>}
       </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
