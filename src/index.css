@@ -62,4 +62,8 @@
   body {
     @apply bg-background text-foreground;
   }
+  /* clip, not hidden: hidden would make #root a scroll container and break sticky headers. */
+  #root {
+    @apply w-full overflow-x-clip;
+  }
 }

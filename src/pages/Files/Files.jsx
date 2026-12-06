@@ -11,7 +11,7 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader } from "@/components
 import FileList from "../../components/Cards/FileList";
 import Alert from "../../components/Cards/Alert";
 import { getApiUrl } from "../../services/apiService";
-import { useAuth } from "../../context/AuthContext";
+import { useAuth } from "../../context/useAuth";
 import LibraryToolbar from "../../components/Cards/LibraryToolbar";
 import { Link } from "react-router-dom";
 import { useParams } from 'react-router-dom';

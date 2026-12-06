@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import Settings from './Settings';
 import { fetchProfile } from '../../services/accountService';
 import { fetchMyPlan } from '../../services/planService';
-vi.mock('../../context/AuthContext', () => ({useAuth: () => ({authRequest: request})}));
+vi.mock('../../context/useAuth', () => ({useAuth: () => ({authRequest: request})}));
 const request = vi.fn();
 vi.mock('../../services/accountService', () => ({fetchProfile: vi.fn()}));
 vi.mock('../../services/planService', () => ({fetchMyPlan: vi.fn(),formatStorage: value => `${value} MB`}));

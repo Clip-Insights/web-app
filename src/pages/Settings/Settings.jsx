@@ -2,7 +2,7 @@ import { ProfileSkeleton, PlanDetailsSkeleton } from '../../components/Loading/S
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, ArrowUpRight } from 'lucide-react';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../../context/useAuth';
 import { Button } from '@/components/ui/button';
 import { fetchProfile } from '../../services/accountService';
 import { fetchMyPlan, formatStorage } from '../../services/planService';

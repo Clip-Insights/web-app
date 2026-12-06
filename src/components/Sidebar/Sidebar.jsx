@@ -1,6 +1,6 @@
 import { NavLink, useNavigate } from 'react-router-dom';
 import { LayoutDashboard, Files, Folder, BookOpen, CreditCard, LogOut, CircleHelp, ArrowUpRight, X } from 'lucide-react';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../../context/useAuth';
 import { Button } from '@/components/ui/button';
 import {
   Sidebar as SidebarRoot,

@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import Dashboard from './Dashboard';
 import { fetchMyPlan } from '../../services/planService';
 const request = vi.fn();
-vi.mock('../../context/AuthContext',()=>({useAuth:()=>({authRequest:request})}));
+vi.mock('../../context/useAuth',()=>({useAuth:()=>({authRequest:request})}));
 vi.mock('../../services/planService',()=>({fetchMyPlan:vi.fn(),formatResetTime:()=>null}));
 vi.mock('../Files/RecentFiles',()=>({default:()=>null}));
 beforeEach(()=>{

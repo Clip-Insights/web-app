@@ -1,6 +1,6 @@
 import { UsageSkeleton, StorageSkeleton, Skeleton } from '../../components/Loading/Skeletons';
 import { useCallback } from "react";
-import { useAuth } from "../../context/AuthContext";
+import { useAuth } from "../../context/useAuth";
 import { getApiUrl } from "../../services/apiService";
 import StorageCard from "../../components/Dashboard/StorageCard";
 import UsagePanel from "../../components/Dashboard/UsagePanel";

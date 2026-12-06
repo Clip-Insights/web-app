@@ -7,7 +7,7 @@ import { toast } from 'sonner';
 import Notice from '../../components/Feedback/Notice';
 import usePlanActivation from '../../hooks/usePlanActivation';
 import { Check, NotebookPen, Sparkles } from 'lucide-react';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../../context/useAuth';
 import { fetchMyPlan, fetchPlans, formatStorage } from '../../services/planService';
 import {
   cancelSubscription,

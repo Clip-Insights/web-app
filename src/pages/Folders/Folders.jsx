@@ -10,7 +10,7 @@ import FolderCard from "../../components/Cards/FolderCard";
 import Alert from "../../components/Cards/Alert";
 import LibraryDialog from "../../components/Cards/LibraryDialog";
 import LibraryToolbar from "../../components/Cards/LibraryToolbar";
-import { useAuth } from "../../context/AuthContext";
+import { useAuth } from "../../context/useAuth";
 import { getApiUrl } from "../../services/apiService";
 import { useNavigate } from "react-router-dom";
 

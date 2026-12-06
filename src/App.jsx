@@ -1,6 +1,5 @@
 import { RouterProvider } from 'react-router-dom'
 import router from './routes/routes.jsx'
-import './App.css'
 // Inter in every weight the UI uses (normal, medium, semibold, bold). Without
 // 500, `font-medium` text silently falls back to 400.
 import "@fontsource/inter/400.css";

@@ -4,7 +4,7 @@ import Sidebar from '../components/Sidebar/Sidebar';
 import { SidebarProvider } from '@/components/ui/sidebar';
 import Header from '../components/Header/Header';
 import routeMeta from '../utils/routeMeta';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/useAuth';
 import { fetchMyPlan } from '../services/planService';
 
 function MainLayout() {

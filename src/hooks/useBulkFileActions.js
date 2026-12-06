@@ -1,4 +1,4 @@
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/useAuth';
 import { applyFileOperation } from '../services/fileService';
 
 export default function useBulkFileActions(setFiles, currentFolderId = -1) {

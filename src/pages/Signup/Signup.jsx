@@ -6,7 +6,7 @@ import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import AuthLayout from "../../components/Auth/AuthLayout";
 import AuthField from "../../components/Auth/AuthField";
 import { getApiUrl } from "../../services/apiService";
-import { useAuth } from "../../context/AuthContext";
+import { useAuth } from "../../context/useAuth";
 import { GoogleLogin } from "@react-oauth/google";
 
 const Signup = () => {

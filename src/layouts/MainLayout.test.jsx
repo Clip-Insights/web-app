@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import MainLayout from './MainLayout';
 
 const logout = vi.fn();
-vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ isAuthenticated: true, authRequest: vi.fn(), logout }) }));
+vi.mock('../context/useAuth', () => ({ useAuth: () => ({ isAuthenticated: true, authRequest: vi.fn(), logout }) }));
 vi.mock('../services/planService', () => ({ fetchMyPlan: vi.fn().mockResolvedValue({ plan: { name: 'Free' } }) }));
 
 function renderAt(path) {

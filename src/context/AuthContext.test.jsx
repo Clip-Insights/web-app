@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useState } from 'react';
 import axios from 'axios';
-import { AuthProvider, useAuth } from './AuthContext';
+import { AuthProvider } from './AuthContext';
+import { useAuth } from './useAuth';
 import { encryptToken } from '../services/apiService';
 vi.mock('axios', () => ({ default: Object.assign(vi.fn(), { post: vi.fn() }) }));
 function Probe() {
