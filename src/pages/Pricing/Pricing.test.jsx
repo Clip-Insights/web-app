@@ -56,7 +56,7 @@ describe('pricing catalogue', () => {
   fetchBillingCatalog.mockResolvedValue([{plan_slug:'pro',annual_price_usd:90,paddle_price_id_monthly:'pri_month'}]);
   render(<MemoryRouter><Pricing /></MemoryRouter>);
   expect(await screen.findByRole('button',{name:'Upgrade to Pro'})).toBeTruthy();
-  fireEvent.click(screen.getByRole('button',{name:'Annual billing'}));
+  fireEvent.click(screen.getByRole('radio',{name:'Annual billing'}));
   expect(screen.getByText(/Save 25%/)).toBeTruthy();
   expect(screen.getByRole('button',{name:'Coming soon'}).disabled).toBe(true);
   expect(screen.queryByText(/2 months free/)).toBeNull();

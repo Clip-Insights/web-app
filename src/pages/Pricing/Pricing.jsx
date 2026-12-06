@@ -16,6 +16,9 @@ import {
   fetchSubscription,
 } from '../../services/billingService';
 import { openCheckout } from '../../services/paddle';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 
 /**
  * Every number on this page is fetched from the backend plan catalogue —
@@ -68,19 +71,10 @@ function PlanCard({
 
   return (
     <div
-      className={`relative flex flex-col rounded-xl bg-white p-6 sm:p-8 ${
-        highlighted
-          ? 'border border-primary'
-          : 'border border-border'
-      }`}
+      className={`relative flex flex-col rounded-xl bg-card p-6 ring-1 sm:p-8 ${highlighted ? 'ring-primary' : 'ring-foreground/10'}`}
     >
       {highlighted && (
-        <span
-          className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-primary text-xs font-semibold text-white"
-
-        >
-          For regular learners
-        </span>
+        <Badge className="absolute -top-3 left-1/2 h-6 -translate-x-1/2 px-3 font-semibold">For regular learners</Badge>
       )}
 
       <span className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">{plan.name}</span>
@@ -96,53 +90,44 @@ function PlanCard({
       <p className="mt-2 text-sm text-muted-foreground min-h-[40px]">{plan.description}</p>
 
       <div className="mt-4 mb-6">
-        {detailsLoading ? <div role="status" aria-label={`Loading ${plan.name} plan options`}><Skeleton className="h-11 w-full rounded-lg" /></div> : accountError ? <button disabled className="min-h-11 w-full rounded-lg bg-background text-sm text-muted-foreground">Plan status unavailable</button> : isCurrent ? (
+        {detailsLoading ? <div role="status" aria-label={`Loading ${plan.name} plan options`}><Skeleton className="h-11 w-full rounded-lg" /></div> : accountError ? <Button disabled variant="secondary" className="w-full bg-muted text-muted-foreground">Plan status unavailable</Button> : isCurrent ? (
           <div>
-            <span className="block w-full text-center py-2.5 rounded-lg border border-primary text-primary font-medium text-sm">
+            <span className="flex h-11 w-full items-center justify-center rounded-lg border border-primary text-sm font-medium text-primary">
               Your current plan
             </span>
             {isPaid && subscription?.status === 'active' && !subscription?.cancel_at_period_end && (
-              <button
+              <Button
+                variant="link"
                 onClick={onCancel}
                 disabled={cancelBusy || checkoutPending}
-                className="mt-2 w-full text-center text-xs text-muted-foreground hover:text-red-500 underline"
+                className="mt-2 h-auto min-h-11 w-full text-xs whitespace-normal text-muted-foreground underline hover:text-destructive"
               >
                 {cancelBusy ? 'Cancelling…' : 'Cancel subscription (keeps access until period end)'}
-              </button>
+              </Button>
             )}
             {isPaid && subscription?.cancel_at_period_end && (
-              <p className="mt-2 text-xs text-center text-amber-600">
+              <p className="mt-2 text-center text-xs text-amber-700">
                 Ends {new Date(subscription.current_period_end).toLocaleDateString()} — will not renew
               </p>
             )}
           </div>
         ) : purchasable ? (
-          <button
+          <Button
             onClick={() => onUpgrade(plan)}
             disabled={busy || cancelBusy || checkoutPending}
-            className={`block w-full py-2.5 rounded-lg font-medium text-sm transition-colors text-white ${
-              busy
-                ? 'bg-gray-300 cursor-wait'
-                : 'bg-primary hover:bg-primary-hover'
-            }`}
+            aria-busy={busy}
+            className="w-full disabled:cursor-wait"
           >
             {busy ? 'Opening checkout…' : selected ? (isAuthenticated ? 'Continue to checkout' : 'Sign in to continue') : `Upgrade to ${plan.name}`}
-          </button>
+          </Button>
         ) : isPaid ? (
-          <button
-            disabled
-            title={PAID_CTA_NOTE}
-            className="block w-full py-2.5 rounded-lg bg-gray-200 text-muted-foreground font-medium text-sm cursor-not-allowed"
-          >
+          <Button disabled variant="secondary" title={PAID_CTA_NOTE} className="w-full bg-muted text-muted-foreground">
             Coming soon
-          </button>
+          </Button>
         ) : (
-          <Link
-            to="/signup"
-            className="block w-full text-center py-2.5 rounded-lg bg-primary hover:bg-primary-hover text-white font-medium text-sm transition-colors"
-          >
-            {isAuthenticated ? 'Included with your account' : 'Create free account'}
-          </Link>
+          <Button asChild className="w-full">
+            <Link to="/signup">{isAuthenticated ? 'Included with your account' : 'Create free account'}</Link>
+          </Button>
         )}
       </div>
 
@@ -276,23 +261,16 @@ const Pricing = () => {
         </p></div>
 
         {catalogLoading ? <div role="status" aria-label="Loading billing options"><Skeleton className="h-12 w-48 rounded-full" /></div> : hasPurchases && (
-          <div className="inline-flex w-fit shrink-0 items-center rounded-full border border-border bg-background p-1">
+          // Single choice, so Radix exposes the options as radio buttons. Ignore the
+          // empty value it sends when the active option is clicked again.
+          <ToggleGroup type="single" spacing={1} aria-label="Billing period" value={cycle} onValueChange={(value) => { if (value) setCycle(value); }} className="shrink-0 rounded-full border bg-background p-1">
             {['monthly', 'annual'].map((option) => (
-              <button
-                key={option}
-                aria-pressed={cycle === option}
-                onClick={() => setCycle(option)}
-                className={`min-h-11 rounded-full px-5 text-sm font-medium transition-colors focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring ${
-                  cycle === option ? 'bg-white shadow-sm text-gray-900' : 'text-muted-foreground'
-                }`}
-              >
+              <ToggleGroupItem key={option} value={option} className="h-11 rounded-full px-5 font-medium text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-sm">
                 {option === 'monthly' ? 'Monthly' : 'Annual'}
-                {option === 'annual' && (
-                  <span className="sr-only">billing</span>
-                )}
-              </button>
+                {option === 'annual' && <span className="sr-only">billing</span>}
+              </ToggleGroupItem>
             ))}
-          </div>
+          </ToggleGroup>
         )}
       </div>
 
@@ -302,19 +280,14 @@ const Pricing = () => {
       {error && (
         <div className="text-center py-16">
           <p className="text-muted-foreground">Plans couldn&apos;t be loaded. Check your connection and try again.</p>
-          <button
-            onClick={() => setAttempt(value => value + 1)}
-            className="mt-4 px-4 py-2 rounded-lg bg-primary hover:bg-primary-hover text-white text-sm font-medium"
-          >
-            Retry
-          </button>
+          <Button onClick={() => setAttempt(value => value + 1)} className="mt-4">Retry</Button>
         </div>
       )}
 
       {checkoutError && <div className="mb-6"><Notice tone="error">{checkoutError}</Notice></div>}
-      {activation.status !== 'idle' && <div className="mb-6"><Notice tone={activation.status === 'confirmed' ? 'success' : activation.status === 'error' ? 'error' : 'info'} action={['delayed', 'error'].includes(activation.status) && <div className="flex flex-wrap gap-4"><button type="button" onClick={activation.retry} className="min-h-11 rounded-sm font-medium text-primary">Check plan status</button><a href="https://clipinsights.org/contact" className="inline-flex min-h-11 items-center rounded-sm text-muted-foreground underline underline-offset-4">Contact support</a></div>}>{activation.status === 'checking' ? 'Payment received. We’re waiting for your plan to activate. You don’t need to pay again.' : activation.status === 'confirmed' ? 'Your plan is active. Your updated allowances are ready to use.' : activation.status === 'error' ? 'We couldn’t check your plan status. Check your connection and try again before making another payment.' : 'Your payment is taking a little longer to confirm. Check your plan status again in a moment, or contact support. Please don’t pay again.'}</Notice></div>}
+      {activation.status !== 'idle' && <div className="mb-6"><Notice tone={activation.status === 'confirmed' ? 'success' : activation.status === 'error' ? 'error' : 'info'} action={['delayed', 'error'].includes(activation.status) && <div className="flex flex-wrap gap-4"><Button variant="link" onClick={activation.retry} className="h-11 px-0">Check plan status</Button><a href="https://clipinsights.org/contact" className="inline-flex min-h-11 items-center rounded-sm text-muted-foreground underline underline-offset-4">Contact support</a></div>}>{activation.status === 'checking' ? 'Payment received. We’re waiting for your plan to activate. You don’t need to pay again.' : activation.status === 'confirmed' ? 'Your plan is active. Your updated allowances are ready to use.' : activation.status === 'error' ? 'We couldn’t check your plan status. Check your connection and try again before making another payment.' : 'Your payment is taking a little longer to confirm. Check your plan status again in a moment, or contact support. Please don’t pay again.'}</Notice></div>}
       {!plans && !error && <PricingSkeleton />}
-      {(billingError || accountError) && !error && <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-white p-4 text-sm text-muted-foreground"><p>Some billing details couldn’t be loaded. Please retry before choosing a plan.</p><button type="button" onClick={() => setAttempt(value => value + 1)} className="min-h-11 rounded-lg border border-border px-4 hover:bg-background">Retry billing</button></div>}
+      {(billingError || accountError) && !error && <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-card p-4 text-sm text-muted-foreground ring-1 ring-foreground/10"><p>Some billing details couldn’t be loaded. Please retry before choosing a plan.</p><Button variant="outline" onClick={() => setAttempt(value => value + 1)}>Retry billing</Button></div>}
 
       {plans && (
         <>
@@ -344,9 +317,9 @@ const Pricing = () => {
           <p className="mt-4 text-xs leading-5 text-muted-foreground">AI allowances reset on a rolling 24-hour window. Prices are in USD.</p>
 
           {guest && !selectedPlan && (
-            <div className="mt-6 rounded-xl border border-border bg-white p-6 flex flex-col sm:flex-row items-start sm:items-center gap-4">
-              <div className="w-10 h-10 rounded-lg bg-blue-50 flex items-center justify-center shrink-0">
-                <NotebookPen className="w-5 h-5 text-primary" />
+            <div className="mt-6 rounded-xl bg-card p-6 ring-1 ring-foreground/10 flex flex-col sm:flex-row items-start sm:items-center gap-4">
+              <div className="w-10 h-10 rounded-lg bg-secondary flex items-center justify-center shrink-0">
+                <NotebookPen className="w-5 h-5 text-primary" aria-hidden="true" />
               </div>
               <div className="flex-1">
                 <h2 className="text-sm font-semibold text-foreground">Just browsing? No account needed.</h2>
@@ -357,13 +330,9 @@ const Pricing = () => {
                 </p>
               </div>
               {!isAuthenticated && (
-                <Link
-                  to="/signup"
-                  className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:text-primary-hover whitespace-nowrap"
-                >
-                  <Sparkles className="w-4 h-4" />
-                  Unlock AI free
-                </Link>
+                <Button asChild variant="ghost" className="text-primary hover:bg-secondary hover:text-primary-hover">
+                  <Link to="/signup"><Sparkles aria-hidden="true" />Unlock AI free</Link>
+                </Button>
               )}
             </div>
           )}

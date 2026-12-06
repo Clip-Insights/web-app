@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { ArrowUpRight, ArrowRight, ScanLine, FileText, Folder, Play } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 
 const storeUrl = 'https://chromewebstore.google.com/detail/clip-insights/ccgechmifoecebnimnccgahnoklklilj';
 const steps = [
@@ -15,12 +16,12 @@ export default function GetStarted() {
       <h1 className="text-3xl font-semibold tracking-tight text-foreground">Make your next video worth keeping.</h1>
       <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">Capture with the extension. Keep your exported study material here. A few small steps connect the two.</p>
 
-      <section aria-labelledby="extension-heading" className="mt-6 grid items-center gap-8 rounded-xl border border-border bg-white p-6 lg:grid-cols-2 lg:p-8">
+      <section aria-labelledby="extension-heading" className="mt-6 grid items-center gap-8 rounded-xl bg-card p-6 ring-1 ring-foreground/10 lg:grid-cols-2 lg:p-8">
         <div>
           <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Start beside the video</p>
           <h2 id="extension-heading" className="mt-4 text-2xl font-semibold leading-tight tracking-tight">Your learning workspace,<br />right where you watch.</h2>
           <p className="mt-4 max-w-md text-sm leading-6 text-muted-foreground">Take notes, capture screenshots, and use AI to explore the available transcript without losing your place.</p>
-          <a href={storeUrl} target="_blank" rel="noopener noreferrer" className="mt-6 inline-flex min-h-11 items-center gap-3 rounded-lg bg-primary px-4 text-sm font-semibold text-white hover:bg-primary-hover focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">Get the Chrome extension<ArrowUpRight size={16} aria-hidden="true" /></a>
+          <Button asChild className="mt-6 gap-3 font-semibold"><a href={storeUrl} target="_blank" rel="noopener noreferrer">Get the Chrome extension<ArrowUpRight aria-hidden="true" /></a></Button>
           <p className="mt-3 text-xs leading-5 text-muted-foreground">Already installed? Open a YouTube video to begin.</p>
         </div>
         <div className="overflow-hidden rounded-lg bg-foreground">
@@ -37,8 +38,8 @@ export default function GetStarted() {
       </section>
 
       <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-border pt-6">
-        <Link to="/files" className="inline-flex min-h-11 items-center gap-2 rounded-sm text-sm font-medium text-primary hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring">Open your files<ArrowRight size={16} aria-hidden="true" /></Link>
-        <a href="https://youtu.be/qP1heQSfVUA" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-sm text-sm text-muted-foreground hover:text-foreground focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring"><Play size={15} aria-hidden="true" />Watch the walkthrough<ArrowUpRight size={14} aria-hidden="true" /></a>
+        <Button asChild variant="link" className="px-0"><Link to="/files">Open your files<ArrowRight aria-hidden="true" /></Link></Button>
+        <Button asChild variant="link" className="px-0 text-muted-foreground hover:text-foreground hover:no-underline"><a href="https://youtu.be/qP1heQSfVUA" target="_blank" rel="noopener noreferrer"><Play aria-hidden="true" />Watch the walkthrough<ArrowUpRight className="size-3.5" aria-hidden="true" /></a></Button>
       </div>
       <p className="mt-4 max-w-2xl text-xs leading-5 text-muted-foreground">AI features require sign-in, internet access, and an available transcript. Local notes stay in your browser; upload an exported PDF to save it to your account.</p>
     </div>
