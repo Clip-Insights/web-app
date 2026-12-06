@@ -7,10 +7,12 @@ import FileList from '../../components/Cards/FileList'
 import Alert from '../../components/Cards/Alert'
 import { getApiUrl } from '../../services/apiService'
 import { useAuth } from '../../context/AuthContext'
-import { useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
+import { FolderPlus } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia } from '@/components/ui/empty'
 
 const RecentFiles = () => {
-    const navigate = useNavigate()
     const { authRequest } = useAuth()
     const [files, setFiles] = useState([])
     const bulkAction = useBulkFileActions(setFiles);
@@ -149,23 +151,15 @@ const RecentFiles = () => {
         }
     }
 
-    const viewFilesPage = () => {
-        navigate('/files')
-    }
-
     return (
         // Sized by the parent (Dashboard) container so the section aligns
         // with the cards above instead of centering itself independently.
         <div className="w-full mt-8">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 sm:mb-6 gap-3">
-                <h2 className="text-lg font-semibold text-gray-900">Recently saved</h2>
-                <button
-                    onClick={viewFilesPage}
-                    className="min-h-11 px-3 py-2 text-auth-accent rounded-lg flex items-center justify-center gap-2 hover:bg-white transition-colors focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-auth-accent"
-                >
-                    <span>All files</span>
-                    <ArrowRight size={16} aria-hidden="true" />
-                </button>
+                <h2 className="text-lg font-semibold">Recently saved</h2>
+                <Button asChild variant="ghost" className="px-3 text-primary hover:bg-card hover:text-primary">
+                    <Link to="/files">All files<ArrowRight aria-hidden="true" /></Link>
+                </Button>
             </div>
 
             {loadError ? <LibraryLoadError onRetry={fetchRecentFiles} /> : loading ? (
@@ -175,14 +169,12 @@ const RecentFiles = () => {
             ) : null}
 
             {!loading && !loadError && files.length === 0 && (
-                <div className="flex flex-col items-center justify-center py-8 sm:py-12 text-gray-500">
-                    <div className="mb-3">
-                        <svg className="h-12 w-12 text-gray-300" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M9 13h6m-3-3v6m-9 1V7a2 2 0 012-2h6l2 2h6a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" />
-                        </svg>
-                    </div>
-                    <p className="text-center">No recent files found.</p>
-                </div>
+                <Empty className="py-8 sm:py-12">
+                    <EmptyHeader>
+                        <EmptyMedia variant="icon" className="size-12 rounded-xl"><FolderPlus className="size-6" strokeWidth={1.5} aria-hidden="true" /></EmptyMedia>
+                        <EmptyDescription>No recent files found.</EmptyDescription>
+                    </EmptyHeader>
+                </Empty>
             )}
 
             {/* Fixed position alert for better visibility on all screen sizes */}

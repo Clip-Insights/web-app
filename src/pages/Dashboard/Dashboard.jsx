@@ -9,6 +9,7 @@ import { fetchMyPlan } from "../../services/planService";
 
 import useAsyncResource from '../../hooks/useAsyncResource';
 import ResourceError from '../../components/Feedback/ResourceError';
+import { Button } from '@/components/ui/button';
 
 const greetingForNow = () => {
   const hour = new Date().getHours();
@@ -39,12 +40,12 @@ const Dashboard = () => {
   return (
     <div className="max-w-7xl mx-auto">
       <div className="mb-6">
-        <h1 className="text-3xl font-semibold tracking-tight text-auth-ink">
+        <h1 className="text-3xl font-semibold tracking-tight">
           {greetingForNow()}
           {profile.status === 'loading' ? <span className="ml-2 inline-block align-middle" role="status" aria-label="Loading your name"><Skeleton className="h-7 w-24" /></span> : name ? `, ${name.split(" ")[0]}` : ""}
         </h1>
-        <p className="text-sm text-auth-muted mt-1">{today}</p>
-        {profile.status === 'error' && <button type="button" onClick={profile.retry} className="mt-2 min-h-11 rounded-sm text-sm text-auth-muted underline underline-offset-4">Your profile couldn’t load. Try again</button>}
+        <p className="mt-1 text-sm text-muted-foreground">{today}</p>
+        {profile.status === 'error' && <Button variant="link" onClick={profile.retry} className="mt-2 px-0 text-muted-foreground underline">Your profile couldn’t load. Try again</Button>}
       </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">

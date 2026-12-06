@@ -1,6 +1,10 @@
+import PropTypes from 'prop-types';
 import { ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { formatResetTime } from '../../services/planService';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Progress } from '@/components/ui/progress';
 
 const USAGE_ROWS = [
   { key: 'summary', label: 'Summaries + key points' },
@@ -9,9 +13,9 @@ const USAGE_ROWS = [
 
 // Meter color carries state: brand while fine, amber when running low, red when spent.
 const meterColor = (fraction) => {
-  if (fraction >= 1) return 'bg-red-500';
+  if (fraction >= 1) return 'bg-destructive';
   if (fraction >= 0.8) return 'bg-amber-500';
-  return 'bg-customPrimary';
+  return 'bg-primary';
 };
 
 const Meter = ({ label, used, limit, resetsAt }) => {
@@ -21,19 +25,14 @@ const Meter = ({ label, used, limit, resetsAt }) => {
   const resetPhrase = fraction >= 1 && resetsAt ? formatResetTime(resetsAt) : null;
   return (
     <div>
-      <div className="flex justify-between items-baseline mb-1.5">
-        <span className="text-sm text-gray-600">{label}</span>
-        <span className="text-sm font-semibold text-gray-900 tabular-nums">
-          {used}<span className="font-normal text-gray-400"> / {limit}</span>
+      <div className="mb-1.5 flex items-baseline justify-between">
+        <span className="text-sm text-muted-foreground">{label}</span>
+        <span className="text-sm font-semibold tabular-nums">
+          {used}<span className="font-normal text-muted-foreground"> / {limit}</span>
         </span>
       </div>
-      <div className="w-full h-2 bg-gray-100 rounded-full">
-        <div
-          className={`h-full rounded-full transition-[width] duration-500 ${meterColor(fraction)}`}
-          style={{ width: `${fraction * 100}%` }}
-        />
-      </div>
-      {resetPhrase && <p className="text-xs text-gray-400 mt-1.5">Resets {resetPhrase}</p>}
+      <Progress value={fraction * 100} aria-label={label} aria-valuetext={`${used} of ${limit} used`} className="h-2" indicatorClassName={meterColor(fraction)} />
+      {resetPhrase && <p className="mt-1.5 text-xs text-muted-foreground">Resets {resetPhrase}</p>}
     </div>
   );
 };
@@ -43,15 +42,13 @@ const UsagePanel = ({ planName, usage }) => {
   if (!usage) return null;
 
   return (
-    <section className="h-full bg-white border border-gray-200 rounded-2xl p-6 flex flex-col">
+    <section className="flex h-full flex-col rounded-2xl bg-card p-6 ring-1 ring-foreground/10">
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h2 className="text-sm font-semibold text-gray-700">Today's AI usage</h2>
-          <p className="text-xs text-gray-400 mt-0.5">Limits reset on a rolling 24-hour window</p>
+          <h2 className="text-sm font-semibold">Today’s AI usage</h2>
+          <p className="mt-0.5 text-xs text-muted-foreground">Limits reset on a rolling 24-hour window</p>
         </div>
-        <span className="shrink-0 px-2.5 py-1 rounded-full bg-indigo-50 text-customPrimary text-xs font-semibold">
-          {planName}
-        </span>
+        <Badge variant="secondary" className="h-6 shrink-0 px-2.5 font-semibold">{planName}</Badge>
       </div>
 
       <div className="flex-1 flex flex-col justify-center space-y-6">
@@ -62,14 +59,16 @@ const UsagePanel = ({ planName, usage }) => {
         })}
       </div>
 
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-auth-line pt-4">
-        <div><p className="text-sm font-medium text-auth-ink">More room to learn</p><p className="mt-1 text-xs text-auth-muted">Explore plans with higher AI limits.</p></div>
-        <Link to="/pricing" className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-auth-line px-4 text-sm font-medium text-auth-ink transition-colors hover:border-auth-accent hover:text-auth-accent focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-auth-accent">
-          Compare plans<ArrowRight size={16} aria-hidden="true" />
-        </Link>
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+        <div><p className="text-sm font-medium">More room to learn</p><p className="mt-1 text-xs text-muted-foreground">Explore plans with higher AI limits.</p></div>
+<Button asChild variant="outline"><Link to="/pricing">Compare plans<ArrowRight aria-hidden="true" /></Link></Button>
       </div>
     </section>
   );
 };
+
+const usageRow = PropTypes.shape({ used: PropTypes.number.isRequired, limit: PropTypes.number.isRequired, resets_at: PropTypes.string });
+Meter.propTypes = { label: PropTypes.string.isRequired, used: PropTypes.number.isRequired, limit: PropTypes.number.isRequired, resetsAt: PropTypes.string };
+UsagePanel.propTypes = { planName: PropTypes.string.isRequired, usage: PropTypes.objectOf(usageRow) };
 
 export default UsagePanel;

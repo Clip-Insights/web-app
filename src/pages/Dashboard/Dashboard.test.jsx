@@ -17,7 +17,10 @@ describe('dashboard recovery',()=>{
   render(<MemoryRouter><Dashboard/></MemoryRouter>);
   await screen.findByRole('heading',{name:'Usage information couldn’t load'});
   fireEvent.click(screen.getByRole('button',{name:'Try again'}));
-  await screen.findByRole('heading',{name:"Today's AI usage"});
+  await screen.findByRole('heading',{name:'Today’s AI usage'});
+  const chat = screen.getByRole('progressbar',{name:'Chat messages'});
+  expect(chat.getAttribute('aria-valuenow')).toBe('10');
+  expect(chat.getAttribute('aria-valuetext')).toBe('2 of 20 used');
   expect(request).toHaveBeenCalledTimes(2);
   expect(fetchMyPlan).toHaveBeenCalledTimes(2);
  });

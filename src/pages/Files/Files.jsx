@@ -6,6 +6,8 @@ import useBulkFileActions from '../../hooks/useBulkFileActions';
 import LibraryLoadError from "../../components/Cards/LibraryLoadError";
 import { useState, useRef, useEffect, useCallback } from "react";
 import { Upload } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import FileList from "../../components/Cards/FileList";
 import Alert from "../../components/Cards/Alert";
 import { getApiUrl } from "../../services/apiService";
@@ -257,13 +259,13 @@ const Files = () => {
 
   return (
     <div className="mx-auto max-w-7xl">
-      <LibraryToolbar loading={loading} title={title} description="Your saved PDFs, ready for another look." count={sortedFiles.length} query={searchQuery} onQueryChange={setSearchQuery} sort={sortType} onSortChange={setSortType} sortOptions={sortOptions} action={<button disabled={uploading} aria-busy={uploading} onClick={handleUpload} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-auth-accent px-4 text-sm font-semibold text-white hover:bg-auth-hover disabled:opacity-60 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-auth-accent"><Upload size={16} aria-hidden="true" />{uploading ? 'Uploading…' : 'Upload PDF'}</button>}>
-        {folder_id !== -1 && <Link to="/folders" className="mb-5 inline-block rounded-sm text-sm text-auth-accent hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-auth-accent">← All folders</Link>}
+      <LibraryToolbar loading={loading} title={title} description="Your saved PDFs, ready for another look." count={sortedFiles.length} query={searchQuery} onQueryChange={setSearchQuery} sort={sortType} onSortChange={setSortType} sortOptions={sortOptions} action={<Button disabled={uploading} aria-busy={uploading} onClick={handleUpload} className="font-semibold"><Upload aria-hidden="true" />{uploading ? 'Uploading…' : 'Upload PDF'}</Button>}>
+        {folder_id !== -1 && <Button asChild variant="link" className="mb-5 h-auto px-0"><Link to="/folders">← All folders</Link></Button>}
       </LibraryToolbar>
       <input type="file" ref={fileInputRef} onChange={handleFileChange} accept=".pdf,application/pdf" className="hidden" />
 
-      <p className="mb-4 text-xs text-auth-muted">PDF files{uploadLimits ? ` · Up to ${uploadLimits.max_file_size_mb} MB per file on your plan` : ' · Size and storage limits depend on your plan'}.</p>
-      {uploadError && <div className="mb-5"><Notice tone="error" action={<button type="button" onClick={handleUpload} className="min-h-11 rounded-sm font-medium text-auth-accent">Choose a file</button>}>{uploadError}</Notice></div>}
+      <p className="mb-4 text-xs text-muted-foreground">PDF files{uploadLimits ? ` · Up to ${uploadLimits.max_file_size_mb} MB per file on your plan` : ' · Size and storage limits depend on your plan'}.</p>
+      {uploadError && <div className="mb-5"><Notice tone="error" action={<Button variant="link" onClick={handleUpload} className="h-11 px-0">Choose a file</Button>}>{uploadError}</Notice></div>}
       {/* Library content */}
       {loadError ? <LibraryLoadError onRetry={() => setAttempt(value => value + 1)} unavailable={folder_id !== -1 && [400, 403, 404].includes(loadError)} /> : loading ? (
         <FileListSkeleton />
@@ -272,11 +274,13 @@ const Files = () => {
           {sortedFiles.length > 0 && <FileList onBulkAction={bulkAction} key={`${folder_id}:${searchQuery}:${sortType}`} files={sortedFiles} label={title} onRename={handleRename} onDelete={handleDelete} onMove={handleMove} folders={folders} foldersLoading={foldersLoading} foldersError={foldersError} onRetryFolders={fetchFolders} />}
 
           {sortedFiles.length === 0 && (
-            <div className="text-center py-8 sm:py-12 text-gray-500">
-              <h2 className="text-lg font-semibold text-auth-ink">{searchQuery ? 'No matching files' : 'Your next study session starts here'}</h2>
-              <p className="mx-auto mt-3 max-w-sm text-sm leading-6">{searchQuery ? 'Try another name, or clear your search.' : 'Upload a PDF from Clip Insights to keep your screenshots, notes, and insights together.'}</p>
-              <button onClick={searchQuery ? () => setSearchQuery('') : handleUpload} className="mt-5 min-h-11 rounded-lg border border-auth-line bg-white px-4 text-sm font-medium text-auth-ink hover:bg-auth-panel">{searchQuery ? 'Clear search' : 'Upload your first PDF'}</button>
-            </div>
+            <Empty className="py-8 sm:py-12">
+              <EmptyHeader>
+                <h2 data-slot="empty-title" className="text-lg font-semibold tracking-tight">{searchQuery ? 'No matching files' : 'Your next study session starts here'}</h2>
+                <EmptyDescription>{searchQuery ? 'Try another name, or clear your search.' : 'Upload a PDF from Clip Insights to keep your screenshots, notes, and insights together.'}</EmptyDescription>
+              </EmptyHeader>
+              <EmptyContent><Button variant="outline" onClick={searchQuery ? () => setSearchQuery('') : handleUpload}>{searchQuery ? 'Clear search' : 'Upload your first PDF'}</Button></EmptyContent>
+            </Empty>
           )}
         </>
       )}
