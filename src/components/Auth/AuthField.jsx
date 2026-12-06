@@ -1,30 +1,33 @@
 import { useState } from 'react';
 import PropTypes from 'prop-types';
 import { Eye, EyeOff } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Field, FieldDescription, FieldLabel } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
 
 export default function AuthField({ label, hint, type = 'text', id, ...inputProps }) {
   const [visible, setVisible] = useState(false);
   const isPassword = type === 'password';
   return (
-    <div>
-      <label htmlFor={id} className="mb-2 block text-sm font-semibold">{label}</label>
+    <Field>
+      <FieldLabel htmlFor={id} className="font-semibold">{label}</FieldLabel>
       <div className="relative">
-        <input
+        <Input
           {...inputProps}
           id={id}
           type={isPassword && visible ? 'text' : type}
           required
           aria-describedby={hint ? `${id}-hint` : undefined}
-          className={`min-h-12 w-full rounded-lg border !border-auth-field bg-white px-4 text-base text-auth-ink outline-none transition-colors placeholder:text-auth-muted hover:!border-auth-muted focus:!border-auth-accent focus:ring-2 focus:ring-auth-accent/20 disabled:bg-auth-panel ${isPassword ? 'pr-12' : ''}`}
+          className={`h-12 px-4 md:text-base ${isPassword ? 'pr-12' : ''}`}
         />
         {isPassword && (
-          <button type="button" aria-label={`${visible ? 'Hide' : 'Show'} ${label.toLowerCase()}`} aria-pressed={visible} onClick={() => setVisible(!visible)} className="absolute right-0 top-0 flex h-12 w-12 items-center justify-center rounded-lg text-auth-muted hover:text-auth-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-auth-accent">
-            {visible ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
-          </button>
+          <Button type="button" variant="ghost" size="icon" aria-label={`${visible ? 'Hide' : 'Show'} ${label.toLowerCase()}`} aria-pressed={visible} onClick={() => setVisible(!visible)} className="absolute right-0.5 top-0.5 text-muted-foreground hover:bg-transparent">
+            {visible ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+          </Button>
         )}
       </div>
-      {hint && <p id={`${id}-hint`} className="mt-2 text-xs leading-5 text-auth-muted">{hint}</p>}
-    </div>
+      {hint && <FieldDescription id={`${id}-hint`} className="text-xs leading-5">{hint}</FieldDescription>}
+    </Field>
   );
 }
 

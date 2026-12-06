@@ -2,7 +2,8 @@ import { ProfileSkeleton, PlanDetailsSkeleton } from '../../components/Loading/S
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, ArrowUpRight } from 'lucide-react';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../../context/useAuth';
+import { Button } from '@/components/ui/button';
 import { fetchProfile } from '../../services/accountService';
 import { fetchMyPlan, formatStorage } from '../../services/planService';
 
@@ -23,25 +24,26 @@ export default function Settings() {
       .catch(() => { if (!cancelled) setPlan({status: 'error', data: null}); });
     return () => { cancelled = true; };
   }, [authRequest, attempt]);
-  const actionClass = 'inline-flex min-h-11 items-center gap-2 rounded-lg border border-auth-line px-4 text-sm font-medium text-auth-ink hover:border-auth-accent hover:text-auth-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-auth-accent';
+  // Sections share the card surface used across the app.
+  const card = 'rounded-xl bg-card p-6 ring-1 ring-foreground/10';
   return <div className="mx-auto max-w-4xl">
-    <h1 className="text-2xl font-semibold tracking-tight text-auth-ink sm:text-3xl">Account settings</h1>
-    <p className="mt-2 text-sm text-auth-muted">Your account, security, and plan in one place.</p>
+    <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Account settings</h1>
+    <p className="mt-2 text-sm text-muted-foreground">Your account, security, and plan in one place.</p>
     <div className="mt-6 space-y-4">
-      {(profile.status === 'error' || plan.status === 'error') && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-auth-line bg-white p-5"><p className="text-sm text-auth-muted">Some account details couldn’t be loaded.</p><button type="button" onClick={() => setAttempt(value => value + 1)} className={actionClass}>Retry</button></div>}
-      <section className="rounded-xl border border-auth-line bg-white p-6" aria-labelledby="profile-heading">
+      {(profile.status === 'error' || plan.status === 'error') && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-card p-5 ring-1 ring-foreground/10"><p className="text-sm text-muted-foreground">Some account details couldn’t be loaded.</p><Button variant="outline" onClick={() => setAttempt(value => value + 1)}>Retry</Button></div>}
+      <section className={card} aria-labelledby="profile-heading">
         <h2 id="profile-heading" className="text-base font-semibold">Profile</h2>
-        {profile.status === 'loading' ? <ProfileSkeleton /> : <dl className="mt-5 grid gap-5 text-sm sm:grid-cols-2"><div><dt className="text-xs text-auth-muted">Name</dt><dd className="mt-1 break-words">{profile.data?.name || 'Unavailable'}</dd></div><div><dt className="text-xs text-auth-muted">Email address</dt><dd className="mt-1 break-words">{profile.data?.email || 'Unavailable'}</dd></div></dl>}
+        {profile.status === 'loading' ? <ProfileSkeleton /> : <dl className="mt-5 grid gap-5 text-sm sm:grid-cols-2"><div><dt className="text-xs text-muted-foreground">Name</dt><dd className="mt-1 wrap-break-word">{profile.data?.name || 'Unavailable'}</dd></div><div><dt className="text-xs text-muted-foreground">Email address</dt><dd className="mt-1 wrap-break-word">{profile.data?.email || 'Unavailable'}</dd></div></dl>}
       </section>
-      <section className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-auth-line bg-white p-6" aria-labelledby="security-heading">
-        <div><h2 id="security-heading" className="text-base font-semibold">Security</h2><p className="mt-2 text-sm text-auth-muted">Request an email to reset your password.</p></div><Link to="/reset-password" className={actionClass}>Reset password<ArrowRight size={16} aria-hidden="true" /></Link>
+      <section className={`${card} flex flex-wrap items-center justify-between gap-4`} aria-labelledby="security-heading">
+        <div><h2 id="security-heading" className="text-base font-semibold">Security</h2><p className="mt-2 text-sm text-muted-foreground">Request an email to reset your password.</p></div><Button asChild variant="outline"><Link to="/reset-password">Reset password<ArrowRight aria-hidden="true" /></Link></Button>
       </section>
-      <section className="rounded-xl border border-auth-line bg-white p-6" aria-labelledby="plan-heading">
-        <div className="flex flex-wrap items-center justify-between gap-4"><div><h2 id="plan-heading" className="text-base font-semibold">Plan and usage</h2><p className="mt-2 text-sm text-auth-muted">{plan.status === 'loading' ? '' : plan.data ? `${plan.data.name} plan` : 'Plan unavailable'}</p></div><Link to="/pricing" className={actionClass}>Plans & billing<ArrowRight size={16} aria-hidden="true" /></Link></div>
-        {plan.status === 'loading' ? <PlanDetailsSkeleton /> : plan.data && <dl className="mt-5 grid gap-5 border-t border-auth-line pt-5 text-sm sm:grid-cols-3"><div><dt className="text-xs text-auth-muted">Summaries + key points</dt><dd className="mt-1">{plan.data.daily_summaries} / 24 hours</dd></div><div><dt className="text-xs text-auth-muted">Chat messages</dt><dd className="mt-1">{plan.data.daily_chat_messages} / 24 hours</dd></div><div><dt className="text-xs text-auth-muted">Cloud storage</dt><dd className="mt-1">{formatStorage(plan.data.storage_limit_mb)}</dd></div></dl>}
-        <Link to="/" className="mt-5 inline-flex min-h-11 items-center gap-2 text-sm text-auth-accent hover:underline">View current usage<ArrowRight size={16} aria-hidden="true" /></Link>
+      <section className={card} aria-labelledby="plan-heading">
+        <div className="flex flex-wrap items-center justify-between gap-4"><div><h2 id="plan-heading" className="text-base font-semibold">Plan and usage</h2><p className="mt-2 text-sm text-muted-foreground">{plan.status === 'loading' ? '' : plan.data ? `${plan.data.name} plan` : 'Plan unavailable'}</p></div><Button asChild variant="outline"><Link to="/pricing">Plans & billing<ArrowRight aria-hidden="true" /></Link></Button></div>
+        {plan.status === 'loading' ? <PlanDetailsSkeleton /> : plan.data && <dl className="mt-5 grid gap-5 border-t border-border pt-5 text-sm sm:grid-cols-3"><div><dt className="text-xs text-muted-foreground">Summaries + key points</dt><dd className="mt-1">{plan.data.daily_summaries} / 24 hours</dd></div><div><dt className="text-xs text-muted-foreground">Chat messages</dt><dd className="mt-1">{plan.data.daily_chat_messages} / 24 hours</dd></div><div><dt className="text-xs text-muted-foreground">Cloud storage</dt><dd className="mt-1">{formatStorage(plan.data.storage_limit_mb)}</dd></div></dl>}
+        <Button asChild variant="link" className="mt-5 px-0"><Link to="/">View current usage<ArrowRight aria-hidden="true" /></Link></Button>
       </section>
-      <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-auth-muted">{[['Help & support','contact'],['Privacy policy','privacy']].map(([label,path]) => <a key={path} href={`https://clipinsights.org/${path}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded hover:text-auth-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-auth-accent">{label}<ArrowUpRight size={14} aria-hidden="true" /></a>)}</div>
+      <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted-foreground">{[['Help & support','contact'],['Privacy policy','privacy']].map(([label,path]) => <a key={path} href={`https://clipinsights.org/${path}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-sm outline-none hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50">{label}<ArrowUpRight size={14} aria-hidden="true" /></a>)}</div>
     </div>
   </div>;
 }

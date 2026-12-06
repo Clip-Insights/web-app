@@ -6,6 +6,8 @@ import MovePopup from './MovePopup';
 import PropTypes from 'prop-types';
 import FileCard from './FileCard';
 import SelectionCheckbox from './SelectionCheckbox';
+import { Button } from '@/components/ui/button';
+import { Table, TableBody, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 export default function FileList({ files, compact = false, label = 'Saved files', onBulkAction, ...actions }) {
   const { selected, select, setIds, clear } = useFileSelection(files);
@@ -26,46 +28,49 @@ export default function FileList({ files, compact = false, label = 'Saved files'
   };
   return (
     <section aria-label={label} onKeyDown={(event) => {
-      if (!selectable || busy || event.target.closest('input, select, textarea, dialog')) return;
+      // Shortcuts apply to the list itself, not to fields or to menus/dialogs rendered in portals.
+      if (!selectable || busy || !event.currentTarget.contains(event.target) || event.target.closest('input, select, textarea')) return;
       if (event.key === 'Escape') clear();
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'a') { event.preventDefault(); setIds(files.map(file => file.id)); }
     }}>
-      {selectable && selected.length > 0 && <div className="mb-3 flex min-h-11 flex-wrap items-center gap-2 text-xs text-auth-muted">
+      {selectable && selected.length > 0 && <div className="mb-3 flex min-h-11 flex-wrap items-center gap-2 text-xs text-muted-foreground">
         <span className="mr-2">{selected.length} selected</span>
-          <button type="button" disabled={busy} onClick={() => setDialog('move')} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-auth-line bg-white px-3 text-sm text-auth-ink hover:bg-auth-panel disabled:opacity-50"><FolderInput size={16} />Move</button>
-          <button type="button" disabled={busy} onClick={() => setDialog('delete')} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-auth-line bg-white px-3 text-sm text-red-700 hover:bg-red-50 disabled:opacity-50"><Trash2 size={16} />Delete</button>
-          <button type="button" disabled={busy} onClick={clear} aria-label="Clear selection" className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-auth-panel"><X size={16} /></button>
+        <Button type="button" variant="outline" disabled={busy} onClick={() => setDialog('move')}><FolderInput aria-hidden="true" />Move</Button>
+        <Button type="button" variant="outline" disabled={busy} onClick={() => setDialog('delete')} className="text-destructive hover:bg-destructive/10 hover:text-destructive"><Trash2 aria-hidden="true" />Delete</Button>
+        <Button type="button" variant="ghost" size="icon" disabled={busy} onClick={clear} aria-label="Clear selection"><X aria-hidden="true" /></Button>
         {busy && <span role="status">Updating files…</span>}
       </div>}
-      {feedback && <p role="status" className="mb-3 text-sm text-auth-muted">{feedback}</p>}
-    <div className="rounded-xl border border-auth-line bg-white">
-      <table aria-label={label} className="w-full table-fixed border-separate border-spacing-0 text-left">
-        <colgroup>
-          {selectable && <col className="w-14" />}
-          <col />
-          <col className="hidden w-36 md:table-column" />
-          {!compact && <col className="hidden w-24 sm:table-column" />}
-          <col className="w-14" />
-        </colgroup>
-        <thead className="text-xs font-medium text-auth-muted">
-          <tr>
-            {selectable && <th scope="col" className="pl-1.5"><SelectionCheckbox label="Select all visible files" checked={files.length > 0 && selected.length === files.length} mixed={selected.length > 0 && selected.length < files.length} disabled={busy} onChange={() => selected.length === files.length ? clear() : setIds(files.map(file => file.id))} /></th>}
-            <th scope="col" className="px-4 py-3 font-medium sm:px-5">Name</th>
-            <th scope="col" className="hidden w-36 px-3 py-3 font-medium md:table-cell">Date saved</th>
-            {!compact && <th scope="col" className="hidden w-24 px-3 py-3 text-right font-medium sm:table-cell">Size</th>}
-            <th scope="col" className="w-14"><span className="sr-only">Actions</span></th>
-          </tr>
-        </thead>
-        <tbody>
-          {files.map(file => <FileCard key={file.id} file={file} compact={compact} selection={selectable ? { checked: selected.includes(file.id), onSelect: select, disabled: busy } : undefined} {...actions} />)}
-        </tbody>
-      </table>
-    </div>
-    {dialog === 'move' && <MovePopup foldersLoading={actions.foldersLoading} foldersError={actions.foldersError} onRetryFolders={actions.onRetryFolders} folders={actions.folders || []} onSelect={(id) => run('move', id)} onCancel={() => setDialog(null)} isLoading={busy} />}
-    {dialog === 'delete' && <LibraryDialog title={`Delete ${selected.length} ${selected.length === 1 ? 'file' : 'files'}?`} onClose={() => setDialog(null)} busy={busy}>
-      <p className="text-sm leading-6 text-auth-muted">This permanently deletes the selected files from your account.</p>
-      <div className="mt-6 flex justify-end gap-3"><button type="button" disabled={busy} onClick={() => setDialog(null)} className="min-h-11 rounded-lg border border-auth-line px-4 text-sm">Cancel</button><button type="button" disabled={busy} onClick={() => run('delete')} className="min-h-11 rounded-lg bg-red-700 px-4 text-sm font-semibold text-white disabled:opacity-50">{busy ? 'Deleting…' : 'Delete files'}</button></div>
-    </LibraryDialog>}
+      {feedback && <p role="status" className="mb-3 text-sm text-muted-foreground">{feedback}</p>}
+      <div className="overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10">
+        <Table aria-label={label} className="table-fixed">
+          <colgroup>
+            {selectable && <col className="w-14" />}
+            <col />
+            <col className="hidden w-36 md:table-column" />
+            {!compact && <col className="hidden w-24 sm:table-column" />}
+            <col className="w-14" />
+          </colgroup>
+          <TableHeader className="text-xs text-muted-foreground">
+            <TableRow className="hover:bg-transparent">
+              {selectable && <TableHead scope="col" className="h-11 p-0 pl-1.5"><SelectionCheckbox label="Select all visible files" checked={files.length > 0 && selected.length === files.length} mixed={selected.length > 0 && selected.length < files.length} disabled={busy} onChange={() => selected.length === files.length ? clear() : setIds(files.map(file => file.id))} /></TableHead>}
+              <TableHead scope="col" className="h-11 px-4 text-muted-foreground sm:px-5">Name</TableHead>
+              <TableHead scope="col" className="hidden h-11 w-36 px-3 text-muted-foreground md:table-cell">Date saved</TableHead>
+              {!compact && <TableHead scope="col" className="hidden h-11 w-24 px-3 text-right text-muted-foreground sm:table-cell">Size</TableHead>}
+              <TableHead scope="col" className="h-11 w-14"><span className="sr-only">Actions</span></TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {files.map(file => <FileCard key={file.id} file={file} compact={compact} selection={selectable ? { checked: selected.includes(file.id), onSelect: select, disabled: busy } : undefined} {...actions} />)}
+          </TableBody>
+        </Table>
+      </div>
+      {dialog === 'move' && <MovePopup foldersLoading={actions.foldersLoading} foldersError={actions.foldersError} onRetryFolders={actions.onRetryFolders} folders={actions.folders || []} onSelect={(id) => run('move', id)} onCancel={() => setDialog(null)} isLoading={busy} />}
+      {dialog === 'delete' && <LibraryDialog title={`Delete ${selected.length} ${selected.length === 1 ? 'file' : 'files'}?`} description="This permanently deletes the selected files from your account." onClose={() => setDialog(null)} busy={busy}>
+        <div className="flex justify-end gap-3">
+          <Button type="button" variant="outline" disabled={busy} onClick={() => setDialog(null)}>Cancel</Button>
+          <Button type="button" variant="destructive-solid" disabled={busy} onClick={() => run('delete')}>{busy ? 'Deleting…' : 'Delete files'}</Button>
+        </div>
+      </LibraryDialog>}
     </section>
   );
 }

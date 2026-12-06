@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import Dashboard from './Dashboard';
 import { fetchMyPlan } from '../../services/planService';
 const request = vi.fn();
-vi.mock('../../context/AuthContext',()=>({useAuth:()=>({authRequest:request})}));
+vi.mock('../../context/useAuth',()=>({useAuth:()=>({authRequest:request})}));
 vi.mock('../../services/planService',()=>({fetchMyPlan:vi.fn(),formatResetTime:()=>null}));
 vi.mock('../Files/RecentFiles',()=>({default:()=>null}));
 beforeEach(()=>{
@@ -17,7 +17,10 @@ describe('dashboard recovery',()=>{
   render(<MemoryRouter><Dashboard/></MemoryRouter>);
   await screen.findByRole('heading',{name:'Usage information couldn’t load'});
   fireEvent.click(screen.getByRole('button',{name:'Try again'}));
-  await screen.findByRole('heading',{name:"Today's AI usage"});
+  await screen.findByRole('heading',{name:'Today’s AI usage'});
+  const chat = screen.getByRole('progressbar',{name:'Chat messages'});
+  expect(chat.getAttribute('aria-valuenow')).toBe('10');
+  expect(chat.getAttribute('aria-valuetext')).toBe('2 of 20 used');
   expect(request).toHaveBeenCalledTimes(2);
   expect(fetchMyPlan).toHaveBeenCalledTimes(2);
  });

@@ -1,15 +1,26 @@
-import { useEffect, useRef } from 'react';
-import { createPortal } from 'react-dom';
 import PropTypes from 'prop-types';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
-export default function LibraryDialog({ title, onClose, busy = false, children }) {
-  const dialog = useRef(null);
-  useEffect(() => {
-    const element = dialog.current;
-    const previous = document.activeElement;
-    element.showModal();
-    return () => { element.close(); previous?.focus(); };
-  }, []);
-  return createPortal(<dialog ref={dialog} aria-label={title} aria-busy={busy} onCancel={(event) => { event.preventDefault(); if (!busy) onClose(); }} className="m-auto w-[calc(100%_-_2rem)] max-w-md rounded-xl border border-auth-line bg-white p-6 text-auth-ink shadow-xl backdrop:bg-auth-ink/30"><h2 className="mb-5 text-xl font-semibold tracking-tight">{title}</h2>{children}</dialog>, document.body);
+// Shared modal for library actions. The parent mounts it to open it and unmounts it
+// to close it; while `busy`, Escape and outside clicks are ignored so an in-flight
+// request can't be abandoned halfway. Radix handles focus trapping and returns focus
+// to the element that opened the dialog.
+export default function LibraryDialog({ title, description, onClose, busy = false, children }) {
+  return (
+    <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
+      <DialogContent
+        aria-busy={busy}
+        showCloseButton={!busy}
+        {...(description ? {} : { 'aria-describedby': undefined })}
+        className="gap-5 p-6 sm:max-w-md"
+      >
+        <DialogHeader>
+          <DialogTitle className="text-xl font-semibold tracking-tight">{title}</DialogTitle>
+          {description && <DialogDescription className="leading-6">{description}</DialogDescription>}
+        </DialogHeader>
+        {children}
+      </DialogContent>
+    </Dialog>
+  );
 }
-LibraryDialog.propTypes = { title: PropTypes.string.isRequired, onClose: PropTypes.func.isRequired, busy: PropTypes.bool, children: PropTypes.node.isRequired };
+LibraryDialog.propTypes = { title: PropTypes.string.isRequired, description: PropTypes.node, onClose: PropTypes.func.isRequired, busy: PropTypes.bool, children: PropTypes.node };

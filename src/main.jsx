@@ -1,5 +1,4 @@
 import { createRoot } from "react-dom/client";
-import "react-toastify/dist/ReactToastify.css";
 import App from "./App.jsx";
 import "./index.css";
 import { AuthProvider } from "./context/AuthContext"; // Import the AuthProvider
@@ -8,7 +7,7 @@ import { Analytics } from "@vercel/analytics/react";
 
 import AppErrorBoundary from './components/Feedback/AppErrorBoundary';
 
-import { ToastContainer } from 'react-toastify';
+import { Toaster } from '@/components/ui/sonner';
 
 const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
 
@@ -17,7 +16,7 @@ createRoot(document.getElementById("root")).render(
     <AuthProvider>
       <App />
       <Analytics />
-      <ToastContainer position="top-center" autoClose={5000} hideProgressBar closeOnClick={false} />
+      <Toaster position="top-center" duration={5000} closeButton />
     </AuthProvider>
   </GoogleOAuthProvider></AppErrorBoundary>
 );

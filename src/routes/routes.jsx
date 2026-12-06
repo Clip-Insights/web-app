@@ -37,8 +37,9 @@ const router = createBrowserRouter(
       </Route>
 
       <Route path="*" element={<PageNotFound />} />
-        <Route path="signup-success" element={<SignupSuccess />} />
-        <Route path="/verify-email/:uid/:token" element={<VerifyEmail />} />
+        {/* Outside Main_Layout, so they add their own <main> landmark. */}
+        <Route path="signup-success" element={<main><SignupSuccess /></main>} />
+        <Route path="/verify-email/:uid/:token" element={<main><VerifyEmail /></main>} />
     </Route>
   )
 );

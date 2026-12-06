@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import Files from './Files';
 import { fetchMyPlan } from '../../services/planService';
 const request = vi.fn();
-vi.mock('../../context/AuthContext',()=>({useAuth:()=>({authRequest:request})}));
+vi.mock('../../context/useAuth',()=>({useAuth:()=>({authRequest:request})}));
 vi.mock('../../services/planService',()=>({fetchMyPlan:vi.fn()}));
 const show = path => render(<MemoryRouter initialEntries={[path]}><Routes><Route path="/files/:folder_id?" element={<Files/>}/><Route path="/folders" element={<h1>Folders destination</h1>}/></Routes></MemoryRouter>);
 beforeEach(()=>{

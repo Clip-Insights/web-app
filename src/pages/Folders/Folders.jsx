@@ -1,15 +1,18 @@
 import { FolderGridSkeleton } from '../../components/Loading/Skeletons';
 import LibraryLoadError from "../../components/Cards/LibraryLoadError";
 import { useState, useEffect } from "react";
-import { FolderPlus } from "lucide-react";
+import { Folder, FolderPlus } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia } from "@/components/ui/empty";
+import { Field, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
 import FolderCard from "../../components/Cards/FolderCard";
 import Alert from "../../components/Cards/Alert";
 import LibraryDialog from "../../components/Cards/LibraryDialog";
 import LibraryToolbar from "../../components/Cards/LibraryToolbar";
-import { useAuth } from "../../context/AuthContext";
+import { useAuth } from "../../context/useAuth";
 import { getApiUrl } from "../../services/apiService";
 import { useNavigate } from "react-router-dom";
-// Removed Loader import since we'll use the inline loader approach
 
 const Folders = () => {
   const { authRequest } = useAuth();
@@ -186,7 +189,7 @@ const Folders = () => {
 
   return (
     <div className="mx-auto w-full max-w-7xl">
-      <LibraryToolbar loading={loading} title="Folders" description="A little structure for everything you’re learning." count={sortedFolders.length} query={searchQuery} onQueryChange={setSearchQuery} sort={sortType} onSortChange={setSortType} sortOptions={sortOptions} action={<button onClick={() => setShowCreateFolderModal(true)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-auth-accent px-4 text-sm font-semibold text-white hover:bg-auth-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-auth-accent"><FolderPlus size={17} aria-hidden="true" />New folder</button>} />
+      <LibraryToolbar loading={loading} title="Folders" description="A little structure for everything you’re learning." count={sortedFolders.length} query={searchQuery} onQueryChange={setSearchQuery} sort={sortType} onSortChange={setSortType} sortOptions={sortOptions} action={<Button onClick={() => setShowCreateFolderModal(true)} className="font-semibold"><FolderPlus aria-hidden="true" />New folder</Button>} />
 
       {/* Folders Grid with loading state handling similar to RecentFiles */}
       {loadError ? <LibraryLoadError onRetry={() => setAttempt(value => value + 1)} /> : loading ? (
@@ -208,57 +211,35 @@ const Folders = () => {
             ))}
           </div>
 
-          {/* Empty state - more visual on mobile */}
           {sortedFolders.length === 0 && (
-            <div className="flex flex-col items-center justify-center py-8 sm:py-12 text-gray-500">
-              <div className="mb-4">
-                <svg className="h-16 w-16 text-gray-300" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
-                </svg>
-              </div>
-              <p className="text-center">{searchQuery ? 'No matching folders. Try another name.' : 'Create a folder for your next course, project, or idea.'}</p>
-            </div>
+            <Empty className="py-8 sm:py-12">
+              <EmptyHeader>
+                <EmptyMedia variant="icon" className="size-12 rounded-xl"><Folder className="size-6" strokeWidth={1.5} aria-hidden="true" /></EmptyMedia>
+                <EmptyDescription>{searchQuery ? 'No matching folders. Try another name.' : 'Create a folder for your next course, project, or idea.'}</EmptyDescription>
+              </EmptyHeader>
+            </Empty>
           )}
         </>
       )}
 
-      {/* Create Folder Modal - responsive padding and width */}
+      {/* Create folder dialog */}
       {showCreateFolderModal && (
         <LibraryDialog busy={creating} title="New folder" onClose={() => setShowCreateFolderModal(false)}>
-          <form onSubmit={event => { event.preventDefault(); if (!creating) handleCreateFolder(); }}>
-            <div className="mb-4">
-              <label htmlFor="folderName" className="mb-2 block text-sm font-medium">Folder name</label>
-              <input
-                type="text"
+          <form onSubmit={event => { event.preventDefault(); if (!creating) handleCreateFolder(); }} className="grid gap-6">
+            <Field>
+              <FieldLabel htmlFor="folderName">Folder name</FieldLabel>
+              <Input
                 disabled={creating}
                 id="folderName"
                 value={newFolderName}
                 onChange={(e) => setNewFolderName(e.target.value)}
                 autoFocus
                 placeholder="For example, Machine learning"
-                className="min-h-12 w-full rounded-lg border border-auth-field px-4 text-sm focus:border-auth-accent focus:outline-none focus:ring-2 focus:ring-auth-accent/20"
               />
-            </div>
-
-            <div className="mt-6 flex justify-end gap-3">
-              <button
-                type="button"
-                disabled={creating}
-                onClick={() => {
-                  setShowCreateFolderModal(false);
-                  setNewFolderName("");
-                }}
-                className="min-h-11 rounded-lg border border-auth-line px-4 text-sm font-medium text-auth-ink hover:bg-auth-panel focus-visible:outline focus-visible:outline-2 focus-visible:outline-auth-accent"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="min-h-11 rounded-lg bg-auth-accent px-4 text-sm font-semibold text-white hover:bg-auth-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-auth-accent disabled:opacity-50"
-                disabled={creating || !newFolderName.trim()}
-              >
-                {creating ? 'Creating…' : 'Create'}
-              </button>
+            </Field>
+            <div className="flex justify-end gap-3">
+              <Button type="button" variant="outline" disabled={creating} onClick={() => { setShowCreateFolderModal(false); setNewFolderName(""); }}>Cancel</Button>
+              <Button type="submit" disabled={creating || !newFolderName.trim()}>{creating ? 'Creating…' : 'Create'}</Button>
             </div>
           </form>
         </LibraryDialog>

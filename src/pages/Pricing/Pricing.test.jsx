@@ -1,4 +1,4 @@
-import { ToastContainer } from 'react-toastify';
+import { Toaster } from '@/components/ui/sonner';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render as rtlRender, screen, fireEvent, act } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
@@ -6,8 +6,8 @@ import Pricing from './Pricing';
 import { fetchPlans, fetchMyPlan } from '../../services/planService';
 import { createCheckout, fetchBillingCatalog, fetchSubscription } from '../../services/billingService';
 import { openCheckout } from '../../services/paddle';
-vi.mock('../../context/AuthContext', () => ({useAuth: () => auth}));
-const render = ui => rtlRender(<>{ui}<ToastContainer /></>);
+vi.mock('../../context/useAuth', () => ({useAuth: () => auth}));
+const render = ui => rtlRender(<>{ui}<Toaster /></>);
 const auth = {isAuthenticated:false,authRequest:vi.fn()};
 vi.mock('../../services/planService', () => ({fetchPlans:vi.fn(),fetchMyPlan:vi.fn(),formatStorage:value=>`${value} MB`}));
 vi.mock('../../services/billingService', () => ({fetchBillingCatalog:vi.fn(),fetchSubscription:vi.fn(),createCheckout:vi.fn(),cancelSubscription:vi.fn()}));
@@ -56,7 +56,7 @@ describe('pricing catalogue', () => {
   fetchBillingCatalog.mockResolvedValue([{plan_slug:'pro',annual_price_usd:90,paddle_price_id_monthly:'pri_month'}]);
   render(<MemoryRouter><Pricing /></MemoryRouter>);
   expect(await screen.findByRole('button',{name:'Upgrade to Pro'})).toBeTruthy();
-  fireEvent.click(screen.getByRole('button',{name:'Annual billing'}));
+  fireEvent.click(screen.getByRole('radio',{name:'Annual billing'}));
   expect(screen.getByText(/Save 25%/)).toBeTruthy();
   expect(screen.getByRole('button',{name:'Coming soon'}).disabled).toBe(true);
   expect(screen.queryByText(/2 months free/)).toBeNull();

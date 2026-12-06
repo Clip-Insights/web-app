@@ -1,12 +1,11 @@
-import { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import axios from "axios";
 import SessionLoading from "../components/Loading/SessionLoading";
 import PropTypes from "prop-types";
 import { decryptToken, encryptToken, getApiUrl } from "../services/apiService";
 import { handleError, handleSuccess } from "../services/Utils";
+import { AuthContext } from "./useAuth";
 
-// Create the Auth Context
-const AuthContext = createContext();
 
 // Refresh slightly before the JWT actually expires so a token that would lapse
 // mid-request is renewed up front instead of failing with a 401. Matters now
@@ -165,11 +164,6 @@ export function AuthProvider({ children }) {
       {isLoading ? <SessionLoading /> : children}
     </AuthContext.Provider>
   );
-}
-
-// Custom Hook to Access Auth Context
-export function useAuth() {
-  return useContext(AuthContext);
 }
 
 AuthProvider.propTypes = { children: PropTypes.node.isRequired };

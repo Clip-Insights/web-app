@@ -9,7 +9,7 @@ import VerifyEmail from '../VerifyEmail/VerifyEmail';
 import { pendingPlanSelection, rememberPlanSelection } from '../../utils/planSelection';
 
 const auth= { isAuthenticated:false, login:vi.fn() };
-vi.mock('../../context/AuthContext',()=>({useAuth:()=>auth}));
+vi.mock('../../context/useAuth',()=>({useAuth:()=>auth}));
 vi.mock('../../services/Utils',()=>({handleSuccess:vi.fn(),handleError:vi.fn()}));
 vi.mock('../../components/Auth/AuthLayout',()=>({default:({children})=><div>{children}</div>}));
 vi.mock('@react-oauth/google',()=>{
