@@ -58,9 +58,9 @@ export default function FileCard({ file, onRename, onDelete, onMove, folders = [
         <CardActions name={file.name} disabled={loading || selection?.disabled} actions={[
           { label: 'Rename', onClick: () => setDialog('rename') },
           { label: 'Move to folder', onClick: () => { setError(null); setDialog('move'); } },
-          { label: 'Delete', destructive: true, onClick: async () => { setLoading(true); try { await onDelete(file.name); } finally { setLoading(false); } } },
+          { label: 'Delete', destructive: true, onClick: async () => { setLoading(true); try { await onDelete(file.id); } finally { setLoading(false); } } },
         ]} />
-      {dialog === 'rename' && <RenamePopup fileName={name} onCancel={() => setDialog(null)} onRename={async (value) => { if (value && value !== name) await onRename(file.name, lastDot > 0 ? `${value}.${extension}` : value); setDialog(null); }} />}
+      {dialog === 'rename' && <RenamePopup fileName={name} onCancel={() => setDialog(null)} onRename={async (value) => { if (value && value !== name) await onRename(file.id, lastDot > 0 ? `${value}.${extension}` : value); setDialog(null); }} />}
       {dialog === 'move' && <MovePopup foldersLoading={foldersLoading} foldersError={foldersError} onRetryFolders={onRetryFolders} error={error} folders={folders} onSelect={move} onCancel={() => setDialog(null)} isLoading={loading} />}
       </TableCell>
     </TableRow>

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import Files from './Files';
 import { fetchMyPlan } from '../../services/planService';
@@ -35,5 +36,36 @@ describe('library recovery and upload feedback',()=>{
   fireEvent.change(input,{target:{files:[new File(['pdf'],'notes.pdf',{type:'application/pdf'})]}});
   expect((await screen.findByRole('alert')).textContent).toMatch(/Storage is full/);
   expect(input.value).toBe('');
+ });
+});
+describe('files that share a name',()=>{
+ const name='Linear algebra lecture 4.pdf';
+ // Newest first under the default sort, so the second row is id 2.
+ const twins=[{id:1,name,path:'#',size:1000,created_date:'2026-02-02T00:00:00Z'},{id:2,name,path:'#',size:1000,created_date:'2026-01-01T00:00:00Z'}];
+ const mutations=method=>request.mock.calls.map(([config])=>config).filter(config=>config.method===method);
+ beforeEach(()=>{request.mockImplementation(async config=>({data:config.url.includes('folders/')?[]:{files:twins}}));});
+ it('renames only the clicked file',async()=>{
+  const user=userEvent.setup();
+  show('/files');
+  const menus=await screen.findAllByRole('button',{name:`Actions for ${name}`});
+  await user.click(menus[1]);
+  await user.click(screen.getByRole('menuitem',{name:'Rename'}));
+  const input=screen.getByLabelText('File name');
+  await user.clear(input);
+  await user.type(input,'Lecture 4 notes');
+  await user.click(screen.getByRole('button',{name:'Save name'}));
+  await screen.findByRole('button',{name:'Actions for Lecture 4 notes.pdf'});
+  expect(mutations('patch')).toEqual([expect.objectContaining({data:{file_id:2,new_name:'Lecture 4 notes.pdf'}})]);
+  expect(screen.getAllByRole('button',{name:`Actions for ${name}`})).toHaveLength(1);
+ });
+ it('deletes only the clicked file',async()=>{
+  const user=userEvent.setup();
+  show('/files');
+  const menus=await screen.findAllByRole('button',{name:`Actions for ${name}`});
+  await user.click(menus[1]);
+  await user.click(screen.getByRole('menuitem',{name:'Delete'}));
+  await waitFor(()=>expect(screen.getAllByRole('button',{name:`Actions for ${name}`})).toHaveLength(1));
+  expect(mutations('delete')).toEqual([expect.objectContaining({data:{file_id:2}})]);
+  expect(screen.getByLabelText(`Select ${name}`)).toBeTruthy();
  });
 });
