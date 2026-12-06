@@ -15,14 +15,14 @@ The [Clip Insights web app](https://app.clipinsights.org) is the account dashboa
 | `src/pages` | Authentication, dashboard, files, folders, and pricing screens. |
 | `src/components` | Shared controls, file/folder cards, navigation, and usage widgets. |
 | `src/context/AuthContext.jsx` | Session state, login/logout, access-token renewal, authenticated requests. |
-| `src/services/apiService.js` | API URL construction, token encoding helpers, and shared utilities. |
+| `src/services/apiService.js` | API URL construction, session API calls, and shared utilities. |
 | `src/services/planService.js` | Plan catalog and account usage requests. |
 | `src/services/billingService.js` | Billing requests. |
 | `src/services/paddle.js` | Paddle checkout script initialization and checkout events. |
 
 ## Authentication
 
-Email/password and Google sign-in return backend JWT credentials. `AuthContext` stores encoded access and refresh tokens in browser local storage, exposes session state, and clears the local session on logout. Client-side encoding is obfuscation; it does not make browser-held credentials secret.
+Email/password and Google sign-in return backend JWT credentials. `AuthContext` keeps the access token in memory only and the refresh token, unencrypted, in browser local storage (a key the browser could use would ship in the bundle, so client-side encryption protects nothing). On page load it exchanges the stored refresh token for a new access token before rendering the app. It exposes session state and clears the local session on logout, including when another tab signs out. Sessions stored by older builds in encrypted form are migrated once on load by `src/services/legacyTokens.js`, a lazily loaded module that can be deleted once those sessions have expired. Moving the refresh token into an httpOnly cookie would need a backend change.
 
 Authenticated requests obtain a valid access token before sending. Concurrent refresh requests share one in-flight operation. A 401 response triggers one refresh-and-retry attempt; failed refresh clears the session. Protected routes wait for session initialization before showing account content or redirecting to sign-in. Backend authorization remains authoritative.
 
