@@ -190,7 +190,8 @@ const Pricing = () => {
       if (active()) setSubscription(nextSubscription);
     } catch (e) {
       if (active()) setAccountError(true);
-      console.error('Failed to load account billing:', e);
+      // Only the message: an axios error's config holds the Bearer token.
+      console.error('Failed to load account billing:', e.message);
     } finally { if (active()) setAccountLoading(false); }
   }, [isAuthenticated, authRequest]);
 

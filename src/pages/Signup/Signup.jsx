@@ -74,7 +74,7 @@ const Signup = () => {
         handleError(errorMessage);
       }
     } catch (error) {
-      console.error("Signup error:", error);
+      console.error("Signup error:", error.message);
       handleError("Server error. Please try again later.");
     } finally {
       setLoading(false);
@@ -103,7 +103,7 @@ const Signup = () => {
         handleError(data.error || "Google signup failed");
       }
     } catch (error) {
-      console.error("Google signup error:", error);
+      console.error("Google signup error:", error.message);
       handleError("Google signup failed. Please try again.");
     }
   };

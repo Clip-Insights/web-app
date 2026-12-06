@@ -1,6 +1,3 @@
-// Only AES and UTF-8 are needed; importing all of crypto-js added ~70 KB to the bundle.
-import AES from "crypto-js/aes";
-import Utf8 from "crypto-js/enc-utf8";
 import axios from "axios";
 
 // Function to fetch data from an API endpoint
@@ -19,8 +16,8 @@ export const getData = async (url) => {
         // Returning the transformed data
         return { data: data, error: null };
     } catch (error) {
-        // optional and can be removed
-        console.error('API fetch error:', error);
+        // Only the message: error objects can carry request details.
+        console.error('API fetch error:', error.message);
 
         // Handling different error scenarios
         if (error.message.startsWith('Server Error')) {
@@ -57,8 +54,12 @@ export const getApiUrl = (endpoint) => {
 // responses and reject with axios errors (error.response.status), as callers expect.
 export const apiRequest = (config) => axios(config);
 
+// The app waits for this call on startup (the access token is kept in memory
+// only), so a hung request must not leave it on the loading screen forever.
+const REFRESH_TIMEOUT_MS = 15_000;
+
 export const refreshSession = (refreshToken) =>
-  axios.post(getApiUrl("account/refresh-token/"), { refresh: refreshToken });
+  axios.post(getApiUrl("account/refresh-token/"), { refresh: refreshToken }, { timeout: REFRESH_TIMEOUT_MS });
 
 export const logoutSession = (refreshToken, accessToken) =>
   axios.post(
@@ -66,87 +67,6 @@ export const logoutSession = (refreshToken, accessToken) =>
     { refresh: refreshToken },
     { headers: { Authorization: `Bearer ${accessToken}` } }
   );
-const secretKey = 'your-secret-key'; // Use a strong secret key
-
-export const encryptToken = (token) => {
-  if (!token) return null;
-  try {
-    return AES.encrypt(token, secretKey).toString();
-  } catch (error) {
-    console.error('Encryption failed:', error);
-    return null;
-  }
-};
-
-export const decryptToken = (encryptedToken) => {
-  if (!encryptedToken) return null;
-  try {
-    const bytes = AES.decrypt(encryptedToken, secretKey);
-    return bytes.toString(Utf8) || null;
-  } catch (error) {
-    console.error('Decryption failed:', error);
-    return null;
-  }
-};
-
-// const ENCRYPTION_KEY = 'my-super-secret'
-
-// async function getKey() {
-//   const keyMaterial = await window.crypto.subtle.importKey(
-//       'raw',
-//       new TextEncoder().encode(ENCRYPTION_KEY),
-//       { name: 'PBKDF2' },
-//       false,
-//       ['deriveKey']
-//   );
-
-//   return window.crypto.subtle.deriveKey(
-//       {
-//           name: 'PBKDF2',
-//           salt: new TextEncoder().encode('unique-salt'), // Replace with a fixed unique salt
-//           iterations: 100000,
-//           hash: 'SHA-256'
-//       },
-//       keyMaterial,
-//       { name: 'AES-GCM', length: 256 },
-//       false,
-//       ['encrypt', 'decrypt']
-//   );
-// }
-
-// export async function encryptToken(data) {
-//   const key = await getKey();
-//   const iv = window.crypto.getRandomValues(new Uint8Array(12)); // Initialization vector
-//   const encrypted = await window.crypto.subtle.encrypt(
-//       { name: 'AES-GCM', iv },
-//       key,
-//       new TextEncoder().encode(data)
-//   );
-
-//   // Combine IV and encrypted data, then encode in base64
-//   const combined = new Uint8Array(iv.length + encrypted.byteLength);
-//   combined.set(iv);
-//   combined.set(new Uint8Array(encrypted), iv.length);
-
-//   return btoa(String.fromCharCode(...combined));
-// }
-
-// export async function decryptToken(encryptedData) {
-//   const key = await getKey();
-//   const combined = new Uint8Array(atob(encryptedData).split('').map(char => char.charCodeAt(0)));
-
-//   const iv = combined.slice(0, 12); // Extract IV
-//   const encrypted = combined.slice(12); // Extract encrypted data
-
-//   const decrypted = await window.crypto.subtle.decrypt(
-//       { name: 'AES-GCM', iv },
-//       key,
-//       encrypted
-//   );
-
-//   return new TextDecoder().decode(decrypted);
-// }
-
 
 export async function accountRequest(endpoint, body, signal) {
   let response;

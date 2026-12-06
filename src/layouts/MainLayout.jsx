@@ -29,7 +29,8 @@ function MainLayout() {
       .then((data) => {
         if (!cancelled && data?.plan) setPackagePlan({ name: data.plan.name });
       })
-      .catch((error) => console.error('Error fetching plan for header:', error))
+      // Only the message: an axios error's config holds the Bearer token.
+      .catch((error) => console.error('Error fetching plan for header:', error.message))
       .finally(() => { if (!cancelled) setPlanLoading(false); });
     return () => {
       cancelled = true;
