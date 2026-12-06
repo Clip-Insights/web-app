@@ -1,8 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
-import axios from "axios";
 import SessionLoading from "../components/Loading/SessionLoading";
 import PropTypes from "prop-types";
-import { decryptToken, encryptToken, getApiUrl } from "../services/apiService";
+import { apiRequest, decryptToken, encryptToken, logoutSession, refreshSession } from "../services/apiService";
 import { handleError, handleSuccess } from "../services/Utils";
 import { AuthContext } from "./useAuth";
 
@@ -63,11 +62,7 @@ export function AuthProvider({ children }) {
     // The session ends locally no matter what the server says.
     clearSession();
     try {
-      await axios.post(
-        getApiUrl("account/logout/"),
-        { refresh: refreshToken },
-        { headers: { Authorization: `Bearer ${accessToken}` } }
-      );
+      await logoutSession(refreshToken, accessToken);
       handleSuccess("Logged out successfully!");
     } catch (error) {
       console.error("Logout error:", error);
@@ -87,9 +82,7 @@ export function AuthProvider({ children }) {
           clearSession(true);
           return null;
         }
-        const response = await axios.post(getApiUrl("account/refresh-token/"), {
-          refresh: refreshToken,
-        });
+        const response = await refreshSession(refreshToken);
         const { access } = response.data;
         if (!access) throw new Error('The session could not be refreshed. Please try again.');
         localStorage.setItem("access", encryptToken(access));
@@ -128,7 +121,7 @@ export function AuthProvider({ children }) {
       }
 
       const send = (token) =>
-        axios({
+        apiRequest({
           ...requestConfig,
           headers: { ...requestConfig.headers, Authorization: `Bearer ${token}` },
         });

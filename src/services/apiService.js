@@ -1,6 +1,7 @@
 // Only AES and UTF-8 are needed; importing all of crypto-js added ~70 KB to the bundle.
 import AES from "crypto-js/aes";
 import Utf8 from "crypto-js/enc-utf8";
+import axios from "axios";
 
 // Function to fetch data from an API endpoint
 export const getData = async (url) => {
@@ -50,6 +51,21 @@ export const getApiUrl = (endpoint) => {
 
     return url;
 }
+
+// Axios calls for the session lifecycle. AuthContext uses these rather than axios
+// directly so every request goes through this file. They resolve to full axios
+// responses and reject with axios errors (error.response.status), as callers expect.
+export const apiRequest = (config) => axios(config);
+
+export const refreshSession = (refreshToken) =>
+  axios.post(getApiUrl("account/refresh-token/"), { refresh: refreshToken });
+
+export const logoutSession = (refreshToken, accessToken) =>
+  axios.post(
+    getApiUrl("account/logout/"),
+    { refresh: refreshToken },
+    { headers: { Authorization: `Bearer ${accessToken}` } }
+  );
 const secretKey = 'your-secret-key'; // Use a strong secret key
 
 export const encryptToken = (token) => {
