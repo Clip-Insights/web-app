@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { MemoryRouter, Routes, Route } from 'react-router-dom';
+import { MemoryRouter, Routes, Route } from 'react-router';
 import ResetPasswordEmail from './ResetPasswordEmail';
 import ResetPasswordNew from './ResetPasswordNew';
 import VerifyEmail from '../VerifyEmail/VerifyEmail';

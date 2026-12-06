@@ -1,6 +1,6 @@
 import PropTypes from 'prop-types';
 import { ArrowRight } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { formatResetTime } from '../../services/planService';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';

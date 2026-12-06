@@ -1,4 +1,4 @@
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router';
 import { CircleUserRound, Settings, CreditCard, LogOut } from 'lucide-react';
 import { useAuth } from '../../context/useAuth';
 import { Button } from '@/components/ui/button';

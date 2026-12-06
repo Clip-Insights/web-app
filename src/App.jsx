@@ -1,4 +1,5 @@
-import { RouterProvider } from 'react-router-dom'
+// react-router/dom wires in react-dom's flushSync, which RouterProvider needs.
+import { RouterProvider } from 'react-router/dom'
 import router from './routes/routes.jsx'
 // Inter in every weight the UI uses (normal, medium, semibold, bold). Without
 // 500, `font-medium` text silently falls back to 400.

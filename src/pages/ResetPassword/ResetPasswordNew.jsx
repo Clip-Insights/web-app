@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router';
 import AuthLayout from '../../components/Auth/AuthLayout';
 import AuthField from '../../components/Auth/AuthField';
 import { AuthSubmit, BackToSignIn } from '../../components/Auth/AuthActions';

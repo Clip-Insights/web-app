@@ -13,8 +13,8 @@ import Alert from "../../components/Cards/Alert";
 import { getApiUrl } from "../../services/apiService";
 import { useAuth } from "../../context/useAuth";
 import LibraryToolbar from "../../components/Cards/LibraryToolbar";
-import { Link } from "react-router-dom";
-import { useParams } from 'react-router-dom';
+import { Link } from "react-router";
+import { useParams } from 'react-router';
 
 const Files = () => {
   let { folder_id } = useParams();

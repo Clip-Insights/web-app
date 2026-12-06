@@ -2,7 +2,7 @@ import { readPlanSelection, withPlanSelection, planDestination, clearPendingPlan
 import { useState } from "react";
 import { handleError, handleSuccess } from "../../services/Utils";
 import { AuthDivider, AuthSubmit } from '../../components/Auth/AuthActions';
-import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate } from "react-router";
 import AuthLayout from "../../components/Auth/AuthLayout";
 import AuthField from "../../components/Auth/AuthField";
 import { getApiUrl } from "../../services/apiService";

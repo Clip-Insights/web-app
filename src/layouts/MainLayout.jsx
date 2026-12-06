@@ -1,4 +1,4 @@
-import { Outlet, useLocation } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router';
 import { useEffect, useState } from 'react';
 import Sidebar from '../components/Sidebar/Sidebar';
 import { SidebarProvider } from '@/components/ui/sidebar';

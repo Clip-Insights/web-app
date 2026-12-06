@@ -1,7 +1,7 @@
 import { PricingSkeleton, Skeleton } from '../../components/Loading/Skeletons';
 import PropTypes from 'prop-types';
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { readPlanSelection, withPlanSelection } from '../../utils/planSelection';
 import { toast } from 'sonner';
 import Notice from '../../components/Feedback/Notice';

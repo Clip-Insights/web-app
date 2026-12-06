@@ -12,7 +12,7 @@ import LibraryDialog from "../../components/Cards/LibraryDialog";
 import LibraryToolbar from "../../components/Cards/LibraryToolbar";
 import { useAuth } from "../../context/useAuth";
 import { getApiUrl } from "../../services/apiService";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router";
 
 const Folders = () => {
   const { authRequest } = useAuth();

@@ -1,6 +1,6 @@
 import { ProfileSkeleton, PlanDetailsSkeleton } from '../../components/Loading/Skeletons';
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { ArrowRight, ArrowUpRight } from 'lucide-react';
 import { useAuth } from '../../context/useAuth';
 import { Button } from '@/components/ui/button';

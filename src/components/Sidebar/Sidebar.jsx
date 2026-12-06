@@ -1,4 +1,4 @@
-import { NavLink, useNavigate } from 'react-router-dom';
+import { NavLink, useNavigate } from 'react-router';
 import { LayoutDashboard, Files, Folder, BookOpen, CreditCard, LogOut, CircleHelp, ArrowUpRight, X } from 'lucide-react';
 import { useAuth } from '../../context/useAuth';
 import { Button } from '@/components/ui/button';
