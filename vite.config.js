@@ -21,5 +21,16 @@ export default defineConfig({
       },
     },
   },
-  base: '/'
+  base: '/',
+  build: {
+    rollupOptions: {
+      output: {
+        // React and the router change far less often than app code, so keeping
+        // them in their own file lets browsers reuse it across deploys.
+        manualChunks(id) {
+          if (/node_modules\/(react|react-dom|scheduler|react-router|react-router-dom|@remix-run\/router)\//.test(id)) return 'react';
+        },
+      },
+    },
+  },
 })

@@ -1,4 +1,6 @@
-import CryptoJS from "crypto-js";
+// Only AES and UTF-8 are needed; importing all of crypto-js added ~70 KB to the bundle.
+import AES from "crypto-js/aes";
+import Utf8 from "crypto-js/enc-utf8";
 
 // Function to fetch data from an API endpoint
 export const getData = async (url) => {
@@ -53,7 +55,7 @@ const secretKey = 'your-secret-key'; // Use a strong secret key
 export const encryptToken = (token) => {
   if (!token) return null;
   try {
-    return CryptoJS.AES.encrypt(token, secretKey).toString();
+    return AES.encrypt(token, secretKey).toString();
   } catch (error) {
     console.error('Encryption failed:', error);
     return null;
@@ -63,8 +65,8 @@ export const encryptToken = (token) => {
 export const decryptToken = (encryptedToken) => {
   if (!encryptedToken) return null;
   try {
-    const bytes = CryptoJS.AES.decrypt(encryptedToken, secretKey);
-    return bytes.toString(CryptoJS.enc.Utf8) || null;
+    const bytes = AES.decrypt(encryptedToken, secretKey);
+    return bytes.toString(Utf8) || null;
   } catch (error) {
     console.error('Decryption failed:', error);
     return null;
