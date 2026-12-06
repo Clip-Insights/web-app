@@ -36,13 +36,9 @@ const Folders = () => {
           method: "get",
           url: getApiUrl("userspace/folders/"),
         });
-        console.log(response);
-
         setFolders(response.data);
-      } catch (error) {
-
+      } catch {
         setLoadError(true);
-        console.error("Error fetching folders:", error);
       } finally {
         setLoading(false);
       }
@@ -53,68 +49,48 @@ const Folders = () => {
 
   const showAlert = (message, type = 'success') => setAlert({ message, type });
 
-  const handleRename = async (oldName, newName) => {
+  // Rename and delete rethrow so the dialog that started them stays open with an
+  // inline error and the user can retry.
+  const handleRename = async (folderId, newName) => {
     try {
-      const folderToRename = folders.find((folder) => folder.name === oldName);
-      if (!folderToRename) {
-        showAlert("Folder not found", "error");
-        return;
-      }
-
       const response = await authRequest({
         method: "patch",
         url: getApiUrl("userspace/folders/"),
         data: {
-          folder_id: folderToRename.id,
+          folder_id: folderId,
           new_name: newName,
         },
       });
-      console.log(response);
-      if (response.data) {
-        setFolders((prevFolders) =>
-          prevFolders.map((folder) =>
-            folder.id === folderToRename.id ? { ...folder, name: newName } : folder
-          )
-        );
-        showAlert(`Folder renamed to ${newName}`, "success");
-      } else {
-        showAlert("Failed to rename folder", "error");
-      }
+      if (!response.data) throw new Error("Empty rename response");
+      setFolders((prevFolders) =>
+        prevFolders.map((folder) =>
+          folder.id === folderId ? { ...folder, name: newName } : folder
+        )
+      );
+      showAlert(`Folder renamed to ${newName}`, "success");
     } catch (error) {
       showAlert("Failed to rename folder", "error");
-      console.error("Error renaming folder:", error);
       throw error;
     }
   };
 
-  const handleDelete = async (folderName) => {
+  const handleDelete = async (folderId) => {
     try {
-      const folderToDelete = folders.find((folder) => folder.name === folderName);
-      if (!folderToDelete) {
-        showAlert("Folder not found", "error");
-        return;
-      }
-
       const response = await authRequest({
         method: "delete",
         url: getApiUrl("userspace/folders/"),
         data: {
-          folder_id: folderToDelete.id,
+          folder_id: folderId,
         },
       });
-      console.log(response);
-
-      if (response.data) {
-        setFolders((prevFolders) =>
-          prevFolders.filter((folder) => folder.id !== folderToDelete.id)
-        );
-        showAlert("Folder deleted successfully", "success");
-      } else {
-        showAlert("Failed to delete folder", "error");
-      }
+      if (!response.data) throw new Error("Empty delete response");
+      setFolders((prevFolders) =>
+        prevFolders.filter((folder) => folder.id !== folderId)
+      );
+      showAlert("Folder deleted successfully", "success");
     } catch (error) {
       showAlert("Failed to delete folder", "error");
-      console.error("Error deleting folder:", error);
+      throw error;
     }
   };
 
@@ -134,8 +110,6 @@ const Folders = () => {
           name: newFolderName,
         },
       });
-      console.log(response);
-
       if (response.data) {
         setFolders((prev) => [...prev, response.data]);
         setNewFolderName("");
@@ -144,9 +118,8 @@ const Folders = () => {
       } else {
         showAlert("Failed to create folder", "error");
       }
-    } catch (error) {
+    } catch {
       showAlert("Failed to create folder", "error");
-      console.error("Error creating folder:", error);
     } finally { setCreating(false); }
   };
 
@@ -183,7 +156,6 @@ const Folders = () => {
   ];
 
   const navigateToFiles = (folderId) => {
-    console.log("Navigating to files with folder ID:", folderId);
     navigate(`/files/${folderId}`);
   };
 
@@ -200,6 +172,7 @@ const Folders = () => {
             {sortedFolders.map((folder) => (
               <div key={folder.id} className="w-full">
                 <FolderCard
+                  folderId={folder.id}
                   folderName={folder.name}
                   itemCount={folder.items}
                   size={folder.size}
