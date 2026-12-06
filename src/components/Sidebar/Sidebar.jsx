@@ -38,7 +38,7 @@ export default function Sidebar() {
   const close = () => setOpenMobile(false);
 
   return (
-    <SidebarRoot mobileTitle="Workspace navigation" mobileDescription="Move between the pages of your workspace.">
+    <SidebarRoot label="Workspace" description="Move between the pages of your workspace.">
       <SidebarHeader className="min-h-16 flex-row items-center justify-between px-6 py-0">
         <a href="https://clipinsights.org" aria-label="Clip Insights home" className="rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
           <img src="/Logo/wordmark.svg" alt="Clip Insights" className="w-40" />

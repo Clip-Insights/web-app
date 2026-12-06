@@ -137,10 +137,11 @@ function Sidebar({
   className,
   children,
   dir,
-  // Customized for Clip Insights: on phones the sidebar opens as a dialog, and
-  // screen readers announce this title, so callers can name it after its content.
-  mobileTitle = "Sidebar",
-  mobileDescription = "Displays the mobile sidebar.",
+  // Customized for Clip Insights: names the sidebar for screen readers. On phones
+  // it is the dialog's title; on desktop it labels the <aside> landmark, so the
+  // logo and footer links are not left outside any landmark.
+  label = "Sidebar",
+  description = "Displays the mobile sidebar.",
   ...props
 }) {
   const { isMobile, state, openMobile, setOpenMobile } = useSidebar()
@@ -177,8 +178,8 @@ function Sidebar({
           side={side}
         >
           <SheetHeader className="sr-only">
-            <SheetTitle>{mobileTitle}</SheetTitle>
-            <SheetDescription>{mobileDescription}</SheetDescription>
+            <SheetTitle>{label}</SheetTitle>
+            <SheetDescription>{description}</SheetDescription>
           </SheetHeader>
           <div className="flex h-full w-full flex-col">{children}</div>
         </SheetContent>
@@ -187,7 +188,8 @@ function Sidebar({
   }
 
   return (
-    <div
+    <aside
+      aria-label={label}
       className="group peer hidden text-sidebar-foreground md:block"
       data-state={state}
       data-collapsible={state === "collapsed" ? collapsible : ""}
@@ -228,7 +230,7 @@ function Sidebar({
           {children}
         </div>
       </div>
-    </div>
+    </aside>
   )
 }
 

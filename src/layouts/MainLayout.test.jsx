@@ -52,7 +52,7 @@ describe('app shell', () => {
       renderAt('/');
       expect(screen.queryByRole('dialog')).toBeNull();
       await user.click(screen.getByRole('button', { name: 'Open navigation' }));
-      const dialog = screen.getByRole('dialog', { name: 'Workspace navigation' });
+      const dialog = screen.getByRole('dialog', { name: 'Workspace' });
       await user.click(within(dialog).getByRole('link', { name: 'Folders' }));
       expect(screen.queryByRole('dialog')).toBeNull();
     });

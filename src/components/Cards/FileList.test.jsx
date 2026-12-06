@@ -64,8 +64,8 @@ describe('bulk file controls', () => {
   it('supports modifier-click without opening files and passes the selected ids to move', async () => {
     const onBulkAction = vi.fn().mockResolvedValue({ successfulIds: [1, 2, 3], failedIds: [] });
     render(<FileList {...props} onBulkAction={onBulkAction} />);
-    fireEvent.click(screen.getByRole('link', { name: 'Open Lesson 1.pdf' }), { ctrlKey: true });
-    fireEvent.click(screen.getByRole('link', { name: 'Open Lesson 3.pdf' }), { shiftKey: true });
+    fireEvent.click(screen.getByRole('link', { name: /^Lesson 1 / }), { ctrlKey: true });
+    fireEvent.click(screen.getByRole('link', { name: /^Lesson 3 / }), { shiftKey: true });
     expect(screen.getByText('3 selected')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Move', exact: true }));
     fireEvent.click(screen.getByRole('button', { name: 'Learning', exact: true }));
