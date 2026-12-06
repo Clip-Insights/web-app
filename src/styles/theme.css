@@ -19,6 +19,7 @@
  *   primary-foreground on primary ..... 5.3:1    muted-foreground on muted ...... 5.0:1
  *   secondary-foreground on secondary . 7.1:1    destructive-foreground on it ... 5.7:1
  *   input border on card / background . 3.3 / 3.0:1 (non-text minimum is 3:1)
+ *   sidebar-primary on sidebar-accent .. 4.8:1    (active link in the app sidebar)
  *   `border` is decorative (dividers, card edges) and is not meant to carry meaning.
  */
 
@@ -63,12 +64,12 @@
   --chart-4: #f2a600;               /* yellow */
   --chart-5: #ee7fac;               /* magenta */
 
-  /* App sidebar */
-  --sidebar: #f6f5f1;
+  /* App sidebar: a card-white panel; hover and active items use the canvas colour */
+  --sidebar: #fffefa;
   --sidebar-foreground: #202331;
   --sidebar-primary: #4255ff;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #eeede7;
+  --sidebar-accent: #f6f5f1;
   --sidebar-accent-foreground: #202331;
   --sidebar-border: #deded9;
   --sidebar-ring: #4255ff;

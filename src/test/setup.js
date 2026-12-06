@@ -11,3 +11,9 @@ Element.prototype.hasPointerCapture ??= () => false;
 Element.prototype.setPointerCapture ??= () => {};
 Element.prototype.releasePointerCapture ??= () => {};
 Element.prototype.scrollIntoView ??= () => {};
+// jsdom has no media queries. Report "no match" so the shadcn sidebar renders its
+// desktop layout; tests that need the phone layout can override matchMedia/innerWidth.
+window.matchMedia ??= (query) => ({
+  matches: false, media: query, onchange: null,
+  addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false,
+});

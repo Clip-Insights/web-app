@@ -1,6 +1,7 @@
 import { Outlet, useLocation } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import Sidebar from '../components/Sidebar/Sidebar';
+import { SidebarProvider } from '@/components/ui/sidebar';
 import Header from '../components/Header/Header';
 import routeMeta from '../utils/routeMeta';
 import { useAuth } from '../context/AuthContext';
@@ -9,7 +10,6 @@ import { fetchMyPlan } from '../services/planService';
 function MainLayout() {
   const location = useLocation();
   const { isAuthenticated, authRequest } = useAuth();
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [packagePlan, setPackagePlan] = useState(null);
   const [planLoading, setPlanLoading] = useState(isAuthenticated);
 
@@ -43,37 +43,23 @@ function MainLayout() {
   );
   const meta = routeMeta[matchedKey] || { title: 'Page', subtitle: '' };
 
-  // Handler that forces sidebar open state if a boolean is provided.
-  const handleSidebarToggle = (force) => {
-    if (typeof force === 'boolean') {
-      setIsSidebarOpen(force);
-    } else {
-      setIsSidebarOpen(prev => !prev);
-    }
-  };
+  if (shouldHideSidebar) {
+    return <main className="min-h-screen bg-background text-foreground"><Outlet /></main>;
+  }
 
+  // On desktop the sidebar is always shown, so `open` is fixed and shadcn's
+  // collapse shortcut (Ctrl/Cmd+B) does nothing; there would be no button to bring
+  // it back. On phones SidebarProvider manages the slide-in sheet by itself.
   return (
-    <div className="flex min-h-screen bg-auth-panel font-primary text-auth-ink">
-      {!shouldHideSidebar && (
-        <Sidebar isOpen={isSidebarOpen} setIsOpen={setIsSidebarOpen} />
-      )}
-
-      <div className="min-w-0 flex-1 flex flex-col">
-        {!shouldHideSidebar && (
-          <Header
-            title={meta.title}
-            subtitle={meta.subtitle}
-            onToggleSidebar={handleSidebarToggle}
-            isSidebarOpen={isSidebarOpen}
-            packagePlan={packagePlan}
-            planLoading={planLoading}
-          />
-        )}
-        <main className={shouldHideSidebar ? 'flex-1' : 'flex-1 p-4 sm:p-6 lg:px-8'}>
+    <SidebarProvider open onOpenChange={() => {}} style={{ '--sidebar-width': '15rem' }} className="bg-background text-foreground">
+      <Sidebar />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <Header title={meta.title} packagePlan={packagePlan} planLoading={planLoading} />
+        <main className="flex-1 p-4 sm:p-6 lg:px-8">
           <Outlet />
         </main>
       </div>
-    </div>
+    </SidebarProvider>
   );
 }
 

@@ -1,8 +1,21 @@
 import { NavLink, useNavigate } from 'react-router-dom';
-import { useEffect, useRef } from 'react';
-import PropTypes from 'prop-types';
 import { LayoutDashboard, Files, Folder, BookOpen, CreditCard, LogOut, CircleHelp, ArrowUpRight, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { Button } from '@/components/ui/button';
+import {
+  Sidebar as SidebarRoot,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarSeparator,
+  useSidebar,
+} from '@/components/ui/sidebar';
 
 const destinations = [
   { label: 'Dashboard', path: '/', icon: LayoutDashboard, end: true },
@@ -11,35 +24,75 @@ const destinations = [
   { label: 'Get started', path: '/get-started', icon: BookOpen },
   { label: 'Pricing', path: '/pricing', icon: CreditCard },
 ];
-export default function Sidebar({ isOpen, setIsOpen }) {
+
+// 44px rows keep every item an easy touch target.
+const itemClass = 'h-11 gap-3 px-3 text-sidebar-foreground/80 [&_svg]:size-[18px]';
+
+// Must render inside <SidebarProvider> (see MainLayout). On desktop it is a fixed
+// column; on phones shadcn turns it into a slide-in sheet, which traps focus,
+// closes on Escape and returns focus to the menu button.
+export default function Sidebar() {
   const { logout } = useAuth();
   const navigate = useNavigate();
-  const navigation = useRef(null);
-  useEffect(() => {
-    if (!isOpen || !window.matchMedia('(max-width: 767px)').matches) return;
-    const previous = document.activeElement;
-    const panel = navigation.current;
-    const focusable = () => [...panel.querySelectorAll('a[href], button:not([disabled])')].filter(element => element.getClientRects().length);
-    focusable()[0]?.focus();
-    const onKeyDown = (event) => {
-      if (event.key === 'Escape') setIsOpen(false);
-      if (event.key !== 'Tab') return;
-      const elements = focusable();
-      const next = event.shiftKey ? elements.at(-1) : elements[0];
-      const edge = event.shiftKey ? elements[0] : elements.at(-1);
-      if (document.activeElement === edge) { event.preventDefault(); next?.focus(); }
-    };
-    panel.addEventListener('keydown', onKeyDown);
-    return () => { panel.removeEventListener('keydown', onKeyDown); previous?.focus(); };
-  }, [isOpen, setIsOpen]);
-  return <>
-    {isOpen && <button type="button" aria-label="Close navigation" onClick={() => setIsOpen(false)} className="fixed inset-0 z-50 bg-auth-ink/30 md:hidden" />}
-    <aside ref={navigation} aria-label="Workspace navigation" className={`fixed inset-y-0 left-0 z-50 flex w-60 shrink-0 flex-col border-r border-auth-line bg-white transition-transform motion-reduce:transition-none md:sticky md:top-0 md:h-screen md:translate-x-0 md:visible ${isOpen ? 'visible translate-x-0' : 'invisible -translate-x-full'}`}>
-      <div className="flex min-h-16 items-center justify-between px-6"><a href="https://clipinsights.org" aria-label="Clip Insights home" className="rounded-sm focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-auth-accent"><img src="/Logo/wordmark.svg" alt="Clip Insights" className="w-40" /></a><button type="button" aria-label="Close navigation" onClick={() => setIsOpen(false)} className="-mr-3 flex h-11 w-11 items-center justify-center rounded-lg text-auth-muted md:hidden"><X size={20} /></button></div>
-      <nav className="flex-1 overflow-y-auto px-3 py-8"><p className="mb-3 px-3 text-[10px] font-semibold uppercase tracking-widest text-auth-muted">Your workspace</p>{destinations.map(({ label, path, icon: Icon, end }) => <NavLink key={path} to={path} end={end} onClick={() => setIsOpen(false)} className={({isActive}) => `mb-1 flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-auth-accent ${isActive ? 'bg-auth-panel text-auth-accent' : 'text-auth-muted hover:bg-auth-panel hover:text-auth-ink'}`}><Icon size={19} strokeWidth={1.6} aria-hidden="true" />{label}</NavLink>)}</nav>
-      <div className="mx-3 border-t border-auth-line py-3"><a href="https://clipinsights.org/contact" target="_blank" rel="noopener noreferrer" className="flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm text-auth-muted transition-colors hover:bg-auth-panel hover:text-auth-ink focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-auth-accent"><CircleHelp size={18} aria-hidden="true" /><span className="flex-1">Help & support</span><ArrowUpRight size={14} aria-hidden="true" /></a></div>
-      <button type="button" onClick={async () => { setIsOpen(false); await logout(); navigate('/login'); }} className="mx-3 mb-5 flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm text-auth-muted hover:bg-auth-panel focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-auth-accent"><LogOut size={18} aria-hidden="true" />Sign out</button>
-    </aside>
-  </>;
+  const { isMobile, setOpenMobile } = useSidebar();
+  const close = () => setOpenMobile(false);
+
+  return (
+    <SidebarRoot mobileTitle="Workspace navigation" mobileDescription="Move between the pages of your workspace.">
+      <SidebarHeader className="min-h-16 flex-row items-center justify-between px-6 py-0">
+        <a href="https://clipinsights.org" aria-label="Clip Insights home" className="rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+          <img src="/Logo/wordmark.svg" alt="Clip Insights" className="w-40" />
+        </a>
+        {isMobile && (
+          <Button variant="ghost" size="icon" aria-label="Close navigation" onClick={close} className="-mr-3 text-muted-foreground">
+            <X className="size-5" />
+          </Button>
+        )}
+      </SidebarHeader>
+
+      <SidebarContent>
+        <nav aria-label="Workspace navigation">
+          <SidebarGroup className="px-3 py-8">
+            <SidebarGroupLabel className="mb-3 h-auto px-3 text-[10px] font-semibold tracking-widest text-muted-foreground uppercase">Your workspace</SidebarGroupLabel>
+            <SidebarGroupContent>
+              <SidebarMenu className="gap-1">
+                {destinations.map(({ label, path, icon: Icon, end }) => (
+                  <SidebarMenuItem key={path}>
+                    {/* NavLink marks the current page with aria-current="page"; style from that. */}
+                    <SidebarMenuButton asChild className={`${itemClass} font-medium aria-[current=page]:bg-sidebar-accent aria-[current=page]:text-sidebar-primary`}>
+                      <NavLink to={path} end={end} onClick={close}>
+                        <Icon strokeWidth={1.6} aria-hidden="true" />
+                        <span>{label}</span>
+                      </NavLink>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                ))}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        </nav>
+      </SidebarContent>
+
+      <SidebarFooter className="px-3 pt-0 pb-5">
+        <SidebarSeparator className="mx-0 mb-1" />
+        <SidebarMenu className="gap-1">
+          <SidebarMenuItem>
+            <SidebarMenuButton asChild className={itemClass}>
+              <a href="https://clipinsights.org/contact" target="_blank" rel="noopener noreferrer">
+                <CircleHelp aria-hidden="true" />
+                <span className="flex-1">Help & support</span>
+                <ArrowUpRight className="size-3.5!" aria-hidden="true" />
+              </a>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+          <SidebarMenuItem>
+            <SidebarMenuButton className={itemClass} onClick={async () => { close(); await logout(); navigate('/login'); }}>
+              <LogOut aria-hidden="true" />
+              <span>Sign out</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarFooter>
+    </SidebarRoot>
+  );
 }
-Sidebar.propTypes = { isOpen: PropTypes.bool.isRequired, setIsOpen: PropTypes.func.isRequired };
