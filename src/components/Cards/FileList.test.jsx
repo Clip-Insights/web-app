@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import FileList from './FileList';
 
 const files = [1, 2, 3].map(id => ({ id, name: `Lesson ${id}.pdf`, path: '#', size: 1000 }));
@@ -36,11 +37,12 @@ describe('bulk file controls', () => {
     expect(screen.queryByText('Learning')).toBeNull();
     expect(screen.getByText('Research')).toBeTruthy();
   });
-  it('distinguishes loading folder names and destinations from an empty list', () => {
+  it('distinguishes loading folder names and destinations from an empty list', async () => {
+    const user = userEvent.setup();
     const { rerender } = render(<FileList {...props} files={[{...files[0],folder_id:7}]} folders={[]} foldersLoading />);
     expect(screen.getByRole('status',{name:'Loading folder name'})).toBeTruthy();
-    fireEvent.click(screen.getByRole('button',{name:'Actions for Lesson 1.pdf'}));
-    fireEvent.click(screen.getByRole('button',{name:'Move to folder'}));
+    await user.click(screen.getByRole('button',{name:'Actions for Lesson 1.pdf'}));
+    await user.click(screen.getByRole('menuitem',{name:'Move to folder'}));
     expect(screen.getByRole('status',{name:'Loading folder destinations'})).toBeTruthy();
     expect(screen.queryByText(/No folders yet/)).toBeNull();
     rerender(<FileList {...props} files={[{...files[0],folder_id:7}]} foldersLoading={false} />);
