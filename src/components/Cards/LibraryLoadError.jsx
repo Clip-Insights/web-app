@@ -1,7 +1,18 @@
 import PropTypes from 'prop-types';
 import { Link } from 'react-router-dom';
+import { Button } from '@/components/ui/button';
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader } from '@/components/ui/empty';
 
 export default function LibraryLoadError({ onRetry = () => window.location.reload(), unavailable = false }) {
-  return <div role="alert" className="rounded-xl border border-auth-line bg-white px-6 py-10 text-center"><h2 className="text-lg font-semibold text-auth-ink">{unavailable ? 'This folder isn’t available' : 'Your library couldn’t load'}</h2><p className="mt-3 text-sm text-auth-muted">{unavailable ? 'It may have been removed, or you may not have access to it.' : 'Check your connection, then try again.'}</p><div className="mt-5 flex flex-wrap justify-center gap-3"><button type="button" onClick={onRetry} className="min-h-11 rounded-lg border border-auth-line px-4 text-sm font-medium text-auth-ink hover:bg-auth-panel focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-auth-accent">Try again</button>{unavailable && <Link to="/folders" className="inline-flex min-h-11 items-center rounded-lg bg-auth-accent px-4 text-sm font-medium text-white hover:bg-auth-hover">All folders</Link>}</div></div>;
+  return <Empty role="alert" className="bg-card px-6 py-10 ring-1 ring-foreground/10">
+    <EmptyHeader>
+      <h2 data-slot="empty-title" className="text-lg font-semibold tracking-tight">{unavailable ? 'This folder isn’t available' : 'Your library couldn’t load'}</h2>
+      <EmptyDescription>{unavailable ? 'It may have been removed, or you may not have access to it.' : 'Check your connection, then try again.'}</EmptyDescription>
+    </EmptyHeader>
+    <EmptyContent className="flex-row flex-wrap justify-center gap-3">
+      <Button variant="outline" onClick={onRetry}>Try again</Button>
+      {unavailable && <Button asChild><Link to="/folders">All folders</Link></Button>}
+    </EmptyContent>
+  </Empty>;
 }
 LibraryLoadError.propTypes = { onRetry: PropTypes.func, unavailable: PropTypes.bool };
