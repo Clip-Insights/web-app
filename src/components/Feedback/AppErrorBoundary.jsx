@@ -6,7 +6,9 @@ import RecoveryScreen from './RecoveryScreen';
 export default class AppErrorBoundary extends Component {
   state = { failed: false };
   static getDerivedStateFromError() { return { failed: true }; }
-  componentDidCatch(error, info) { console.error('Application error:', error, info.componentStack); }
+  // Message and component stack only: a rejected request thrown into render
+  // would otherwise log its config, Bearer token included.
+  componentDidCatch(error, info) { console.error('Application error:', error?.message, info.componentStack); }
   render() {
     return this.state.failed ? <RecoveryScreen title="Something interrupted your workspace." description="We couldn’t display this page. Try loading it again, or return to sign in." retry={() => window.location.reload()} /> : this.props.children;
   }

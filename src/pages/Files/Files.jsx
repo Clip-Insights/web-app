@@ -63,10 +63,8 @@ const Files = () => {
       });
 
       setFolders(response.data);
-    } catch (error) {
+    } catch {
       setFoldersError(true);
-      console.error("Error fetching folders:", error);
-
     } finally {
       setFoldersLoading(false);
     }
@@ -76,53 +74,38 @@ const Files = () => {
 
   const showAlert = (message, type = 'success') => setAlert({ message, type });
 
-  const handleRename = async (oldName, newName) => {
-    const fileIndex = files.findIndex((file) => file.name === oldName);
-    const file = files[fileIndex];
-    console.log(file);
-
+  // Files are keyed by id because names are not unique within a library.
+  const handleRename = async (fileId, newName) => {
     try {
-      const response = await authRequest({
+      await authRequest({
         method: "patch",
         url: getApiUrl("userspace/files/"),
         data: {
-          file_id: file.id,
+          file_id: fileId,
           new_name: newName
         }
       });
-      console.log(response.data);
-      // Update the file name in the UI
-      setFiles((prevFiles) => {
-        const newFiles = [...prevFiles];
-        newFiles[fileIndex] = { ...file, name: newName };
-        return newFiles;
-      });
+      setFiles((prevFiles) =>
+        prevFiles.map((file) => file.id === fileId ? { ...file, name: newName } : file)
+      );
       showAlert("File renamed successfully", "success");
     } catch (error) {
-      console.error("Error renaming file:", error);
       showAlert("Failed to rename file", "error");
       throw error;
     }
   };
 
-  const handleDelete = (fileName) => {
-    const fileIndex = files.findIndex((file) => file.name === fileName);
-    const file = files[fileIndex];
-
+  const handleDelete = (fileId) => {
       return authRequest({
         method: "delete",
         url: getApiUrl("userspace/files/"),
-        data: { file_id: file.id }
+        data: { file_id: fileId }
       })
       .then(() => {
-        // Update the UI
-        setFiles((prevFiles) =>
-          prevFiles.filter((file) => file.name !== fileName)
-        );
+        setFiles((prevFiles) => prevFiles.filter((file) => file.id !== fileId));
         showAlert("File deleted successfully", "success");
       })
-      .catch((error) => {
-        console.error("Error deleting file:", error);
+      .catch(() => {
         showAlert("Failed to delete file", "error");
       });
   };
@@ -139,8 +122,6 @@ const Files = () => {
         }
       });
 
-      console.log("Move response:", response.data);
-
       // If we're currently viewing all files, just update the folder_id
       if (folder_id === -1) {
         setFiles(prevFiles =>
@@ -156,7 +137,6 @@ const Files = () => {
       // Show success message
       showAlert(response.data.message || "File moved successfully", "success");
     } catch (error) {
-      console.error("Error moving file:", error);
       showAlert(error.response?.data?.error || "Failed to move file", "error");
       throw error;
     }
@@ -206,7 +186,6 @@ const Files = () => {
         setFiles((prev) => [...prev, newFile]);
         showAlert("File uploaded successfully", "success");
       } catch (error) {
-        console.error("Error uploading file:", error);
         // Plan-limit rejections (429) carry a user-facing message from the backend.
         const detail = error.response?.data;
         setUploadError(detail?.message || detail?.error || 'Your file couldn’t be uploaded. Check your connection and try again.');

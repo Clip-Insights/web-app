@@ -32,13 +32,10 @@ const RecentFiles = () => {
                 url: getApiUrl("userspace/files/?number_of_files=4"),
             })
 
-            console.log("Recent files fetched:", response.data)
             setFiles(response.data.files || [])
             setLoading(false)
-        } catch (error) {
+        } catch {
             setLoadError(true);
-            console.error("Error fetching recent files:", error)
-
             setLoading(false)
         }
     }, [authRequest]);
@@ -52,12 +49,9 @@ const RecentFiles = () => {
                 url: getApiUrl("userspace/folders/"),
             })
 
-            console.log("Folders fetched:", response.data)
             setFolders(response.data)
-        } catch (error) {
+        } catch {
             setFoldersError(true);
-            console.error("Error fetching folders:", error)
-
         } finally {
             setFoldersLoading(false);
         }
@@ -67,57 +61,39 @@ const RecentFiles = () => {
 
     const showAlert = (message, type = 'success') => setAlert({ message, type });
 
-    const handleRename = async (oldName, newName) => {
-        const fileIndex = files.findIndex((file) => file.name === oldName)
-        if (fileIndex === -1) return
-
-        const file = files[fileIndex]
+    // Files are keyed by id because names are not unique within a library.
+    const handleRename = async (fileId, newName) => {
         try {
-            const response = await authRequest({
+            await authRequest({
                 method: "patch",
                 url: getApiUrl("userspace/files/"),
                 data: {
-                    file_id: file.id,
+                    file_id: fileId,
                     new_name: newName
                 }
             })
 
-            console.log(response.data)
-            // Update the file name in the UI
-            setFiles((prevFiles) => {
-                const newFiles = [...prevFiles]
-                newFiles[fileIndex] = { ...file, name: newName }
-                return newFiles
-            })
+            setFiles((prevFiles) =>
+                prevFiles.map((file) => file.id === fileId ? { ...file, name: newName } : file)
+            )
             showAlert("File renamed successfully", "success")
         } catch (error) {
-            console.error("Error renaming file:", error)
             showAlert("Failed to rename file", "error")
       throw error;
         }
     }
 
-    const handleDelete = async (fileName) => {
-        const fileIndex = files.findIndex((file) => file.name === fileName)
-        if (fileIndex === -1) return
-
-        const file = files[fileIndex]
-
+    const handleDelete = async (fileId) => {
         try {
-            const response = await authRequest({
+            await authRequest({
                 method: "delete",
                 url: getApiUrl("userspace/files/"),
-                data: { file_id: file.id }
+                data: { file_id: fileId }
             })
 
-            console.log(response.data)
-            // Update the UI
-            setFiles((prevFiles) =>
-                prevFiles.filter((file) => file.name !== fileName)
-            )
+            setFiles((prevFiles) => prevFiles.filter((file) => file.id !== fileId))
             showAlert("File deleted successfully", "success")
-        } catch (error) {
-            console.error("Error deleting file:", error)
+        } catch {
             showAlert("Failed to delete file", "error")
         }
     }
@@ -133,8 +109,6 @@ const RecentFiles = () => {
                 }
             })
 
-            console.log("Move response:", response.data)
-
             // Update the file's folder_id or remove it from the list
             setFiles(prevFiles =>
                 prevFiles.map(file =>
@@ -145,7 +119,6 @@ const RecentFiles = () => {
             // Show success message
             showAlert(response.data.message || "File moved successfully", "success")
         } catch (error) {
-            console.error("Error moving file:", error)
             showAlert(error.response?.data?.error || "Failed to move file", "error")
             throw error
         }

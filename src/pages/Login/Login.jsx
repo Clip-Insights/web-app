@@ -49,7 +49,7 @@ const Login = () => {
       const data = await response.json();
 
       if (response.ok) {
-        // AuthContext handles token encryption.
+        // AuthContext decides where each token is kept.
         login({ access: data.token.access, refresh: data.token.refresh });
 
         handleSuccess("Login successful!");
@@ -62,7 +62,7 @@ const Login = () => {
         handleError(errorMessage);
       }
     } catch (error) {
-      console.error("Login error:", error);
+      console.error("Login error:", error.message);
       handleError("Server error. Please try again later.");
     } finally {
       setLoading(false);
@@ -91,7 +91,7 @@ const Login = () => {
         handleError(data.error || "Google login failed");
       }
     } catch (error) {
-      console.error("Google login error:", error);
+      console.error("Google login error:", error.message);
       handleError("Google login failed. Please try again.");
     }
   };
