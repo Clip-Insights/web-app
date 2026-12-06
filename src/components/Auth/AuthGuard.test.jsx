@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import AuthGuard from './AuthGuard';
 vi.mock('../../context/useAuth',()=>({useAuth:()=>({isAuthenticated:false,isLoading:false,sessionExpired:true})}));

@@ -1,7 +1,7 @@
 import { Toaster } from '@/components/ui/sonner';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render as rtlRender, screen, fireEvent, act } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import Pricing from './Pricing';
 import { fetchPlans, fetchMyPlan } from '../../services/planService';
 import { createCheckout, fetchBillingCatalog, fetchSubscription } from '../../services/billingService';

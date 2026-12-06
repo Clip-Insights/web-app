@@ -1,7 +1,8 @@
-import { Route, createBrowserRouter, createRoutesFromElements, Navigate } from "react-router-dom";
+import { Route, createBrowserRouter, createRoutesFromElements, Navigate } from "react-router";
 import AuthGuard from "../components/Auth/AuthGuard";
 import { RouteErrorScreen } from "../components/Feedback/AppErrorBoundary";
 import Main_Layout from "../layouts/MainLayout";
+import SessionLoading from "../components/Loading/SessionLoading";
 
 // Each page is its own chunk, loaded when its route is first visited, so the
 // first load only downloads the shell and the page being opened. React Router
@@ -16,7 +17,8 @@ const inMain = (Page) => <main><Page /></main>;
 
 const router = createBrowserRouter(
   createRoutesFromElements(
-    <Route errorElement={<RouteErrorScreen />}>
+    // Shown on the first visit while the opened page's chunk downloads.
+    <Route errorElement={<RouteErrorScreen />} hydrateFallbackElement={<SessionLoading />}>
       <Route path="/" element={<Main_Layout />}>
         <Route path="signup" lazy={page(() => import("../pages/Signup/Signup"))} />
         <Route path="login" lazy={page(() => import("../pages/Login/Login"))} />

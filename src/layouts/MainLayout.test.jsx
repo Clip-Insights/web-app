@@ -1,11 +1,15 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import MainLayout from './MainLayout';
 
 const logout = vi.fn();
-vi.mock('../context/useAuth', () => ({ useAuth: () => ({ isAuthenticated: true, authRequest: vi.fn(), logout }) }));
+// Stable like the real (useCallback) authRequest. A new function on every render
+// re-runs MainLayout's plan effect forever, and that stream of updates starves
+// React Router 7's transition-based navigation.
+const authRequest = vi.fn();
+vi.mock('../context/useAuth', () => ({ useAuth: () => ({ isAuthenticated: true, authRequest, logout }) }));
 vi.mock('../services/planService', () => ({ fetchMyPlan: vi.fn().mockResolvedValue({ plan: { name: 'Free' } }) }));
 
 function renderAt(path) {
