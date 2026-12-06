@@ -54,42 +54,12 @@
   --radius-4xl: calc(var(--radius) * 4);
 }
 
-/* Legacy app colors from the old tailwind.config.js. Screens still use these
- * (text-auth-muted, border-auth-line, ...) until they move to shadcn/ui; remove
- * each one once nothing references it. */
-@theme {
-  --width-fill-available: -webkit-fill-available;
-
-  --min-height-92vh: 92vh;
-
-  --color-auth-ink: #26283b;
-  --color-auth-muted: #606478;
-  --color-auth-subtle: #b7bac3;
-  --color-auth-line: #dfe2ed;
-  --color-auth-field: #858da3;
-  --color-auth-panel: #f6f5f1;
-  --color-auth-accent: #4255ff;
-  --color-auth-hover: #3343dc;
-  --color-auth-olive: #e6eadc;
-
-  --color-customPrimary: #3e4ffd;
-  --color-customPrimaryHover: #3947e9;
-  --color-customPrimaryDark: #4255aa;
-
-  --font-primary: Inter, ui-sans-serif, system-ui;
-}
-
 @layer base {
-  /* Tailwind v4 defaults borders to currentcolor; keep the v3 look for borders
-   * without a color class. Becomes `border-border` once screens are migrated. */
-  *,
-  ::after,
-  ::before,
-  ::backdrop,
-  ::file-selector-button {
-    border-color: var(--color-gray-200, currentcolor);
+  /* shadcn/ui base styles: borders and focus outlines use the theme by default. */
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
   }
 }
-
-.Toastify__toast { @apply rounded-xl border border-auth-line bg-white font-primary text-sm text-auth-ink shadow-xs; }
-.Toastify__close-button { @apply min-h-11 min-w-11 text-auth-muted; }

@@ -2,6 +2,7 @@ import PropTypes from 'prop-types';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Separator } from '@/components/ui/separator';
 import { Spinner } from '@/components/ui/spinner';
 
 export function AuthSubmit({ busy, children }) {
@@ -17,3 +18,8 @@ export function BackToSignIn({ to = '/login' }) {
   </Button>;
 }
 BackToSignIn.propTypes = { to: PropTypes.string };
+
+export function AuthDivider({ children = 'or continue with' }) {
+  return <div className="my-6 flex items-center gap-4 text-xs text-muted-foreground"><Separator className="flex-1" /><span>{children}</span><Separator className="flex-1" /></div>;
+}
+AuthDivider.propTypes = { children: PropTypes.node };

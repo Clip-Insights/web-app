@@ -4,6 +4,7 @@ import AuthLayout from '../../components/Auth/AuthLayout';
 import AuthField from '../../components/Auth/AuthField';
 import { AuthSubmit, BackToSignIn } from '../../components/Auth/AuthActions';
 import Notice from '../../components/Feedback/Notice';
+import { Button } from '@/components/ui/button';
 import { updatePassword } from '../../services/accountService';
 
 export default function ResetPasswordNew() {
@@ -25,9 +26,9 @@ export default function ResetPasswordNew() {
   };
   return <AuthLayout>
     <h1 className="text-3xl font-bold tracking-tight">{status === 'saved' ? 'You’re ready to sign in.' : 'Choose a new password.'}</h1>
-    <p className="mb-8 mt-3 text-sm leading-6 text-auth-muted">{status === 'saved' ? 'Your password has been updated. Use it the next time you sign in.' : 'Make it unique to your Clip Insights account.'}</p>
+    <p className="mb-8 mt-3 text-sm leading-6 text-muted-foreground">{status === 'saved' ? 'Your password has been updated. Use it the next time you sign in.' : 'Make it unique to your Clip Insights account.'}</p>
     {status === 'saved' ? <Notice tone="success">Password updated successfully.</Notice> : <form onSubmit={submit} aria-label="Choose a new password" className="space-y-5">
-      {error && <Notice tone="error" action={invalidLink && <Link to="/reset-password" className="inline-flex min-h-11 items-center rounded-sm font-medium text-auth-accent">Request a new reset link</Link>}>{error}</Notice>}
+      {error && <Notice tone="error" action={invalidLink && <Button asChild variant="link" className="h-11 px-0"><Link to="/reset-password">Request a new reset link</Link></Button>}>{error}</Notice>}
       <fieldset disabled={status === 'saving'} className="space-y-5"><AuthField label="New password" id="new-password" type="password" autoComplete="new-password" hint="At least 8 characters, including a letter and a number." value={password} onChange={event => setPassword(event.target.value)} /><AuthField label="Confirm password" id="confirm-password" type="password" autoComplete="new-password" value={confirmation} onChange={event => setConfirmation(event.target.value)} /><AuthSubmit busy={status === 'saving'}>{status === 'saving' ? 'Updating password…' : 'Update password'}</AuthSubmit></fieldset>
     </form>}
     <BackToSignIn />

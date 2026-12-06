@@ -12,7 +12,7 @@ import "@fontsource/inter/700.css";
 function App() {
 
   return (
-    <div className='font-primary'>
+    <div className='font-sans'>
       <RouterProvider router={router} />
     </div>
   )

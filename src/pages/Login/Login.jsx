@@ -1,11 +1,11 @@
 import { readPlanSelection, withPlanSelection, planDestination, clearPendingPlanSelection } from "../../utils/planSelection";
 import { useState } from "react";
 import { handleError, handleSuccess } from "../../services/Utils";
+import { AuthDivider, AuthSubmit } from '../../components/Auth/AuthActions';
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import AuthLayout from "../../components/Auth/AuthLayout";
 import Notice from "../../components/Feedback/Notice";
 import AuthField from "../../components/Auth/AuthField";
-import { ArrowRight, LoaderCircle } from "lucide-react";
 import { getApiUrl } from "../../services/apiService";
 import { useAuth } from "../../context/AuthContext";
 import { GoogleLogin } from '@react-oauth/google';
@@ -102,28 +102,26 @@ const Login = () => {
     <AuthLayout>
       <div className="mb-8">
         <h1 className="text-3xl font-bold tracking-tight">Welcome back.</h1>
-        <p className="mt-3 text-sm leading-6 text-auth-muted">Your notes, your ideas, your next study session.</p>
+        <p className="mt-3 text-sm leading-6 text-muted-foreground">Your notes, your ideas, your next study session.</p>
       </div>
       {location.state?.reason === 'expired' && <div className="mb-6"><Notice>Your session has expired. Sign in again to return to where you left off.</Notice></div>}
       {location.state?.passwordUpdated && <div className="mb-6"><Notice tone="success">Your password was updated. Sign in with your new password.</Notice></div>}
-      {selection && <p className="mb-6 rounded-lg border border-auth-line bg-auth-panel p-4 text-sm text-auth-muted">Your selected plan and {selection.billing} billing will be kept while you sign in. You can review the total before payment.</p>}
+      {selection && <p className="mb-6 rounded-lg border bg-background p-4 text-sm text-muted-foreground">Your selected plan and {selection.billing} billing will be kept while you sign in. You can review the total before payment.</p>}
       <form onSubmit={handleLogin} aria-label="Sign in">
         <fieldset disabled={loading} className="space-y-5">
           <AuthField label="Email address" id="email" type="email" autoComplete="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
           <AuthField label="Password" id="password" type="password" autoComplete="current-password" placeholder="Enter your password" value={password} onChange={(e) => setPassword(e.target.value)} />
           <div className="flex justify-end">
-            <Link to="/reset-password" className="rounded-sm text-sm text-auth-muted underline-offset-4 hover:text-auth-accent hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-auth-accent">Forgot password?</Link>
+            <Link to="/reset-password" className="rounded-sm text-sm text-muted-foreground underline-offset-4 hover:text-primary hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring">Forgot password?</Link>
           </div>
-          <button type="submit" disabled={loading} aria-busy={loading} className="flex min-h-12 w-full items-center justify-center gap-3 rounded-lg bg-auth-accent px-4 text-sm font-semibold text-white transition-colors hover:bg-auth-hover focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-auth-accent disabled:cursor-wait disabled:opacity-60">
-            {loading ? <><LoaderCircle size={18} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />Signing in…</> : <>Sign in<ArrowRight size={18} aria-hidden="true" /></>}
-          </button>
+          <AuthSubmit busy={loading}>{loading ? 'Signing in…' : 'Sign in'}</AuthSubmit>
         </fieldset>
       </form>
-      <div className="my-6 flex items-center gap-4 text-xs text-auth-muted"><span className="h-px flex-1 bg-auth-line" /><span>or continue with</span><span className="h-px flex-1 bg-auth-line" /></div>
+      <AuthDivider />
       <div className="flex min-h-11 justify-center">
         <GoogleLogin size="large" shape="rectangular" text="continue_with" width="256" onSuccess={handleGoogleLogin} onError={() => handleError("Google login failed")} />
       </div>
-      <p className="mt-8 text-center text-sm text-auth-muted">New to Clip Insights? <Link to={withPlanSelection("/signup", selection)} className="rounded-sm font-semibold text-auth-accent underline-offset-4 hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-auth-accent">Create an account</Link></p>
+      <p className="mt-8 text-center text-sm text-muted-foreground">New to Clip Insights? <Link to={withPlanSelection("/signup", selection)} className="rounded-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring">Create an account</Link></p>
 
     </AuthLayout>
   );
