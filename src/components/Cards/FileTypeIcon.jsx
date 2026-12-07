@@ -1,12 +1,13 @@
 import PropTypes from 'prop-types';
 import { File, FileText, FileSpreadsheet, FileImage, FileVideo, FileAudio, FileArchive, FileCode, Presentation } from 'lucide-react';
 
+// File types borrow the theme's hue families so the badges sit in the palette.
 const types = [
-  { extensions: ['pdf'], icon: FileText, label: 'PDF', color: 'text-red-700 bg-red-50' },
-  { extensions: ['doc', 'docx', 'odt', 'rtf'], icon: FileText, label: 'DOC', color: 'text-blue-700 bg-blue-50' },
-  { extensions: ['xls', 'xlsx', 'csv', 'ods'], icon: FileSpreadsheet, label: 'XLS', color: 'text-emerald-700 bg-emerald-50' },
+  { extensions: ['pdf'], icon: FileText, label: 'PDF', color: 'text-destructive bg-destructive/10' },
+  { extensions: ['doc', 'docx', 'odt', 'rtf'], icon: FileText, label: 'DOC', color: 'text-secondary-foreground bg-secondary' },
+  { extensions: ['xls', 'xlsx', 'csv', 'ods'], icon: FileSpreadsheet, label: 'XLS', color: 'text-success bg-success/10' },
   { extensions: ['txt', 'md'], icon: FileText, label: 'TXT', color: 'text-muted-foreground bg-background' },
-  { extensions: ['ppt', 'pptx', 'odp'], icon: Presentation, label: 'PPT', color: 'text-orange-700 bg-orange-50' },
+  { extensions: ['ppt', 'pptx', 'odp'], icon: Presentation, label: 'PPT', color: 'text-warning bg-warning/10' },
   { extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg'], icon: FileImage, label: 'IMG', color: 'text-muted-foreground bg-background' },
   { extensions: ['mp4', 'mov', 'webm'], icon: FileVideo, label: 'VID', color: 'text-muted-foreground bg-background' },
   { extensions: ['mp3', 'wav', 'm4a'], icon: FileAudio, label: 'AUD', color: 'text-muted-foreground bg-background' },

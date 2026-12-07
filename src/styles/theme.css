@@ -18,7 +18,10 @@
  *   foreground on background ......... 14.3:1   muted-foreground on background . 5.3:1
  *   primary-foreground on primary ..... 5.3:1    muted-foreground on muted ...... 5.0:1
  *   secondary-foreground on secondary . 7.1:1    destructive-foreground on it ... 5.7:1
- *   input border on card / background . 3.3 / 3.0:1 (non-text minimum is 3:1)
+ *   success / warning / destructive as text on card .. 5.8 / 6.0 / 5.6:1, and on
+ *   their own 10% tint (bg-success/10 ...) 5.0 / 5.2 / 4.8:1; white text on each >= 5.7:1
+ *   input border matches `border` on purpose, so fields, buttons and cards share one line
+ *   colour. Fields are identified by their label and the card fill; focus adds a 3px ring.
  *   sidebar-primary on sidebar-accent .. 4.8:1    (active link in the app sidebar)
  *   `border` is decorative (dividers, card edges) and is not meant to carry meaning.
  */
@@ -48,10 +51,14 @@
   --accent-foreground: #202331;
   --destructive: #c42a2a;           /* errors, delete actions */
   --destructive-foreground: #ffffff;
+  --success: #1a7348;               /* saved, synced, plan active */
+  --success-foreground: #ffffff;
+  --warning: #8f5600;               /* nearing a limit, needs attention */
+  --warning-foreground: #ffffff;
 
   /* Lines and focus */
   --border: #deded9;                /* dividers, card edges */
-  --input: #858da3;                 /* form control borders */
+  --input: #deded9;                 /* form control borders: the same line as buttons and cards (as in stock shadcn) */
   --ring: #4255ff;                  /* focus outline */
 
   /* Charts: categorical order, assign in this order and never cycle.

@@ -101,7 +101,7 @@ const Login = () => {
   return (
     <AuthLayout>
       <div className="mb-8">
-        <h1 className="text-3xl font-bold tracking-tight">Welcome back.</h1>
+        <h1 className="text-3xl font-semibold tracking-tight">Welcome back.</h1>
         <p className="mt-3 text-sm leading-6 text-muted-foreground">Your notes, your ideas, your next study session.</p>
       </div>
       {location.state?.reason === 'expired' && <div className="mb-6"><Notice>Your session has expired. Sign in again to return to where you left off.</Notice></div>}

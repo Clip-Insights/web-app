@@ -11,10 +11,10 @@ const USAGE_ROWS = [
   { key: 'chat', label: 'Chat messages' },
 ];
 
-// Meter color carries state: brand while fine, amber when running low, red when spent.
+// Meter color carries state: brand while fine, warning when running low, red when spent.
 const meterColor = (fraction) => {
   if (fraction >= 1) return 'bg-destructive';
-  if (fraction >= 0.8) return 'bg-amber-500';
+  if (fraction >= 0.8) return 'bg-warning';
   return 'bg-primary';
 };
 

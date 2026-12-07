@@ -5,7 +5,7 @@ import { ArrowUpRight } from 'lucide-react';
 
 export default function AuthLayout({ children }) {
   return (
-    <div className="min-h-screen bg-white text-foreground lg:grid lg:grid-cols-2">
+    <div className="min-h-screen bg-card text-foreground lg:grid lg:grid-cols-2">
       <div className="flex min-h-screen flex-col px-6 py-8 sm:px-12 lg:px-16 lg:py-10 xl:px-24">
         <a href="https://clipinsights.org" aria-label="Clip Insights home" className="w-fit rounded-sm focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-8 focus-visible:outline-ring">
           <img src="/Logo/wordmark.svg" alt="Clip Insights" className="h-8 w-auto" />

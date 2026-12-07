@@ -53,7 +53,7 @@ export default function Sidebar() {
       <SidebarContent>
         <nav aria-label="Workspace navigation">
           <SidebarGroup className="px-3 py-8">
-            <SidebarGroupLabel className="mb-3 h-auto px-3 text-[10px] font-semibold tracking-widest text-muted-foreground uppercase">Your workspace</SidebarGroupLabel>
+            <SidebarGroupLabel className="mb-3 h-auto px-3 text-xs font-semibold tracking-wider text-muted-foreground uppercase">Your workspace</SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu className="gap-1">
                 {destinations.map(({ label, path, icon: Icon, end }) => (
