@@ -18,8 +18,7 @@ export default function GetStarted() {
 
       <section aria-labelledby="extension-heading" className="mt-6 grid items-center gap-8 rounded-xl bg-card p-6 ring-1 ring-foreground/10 lg:grid-cols-2 lg:p-8">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Start beside the video</p>
-          <h2 id="extension-heading" className="mt-4 text-2xl font-semibold leading-tight tracking-tight">Your learning workspace,<br />right where you watch.</h2>
+          <h2 id="extension-heading" className="text-2xl font-semibold leading-tight tracking-tight">Your learning workspace,<br />right where you watch.</h2>
           <p className="mt-4 max-w-md text-sm leading-6 text-muted-foreground">Take notes, capture screenshots, and use AI to explore the available transcript without losing your place.</p>
           <Button asChild className="mt-6 gap-3 font-semibold"><a href={storeUrl} target="_blank" rel="noopener noreferrer">Get the Chrome extension<ArrowUpRight aria-hidden="true" /></a></Button>
           <p className="mt-3 text-xs leading-5 text-muted-foreground">Already installed? Open a YouTube video to begin.</p>

@@ -113,7 +113,7 @@ const Signup = () => {
   return (
     <AuthLayout>
       <div className="mb-8">
-        <h1 className="text-3xl font-bold tracking-tight">Make room for your ideas.</h1>
+        <h1 className="text-3xl font-semibold tracking-tight">Make room for your ideas.</h1>
         <p className="mt-3 text-sm leading-6 text-muted-foreground">Create your account. Keep your learning close.</p>
       </div>
       {selection && <p className="mb-6 rounded-lg border bg-background p-4 text-sm text-muted-foreground">Your selected plan and {selection.billing} billing will be kept while you sign in. You can review the total before payment.</p>}

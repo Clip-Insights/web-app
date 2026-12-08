@@ -16,7 +16,7 @@ export default function SortSelect({ value, onChange, options }) {
     <div className="ml-auto flex items-center gap-3">
       <span className="text-xs text-muted-foreground">Sort by</span>
       <Select value={value} onValueChange={onChange}>
-        <SelectTrigger aria-label="Sort files and folders" className="min-w-44 gap-4 bg-card px-3 data-[size=default]:h-11">
+        <SelectTrigger aria-label="Sort files and folders" className="min-w-44 gap-4 px-3">
           <SelectValue>{labels[value] || value}</SelectValue>
         </SelectTrigger>
         <SelectContent position="popper" align="end" sideOffset={8} collisionPadding={12} className="w-60 p-1.5">

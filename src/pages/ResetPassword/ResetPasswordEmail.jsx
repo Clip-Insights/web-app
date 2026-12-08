@@ -18,7 +18,7 @@ export default function ResetPasswordEmail() {
     catch (failure) { setError(failure.status === 400 || failure.status === 404 ? 'We couldn’t send a reset link. Check your email address and try again.' : failure.message); setStatus('idle'); }
   };
   return <AuthLayout>
-    <h1 className="text-3xl font-bold tracking-tight">{status === 'sent' ? 'Check your inbox.' : 'Forgot your password?'}</h1>
+    <h1 className="text-3xl font-semibold tracking-tight">{status === 'sent' ? 'Check your inbox.' : 'Forgot your password?'}</h1>
     <p className="mb-8 mt-3 text-sm leading-6 text-muted-foreground">{status === 'sent' ? `We sent a reset link to ${email.trim()}. Open the email to choose a new password.` : 'Enter your account email and we’ll send you a link to reset it.'}</p>
     {status === 'sent' ? <Notice action={<Button variant="link" onClick={() => setStatus('idle')} className="h-11 px-0">Try another email</Button>}>Can’t find it? Check your spam folder. You can also return here to request another link.</Notice> : <form onSubmit={submit} aria-label="Reset password" className="space-y-5">
       {error && <Notice tone="error">{error}</Notice>}

@@ -6,7 +6,6 @@ export default function RecoveryScreen({ title, description, retry, home = '/log
   return <main className="flex min-h-screen flex-col bg-background px-6 py-8 text-foreground sm:px-12">
     <a href="https://clipinsights.org" className="w-fit rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"><img src="/Logo/wordmark.svg" alt="Clip Insights" className="h-8 w-auto" /></a>
     <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-16">
-      <p className="mb-4 text-xs font-semibold tracking-widest text-muted-foreground uppercase">A little help getting back</p>
       <h1 className="text-3xl font-semibold tracking-tight">{title}</h1>
       <p className="mt-4 text-sm leading-6 text-muted-foreground">{description}</p>
       <div className="mt-8 flex flex-wrap gap-3">

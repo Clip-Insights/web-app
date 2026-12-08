@@ -43,7 +43,7 @@ export default function VerifyEmail() {
     catch (failure) { setError(failure.message); setResendStatus('idle'); }
   };
   return <AuthLayout>
-    <h1 className="text-3xl font-bold tracking-tight">{status === 'verifying' ? 'Verifying your email.' : status === 'verified' ? 'Your email is verified.' : status === 'invalid' ? 'Let’s get you a fresh link.' : 'We couldn’t verify your email.'}</h1>
+    <h1 className="text-3xl font-semibold tracking-tight">{status === 'verifying' ? 'Verifying your email.' : status === 'verified' ? 'Your email is verified.' : status === 'invalid' ? 'Let’s get you a fresh link.' : 'We couldn’t verify your email.'}</h1>
     <p className="mb-8 mt-3 text-sm leading-6 text-muted-foreground">{status === 'verified' ? 'Your account is ready. Taking you to sign in…' : status === 'invalid' ? 'This link may have expired or already been used. Try signing in, or request another verification email.' : 'One small step to keep your account connected to you.'}</p>
     {status === 'verifying' && <div role="status" className="flex items-center gap-3 text-sm text-muted-foreground"><Spinner aria-hidden="true" className="size-[18px]" />Checking your verification link…</div>}
     {status === 'verified' && <Button asChild size="lg" className="w-full font-semibold"><Link to={loginUrl}>Continue to sign in</Link></Button>}

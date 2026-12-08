@@ -106,7 +106,7 @@ function PlanCard({
               </Button>
             )}
             {isPaid && subscription?.cancel_at_period_end && (
-              <p className="mt-2 text-center text-xs text-amber-700">
+              <p className="mt-2 text-center text-xs text-warning">
                 Ends {new Date(subscription.current_period_end).toLocaleDateString()} — will not renew
               </p>
             )}

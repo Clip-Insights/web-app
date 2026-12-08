@@ -25,7 +25,7 @@ export default function ResetPasswordNew() {
     catch (failure) { setError(failure.message); setInvalidLink([401, 403, 404, 410].includes(failure.status) || /token|expired|invalid link/i.test(failure.message)); setStatus('idle'); }
   };
   return <AuthLayout>
-    <h1 className="text-3xl font-bold tracking-tight">{status === 'saved' ? 'You’re ready to sign in.' : 'Choose a new password.'}</h1>
+    <h1 className="text-3xl font-semibold tracking-tight">{status === 'saved' ? 'You’re ready to sign in.' : 'Choose a new password.'}</h1>
     <p className="mb-8 mt-3 text-sm leading-6 text-muted-foreground">{status === 'saved' ? 'Your password has been updated. Use it the next time you sign in.' : 'Make it unique to your Clip Insights account.'}</p>
     {status === 'saved' ? <Notice tone="success">Password updated successfully.</Notice> : <form onSubmit={submit} aria-label="Choose a new password" className="space-y-5">
       {error && <Notice tone="error" action={invalidLink && <Button asChild variant="link" className="h-11 px-0"><Link to="/reset-password">Request a new reset link</Link></Button>}>{error}</Notice>}
