@@ -49,5 +49,5 @@ export function UsageSkeleton() {
   </div>;
 }
 export function StorageSkeleton() {
-  return <div role="status" aria-label="Loading storage" aria-busy="true" className="flex h-full min-h-80 flex-col rounded-2xl bg-card ring-1 ring-foreground/10 p-6"><Skeleton className="h-4 w-20" /><Skeleton className="mt-2 h-3 w-48" /><div aria-hidden="true" className="flex flex-1 flex-col items-center justify-center py-4"><div className="flex h-32 w-32 items-center justify-center rounded-full border-8 border-muted"><Skeleton className="h-6 w-14" /></div><Skeleton className="mt-4 h-4 w-32" /><Skeleton className="mt-2 h-3 w-24" /></div></div>;
+  return <div role="status" aria-label="Loading storage" aria-busy="true" className="flex h-full min-h-80 flex-col rounded-2xl bg-card ring-1 ring-foreground/10 p-6"><Skeleton className="h-4 w-20" /><Skeleton className="mt-2 h-3 w-48" /><div aria-hidden="true" className="flex flex-1 flex-col justify-center pt-6"><Skeleton className="h-3 w-28" /><Skeleton className="mt-3 h-8 w-32" /><Skeleton className="mt-4 h-2 w-full rounded-full" /><Skeleton className="mt-3 h-3 w-40" /></div></div>;
 }

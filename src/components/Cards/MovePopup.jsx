@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { FolderOptionsSkeleton } from '../Loading/Skeletons';
 import LibraryDialog from './LibraryDialog';
 
-export default function MovePopup({ folders, onSelect, onCancel, isLoading = false, foldersLoading = false, foldersError = false, onRetryFolders, error }) {
+export default function MovePopup({ folders, onSelect, onCancel, isLoading = false, foldersLoading = false, foldersError = false, onRetryFolders, error, description = 'Choose a home for this file.' }) {
   let body;
   if (isLoading) body = <p role="status" className="py-6 text-center text-sm text-muted-foreground">Moving your file…</p>;
   else if (foldersLoading) body = <FolderOptionsSkeleton />;
@@ -27,10 +27,10 @@ export default function MovePopup({ folders, onSelect, onCancel, isLoading = fal
       ))}
     </div>
   );
-  return <LibraryDialog title="Move to folder" description="Choose a home for this file." onClose={onCancel} busy={isLoading}>
+  return <LibraryDialog title="Move to folder" description={description} onClose={onCancel} busy={isLoading}>
     {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
     {body}
     <Button type="button" variant="outline" disabled={isLoading} onClick={onCancel} className="w-full">Cancel</Button>
   </LibraryDialog>;
 }
-MovePopup.propTypes = { foldersLoading: PropTypes.bool, foldersError: PropTypes.bool, onRetryFolders: PropTypes.func, folders: PropTypes.arrayOf(PropTypes.shape({ id: PropTypes.oneOfType([PropTypes.number, PropTypes.string]), name: PropTypes.string })).isRequired, onSelect: PropTypes.func.isRequired, onCancel: PropTypes.func.isRequired, isLoading: PropTypes.bool, error: PropTypes.string };
+MovePopup.propTypes = { foldersLoading: PropTypes.bool, foldersError: PropTypes.bool, onRetryFolders: PropTypes.func, folders: PropTypes.arrayOf(PropTypes.shape({ id: PropTypes.oneOfType([PropTypes.number, PropTypes.string]), name: PropTypes.string })).isRequired, onSelect: PropTypes.func.isRequired, onCancel: PropTypes.func.isRequired, isLoading: PropTypes.bool, error: PropTypes.string, description: PropTypes.string };

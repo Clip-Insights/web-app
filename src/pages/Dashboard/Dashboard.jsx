@@ -5,7 +5,7 @@ import { getApiUrl } from "../../services/apiService";
 import StorageCard from "../../components/Dashboard/StorageCard";
 import UsagePanel from "../../components/Dashboard/UsagePanel";
 import RecentFiles from "../Files/RecentFiles";
-import { fetchMyPlan } from "../../services/planService";
+import { useAccountUsage } from "../../context/useAccountUsage";
 
 import useAsyncResource from '../../hooks/useAsyncResource';
 import ResourceError from '../../components/Feedback/ResourceError';
@@ -24,12 +24,7 @@ const Dashboard = () => {
     const response = await authRequest({ method: 'get', url: getApiUrl('account/profile/') });
     return response.data;
   }, [authRequest]));
-  const plan = useAsyncResource(useCallback(() => fetchMyPlan(authRequest), [authRequest]));
-  const storage = useAsyncResource(useCallback(async () => {
-    const response = await authRequest({ method: 'get', url: getApiUrl('userspace/storage-info') });
-    if (response.data?.message !== 'success') throw new Error('Storage unavailable');
-    return { totalMb: response.data.allowed_space / (1024 * 1024), usedMb: response.data.used_space / (1024 * 1024) };
-  }, [authRequest]));
+  const { plan, usage, storage } = useAccountUsage();
   const name = profile.data?.name || '';
   const today = new Date().toLocaleDateString(undefined, {
     weekday: "long",
@@ -50,9 +45,9 @@ const Dashboard = () => {
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
           <div className="lg:col-span-2">
-            {plan.status === 'loading' ? <UsageSkeleton /> : plan.data?.usage ? <UsagePanel planName={plan.data.plan.name} usage={plan.data.usage} /> : <ResourceError title="Usage information couldn’t load" onRetry={plan.retry} />}
+            {usage.status === 'loading' ? <UsageSkeleton /> : usage.data ? <UsagePanel planName={plan.data?.name ?? 'Your plan'} usage={usage.data} /> : <ResourceError title="Usage information couldn’t load" onRetry={usage.retry} />}
           </div>
-          {storage.status === 'loading' ? <StorageSkeleton /> : storage.data ? <StorageCard usedMb={storage.data.usedMb} totalMb={storage.data.totalMb} /> : <ResourceError title="Storage information couldn’t load" onRetry={storage.retry} />}
+          {storage.status === 'loading' ? <StorageSkeleton /> : storage.data ? <StorageCard allowance={storage.data} /> : <ResourceError title="Storage information couldn’t load" onRetry={storage.retry} />}
         </div>
 
       <RecentFiles />

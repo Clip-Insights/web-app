@@ -1,5 +1,6 @@
 import { FileListSkeleton } from '../../components/Loading/Skeletons';
 import useBulkFileActions from '../../hooks/useBulkFileActions';
+import { useAccountUsage } from '../../context/useAccountUsage';
 import LibraryLoadError from "../../components/Cards/LibraryLoadError";
 import { useState, useEffect, useCallback } from 'react'
 import { ArrowRight } from 'lucide-react'
@@ -14,6 +15,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyMedia } from '@/components/u
 
 const RecentFiles = () => {
     const { authRequest } = useAuth()
+    const accountUsage = useAccountUsage()
     const [files, setFiles] = useState([])
     const bulkAction = useBulkFileActions(setFiles);
     const [folders, setFolders] = useState([]);
@@ -92,6 +94,7 @@ const RecentFiles = () => {
             })
 
             setFiles((prevFiles) => prevFiles.filter((file) => file.id !== fileId))
+            accountUsage?.refresh()
             showAlert("File deleted successfully", "success")
         } catch (error) {
             showAlert("Failed to delete file", "error")

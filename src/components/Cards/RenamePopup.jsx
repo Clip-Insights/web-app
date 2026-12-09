@@ -5,7 +5,7 @@ import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import LibraryDialog from './LibraryDialog';
 
-export default function RenamePopup({ fileName, onRename, onCancel, title = 'Rename file', label = 'File name' }) {
+export default function RenamePopup({ fileName, onRename, onCancel, title = 'Rename file', label = 'File name', submitLabel = 'Save name', busyLabel = 'Saving…' }) {
   const [name, setName] = useState(fileName);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -27,9 +27,9 @@ export default function RenamePopup({ fileName, onRename, onCancel, title = 'Ren
       </Field>
       <div className="flex justify-end gap-3">
         <Button type="button" variant="outline" disabled={busy} onClick={onCancel}>Cancel</Button>
-        <Button type="submit" disabled={busy || unchanged}>{busy ? 'Saving…' : 'Save name'}</Button>
+        <Button type="submit" disabled={busy || unchanged}>{busy ? busyLabel : submitLabel}</Button>
       </div>
     </form>
   </LibraryDialog>;
 }
-RenamePopup.propTypes = { fileName: PropTypes.string.isRequired, onRename: PropTypes.func.isRequired, onCancel: PropTypes.func.isRequired, title: PropTypes.string, label: PropTypes.string };
+RenamePopup.propTypes = { fileName: PropTypes.string.isRequired, onRename: PropTypes.func.isRequired, onCancel: PropTypes.func.isRequired, title: PropTypes.string, label: PropTypes.string, submitLabel: PropTypes.string, busyLabel: PropTypes.string };
