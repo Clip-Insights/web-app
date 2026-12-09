@@ -4,7 +4,7 @@ import { ArrowDown, ArrowUp } from 'lucide-react';
 import FileTypeIcon from '../Cards/FileTypeIcon';
 import CardActions from '../Cards/CardActions';
 import SelectionCheckbox from '../Cards/SelectionCheckbox';
-import { SORTS, fileTitle, formatBytes, formatShortDate } from '@/lib/library';
+import { DRAG_TYPE, SORTS, fileTitle, formatBytes, formatShortDate } from '@/lib/library';
 import { cn } from '@/lib/utils';
 
 const COLUMNS = [
@@ -93,7 +93,7 @@ export default function LibraryTable({
                 aria-selected={checked}
                 data-cursor={current || undefined}
                 draggable={editingId !== file.id}
-                onDragStart={(event) => { event.dataTransfer.setData('application/x-clip-files', ''); event.dataTransfer.effectAllowed = 'move'; onDragStart(file); }}
+                onDragStart={(event) => { event.dataTransfer.setData(DRAG_TYPE, JSON.stringify(onDragStart(file))); event.dataTransfer.effectAllowed = 'move'; }}
                 onFocus={(event) => { if (event.target === event.currentTarget) onCursor(index); }}
                 onClick={(event) => {
                   // Clicks that only reach the row through portals (menus, dialogs) don't count.

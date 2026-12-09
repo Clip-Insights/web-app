@@ -3,11 +3,12 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import Files from './Files';
+import { LibraryProvider } from '../../context/LibraryContext';
 import { fetchMyPlan } from '../../services/planService';
 const request = vi.fn();
-vi.mock('../../context/useAuth',()=>({useAuth:()=>({authRequest:request})}));
+vi.mock('../../context/useAuth',()=>({useAuth:()=>({authRequest:request,isAuthenticated:true})}));
 vi.mock('../../services/planService',()=>({fetchMyPlan:vi.fn()}));
-const show = path => render(<MemoryRouter initialEntries={[path]}><Routes><Route path="/files/:folder_id?" element={<Files/>}/><Route path="/folders" element={<h1>Folders destination</h1>}/></Routes></MemoryRouter>);
+const show = path => render(<MemoryRouter initialEntries={[path]}><LibraryProvider><Routes><Route path="/files/:folder_id?" element={<Files/>}/><Route path="/folders" element={<h1>Folders destination</h1>}/></Routes></LibraryProvider></MemoryRouter>);
 beforeEach(()=>{
  vi.resetAllMocks();
  fetchMyPlan.mockResolvedValue({plan:{max_file_size_mb:5}});

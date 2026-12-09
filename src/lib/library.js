@@ -67,3 +67,14 @@ export function withTones(folders) {
   const order = [...folders].sort((a, b) => made(a) - made(b) || String(a.id).localeCompare(String(b.id), undefined, { numeric: true }));
   return folders.map(folder => ({ ...folder, tone: TONES[order.indexOf(folder) % TONES.length] }));
 }
+
+// Rows dragged from the file table carry their ids, so any folder target (the
+// folder bar or the sidebar) can take them.
+export const DRAG_TYPE = 'application/x-clip-files';
+export const isFileDrag = (event) => Array.from(event.dataTransfer?.types ?? []).includes(DRAG_TYPE);
+export function draggedIds(event) {
+  try {
+    const ids = JSON.parse(event.dataTransfer.getData(DRAG_TYPE) || '[]');
+    return Array.isArray(ids) ? ids : [];
+  } catch { return []; }
+}

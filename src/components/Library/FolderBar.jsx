@@ -2,7 +2,7 @@ import { useState } from 'react';
 import PropTypes from 'prop-types';
 import { Link } from 'react-router';
 import { FileText, Library, Settings2 } from 'lucide-react';
-import { UNFILED, sameId } from '@/lib/library';
+import { UNFILED, draggedIds, isFileDrag, sameId } from '@/lib/library';
 import { cn } from '@/lib/utils';
 
 const chip = 'inline-flex h-9 shrink-0 items-center gap-2 rounded-lg border bg-card px-3 text-sm text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 aria-[current=page]:border-primary aria-[current=page]:bg-secondary aria-[current=page]:font-medium aria-[current=page]:text-foreground';
@@ -14,9 +14,9 @@ const chip = 'inline-flex h-9 shrink-0 items-center gap-2 rounded-lg border bg-c
 export default function FolderBar({ view, total, folders, unfiledCount, onDropToFolder }) {
   const [target, setTarget] = useState(null);
   const drop = (folderId) => ({
-    onDragOver: (event) => { if (onDropToFolder && event.dataTransfer.types.includes('application/x-clip-files')) { event.preventDefault(); setTarget(folderId); } },
+    onDragOver: (event) => { if (onDropToFolder && isFileDrag(event)) { event.preventDefault(); setTarget(folderId); } },
     onDragLeave: () => setTarget(null),
-    onDrop: (event) => { event.preventDefault(); setTarget(null); onDropToFolder?.(folderId); },
+    onDrop: (event) => { event.preventDefault(); setTarget(null); const ids = draggedIds(event); if (ids.length) onDropToFolder?.(folderId, ids); },
   });
   const count = (value) => <span className="text-xs tabular-nums text-muted-foreground">{value}</span>;
   return (
