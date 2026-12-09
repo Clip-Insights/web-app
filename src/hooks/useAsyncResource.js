@@ -1,14 +1,18 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
+// `retry` starts over from a loading state (after an error). `refresh` refetches
+// quietly: the current data stays on screen and a failed refresh keeps it.
 export default function useAsyncResource(load) {
-  const [attempt, setAttempt] = useState(0);
+  const [request, setRequest] = useState({ attempt: 0, quiet: false });
   const [resource, setResource] = useState({ status: 'loading', data: null });
   useEffect(() => {
     let active = true;
-    setResource({ status: 'loading', data: null });
+    if (!request.quiet) setResource({ status: 'loading', data: null });
     load().then(data => { if (active) setResource({ status: 'ready', data }); })
-      .catch(() => { if (active) setResource({ status: 'error', data: null }); });
+      .catch(() => { if (active && !request.quiet) setResource({ status: 'error', data: null }); });
     return () => { active = false; };
-  }, [load, attempt]);
-  return { ...resource, retry: () => setAttempt(value => value + 1) };
+  }, [load, request]);
+  const retry = useCallback(() => setRequest(current => ({ attempt: current.attempt + 1, quiet: false })), []);
+  const refresh = useCallback(() => setRequest(current => ({ attempt: current.attempt + 1, quiet: true })), []);
+  return useMemo(() => ({ ...resource, retry, refresh }), [resource, retry, refresh]);
 }

@@ -3,6 +3,7 @@ import { fetchMyPlan } from '../../services/planService';
 import { validateUpload } from '../../services/fileService';
 import { FileListSkeleton } from '../../components/Loading/Skeletons';
 import useBulkFileActions from '../../hooks/useBulkFileActions';
+import { useAccountUsage } from '../../context/useAccountUsage';
 import LibraryLoadError from "../../components/Cards/LibraryLoadError";
 import { useState, useRef, useEffect, useCallback } from "react";
 import { Upload } from "lucide-react";
@@ -23,6 +24,7 @@ const Files = () => {
   }
 
   const { authRequest } = useAuth();
+  const accountUsage = useAccountUsage();
   const [files, setFiles] = useState([]);
   const bulkAction = useBulkFileActions(setFiles, folder_id);
   const [folders, setFolders] = useState([]);
@@ -103,6 +105,7 @@ const Files = () => {
       })
       .then(() => {
         setFiles((prevFiles) => prevFiles.filter((file) => file.id !== fileId));
+        accountUsage?.refresh();
         showAlert("File deleted successfully", "success");
       })
       .catch(() => {
@@ -184,6 +187,7 @@ const Files = () => {
         };
 
         setFiles((prev) => [...prev, newFile]);
+        accountUsage?.refresh();
         showAlert("File uploaded successfully", "success");
       } catch (error) {
         // Plan-limit rejections (429) carry a user-facing message from the backend.
