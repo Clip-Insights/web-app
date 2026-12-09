@@ -40,6 +40,8 @@ describe('recent files that share a name', () => {
     const menus = await screen.findAllByRole('button', { name: `Actions for ${name}` });
     await user.click(menus[1]);
     await user.click(screen.getByRole('menuitem', { name: 'Delete' }));
+    expect(mutations('delete')).toEqual([]);
+    await user.click(await screen.findByRole('button', { name: 'Delete file' }));
     await waitFor(() => expect(screen.getAllByRole('button', { name: `Actions for ${name}` })).toHaveLength(1));
     expect(mutations('delete')).toEqual([expect.objectContaining({ data: { file_id: 2 } })]);
   });

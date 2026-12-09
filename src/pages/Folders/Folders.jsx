@@ -1,235 +1,113 @@
-import { FolderGridSkeleton } from '../../components/Loading/Skeletons';
-import LibraryLoadError from "../../components/Cards/LibraryLoadError";
-import { useState, useEffect } from "react";
-import { Folder, FolderPlus } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia } from "@/components/ui/empty";
-import { Field, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import FolderCard from "../../components/Cards/FolderCard";
-import Alert from "../../components/Cards/Alert";
-import LibraryDialog from "../../components/Cards/LibraryDialog";
-import LibraryToolbar from "../../components/Cards/LibraryToolbar";
-import { useAuth } from "../../context/useAuth";
-import { getApiUrl } from "../../services/apiService";
-import { useNavigate } from "react-router";
+import { useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router';
+import { FolderPlus } from 'lucide-react';
+import useLibrary from '../../hooks/useLibrary';
+import CardActions from '../../components/Cards/CardActions';
+import ConfirmDeleteDialog from '../../components/Cards/ConfirmDeleteDialog';
+import RenamePopup from '../../components/Cards/RenamePopup';
+import LibraryLoadError from '../../components/Cards/LibraryLoadError';
+import { FileListSkeleton } from '../../components/Loading/Skeletons';
+import { Button } from '@/components/ui/button';
+import { formatBytes } from '@/lib/library';
 
-const Folders = () => {
-  const { authRequest } = useAuth();
-  const [folders, setFolders] = useState([]);
-  const [alert, setAlert] = useState(null);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [sortType, setSortType] = useState("Latest");
-  const [showCreateFolderModal, setShowCreateFolderModal] = useState(false);
-  const [newFolderName, setNewFolderName] = useState("");
-  const [creating, setCreating] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  const navigate = useNavigate();
+const plural = (count, noun) => `${count} ${noun}${count === 1 ? '' : 's'}`;
 
-  useEffect(() => {
-    const fetchFolders = async () => {
-      try {
-        setLoading(true); setLoadError(false);
-        const response = await authRequest({
-          method: "get",
-          url: getApiUrl("userspace/folders/"),
-        });
-        setFolders(response.data);
-      } catch {
-        setLoadError(true);
-      } finally {
-        setLoading(false);
-      }
-    };
+/** Folders as a table: what's in each, and how much of the library's space it takes. */
+export default function Folders() {
+  const library = useLibrary();
+  const [dialog, setDialog] = useState(null);
+  const table = useRef(null);
+  // Newest first, as folders were listed before.
+  const folders = useMemo(() => [...library.folders].sort((a, b) => new Date(b.created_date) - new Date(a.created_date)), [library.folders]);
+  const totalSize = folders.reduce((sum, folder) => sum + folder.size, 0);
 
-    fetchFolders();
-  }, [authRequest, attempt]);
-
-  const showAlert = (message, type = 'success') => setAlert({ message, type });
-
-  // Rename and delete rethrow so the dialog that started them stays open with an
-  // inline error and the user can retry.
-  const handleRename = async (folderId, newName) => {
-    try {
-      const response = await authRequest({
-        method: "patch",
-        url: getApiUrl("userspace/folders/"),
-        data: {
-          folder_id: folderId,
-          new_name: newName,
-        },
-      });
-      if (!response.data) throw new Error("Empty rename response");
-      setFolders((prevFolders) =>
-        prevFolders.map((folder) =>
-          folder.id === folderId ? { ...folder, name: newName } : folder
-        )
-      );
-      showAlert(`Folder renamed to ${newName}`, "success");
-    } catch (error) {
-      showAlert("Failed to rename folder", "error");
-      throw error;
-    }
-  };
-
-  const handleDelete = async (folderId) => {
-    try {
-      const response = await authRequest({
-        method: "delete",
-        url: getApiUrl("userspace/folders/"),
-        data: {
-          folder_id: folderId,
-        },
-      });
-      if (!response.data) throw new Error("Empty delete response");
-      setFolders((prevFolders) =>
-        prevFolders.filter((folder) => folder.id !== folderId)
-      );
-      showAlert("Folder deleted successfully", "success");
-    } catch (error) {
-      showAlert("Failed to delete folder", "error");
-      throw error;
-    }
-  };
-
-  const handleCreateFolder = async () => {
-    if (creating) return;
-    if (!newFolderName.trim()) {
-      showAlert("Folder name cannot be empty", "error");
-      return;
-    }
-
-    setCreating(true);
-    try {
-      const response = await authRequest({
-        method: "post",
-        url: getApiUrl("userspace/folders/"),
-        data: {
-          name: newFolderName,
-        },
-      });
-      if (response.data) {
-        setFolders((prev) => [...prev, response.data]);
-        setNewFolderName("");
-        setShowCreateFolderModal(false);
-        showAlert(`Folder "${newFolderName}" created successfully`, "success");
-      } else {
-        showAlert("Failed to create folder", "error");
-      }
-    } catch {
-      showAlert("Failed to create folder", "error");
-    } finally { setCreating(false); }
-  };
-
-  const filteredFolders = folders.filter((folder) => {
-    return folder.name.toLowerCase().includes(searchQuery.toLowerCase());
-  });
-
-  const sortedFolders = [...filteredFolders].sort((a, b) => {
-    switch (sortType) {
-      case "Name (A-Z)":
-        return a.name.localeCompare(b.name);
-      case "Name (Z-A)":
-        return b.name.localeCompare(a.name);
-      case "Oldest":
-        return new Date(a.created_date) - new Date(b.created_date);
-      case "Latest":
-        return new Date(b.created_date) - new Date(a.created_date);
-      case "Size (Small-Large)":
-        return a.size - b.size;
-      case "Size (Large-Small)":
-        return b.size - a.size;
-      default:
-        return 0;
-    }
-  });
-
-  const sortOptions = [
-    "Latest",
-    "Oldest",
-    "Name (A-Z)",
-    "Name (Z-A)",
-    "Size (Small-Large)",
-    "Size (Large-Small)",
-  ];
-
-  const navigateToFiles = (folderId) => {
-    navigate(`/files/${folderId}`);
+  // The dialog opens from a menu item that is gone by the time it closes, so send
+  // keyboard users back to that row's "…" button.
+  const close = () => {
+    const id = dialog?.folder.id;
+    setDialog(null);
+    requestAnimationFrame(() => table.current?.querySelector(`[data-folder="${id}"] [aria-haspopup="menu"]`)?.focus());
   };
 
   return (
-    <div className="mx-auto w-full max-w-7xl">
-      <LibraryToolbar loading={loading} title="Folders" description="A little structure for everything you’re learning." count={sortedFolders.length} query={searchQuery} onQueryChange={setSearchQuery} sort={sortType} onSortChange={setSortType} sortOptions={sortOptions} action={<Button onClick={() => setShowCreateFolderModal(true)} className="font-semibold"><FolderPlus aria-hidden="true" />New folder</Button>} />
-
-      {/* Folders Grid with loading state handling similar to RecentFiles */}
-      {loadError ? <LibraryLoadError onRetry={() => setAttempt(value => value + 1)} /> : loading ? (
-        <FolderGridSkeleton />
-      ) : (
-        <>
-          <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 2xl:grid-cols-3">
-            {sortedFolders.map((folder) => (
-              <div key={folder.id} className="w-full">
-                <FolderCard
-                  folderId={folder.id}
-                  folderName={folder.name}
-                  itemCount={folder.items}
-                  size={folder.size}
-                  onRename={handleRename}
-                  onDelete={handleDelete}
-                  onClick={() => navigateToFiles(folder.id)}
-                />
-              </div>
-            ))}
-          </div>
-
-          {sortedFolders.length === 0 && (
-            <Empty className="py-8 sm:py-12">
-              <EmptyHeader>
-                <EmptyMedia variant="icon" className="size-12 rounded-xl"><Folder className="size-6" strokeWidth={1.5} aria-hidden="true" /></EmptyMedia>
-                <EmptyDescription>{searchQuery ? 'No matching folders. Try another name.' : 'Create a folder for your next course, project, or idea.'}</EmptyDescription>
-              </EmptyHeader>
-            </Empty>
-          )}
-        </>
-      )}
-
-      {/* Create folder dialog */}
-      {showCreateFolderModal && (
-        <LibraryDialog busy={creating} title="New folder" onClose={() => setShowCreateFolderModal(false)}>
-          <form onSubmit={event => { event.preventDefault(); if (!creating) handleCreateFolder(); }} className="grid gap-6">
-            <Field>
-              <FieldLabel htmlFor="folderName">Folder name</FieldLabel>
-              <Input
-                disabled={creating}
-                id="folderName"
-                value={newFolderName}
-                onChange={(e) => setNewFolderName(e.target.value)}
-                autoFocus
-                placeholder="For example, Machine learning"
-              />
-            </Field>
-            <div className="flex justify-end gap-3">
-              <Button type="button" variant="outline" disabled={creating} onClick={() => { setShowCreateFolderModal(false); setNewFolderName(""); }}>Cancel</Button>
-              <Button type="submit" disabled={creating || !newFolderName.trim()}>{creating ? 'Creating…' : 'Create'}</Button>
-            </div>
-          </form>
-        </LibraryDialog>
-      )}
-
-      {/* Fixed position alert for consistent visibility */}
-      {alert && (
-        <div className="fixed bottom-4 left-0 right-0 flex justify-center z-50">
-          <Alert
-            message={alert.message}
-            type={alert.type}
-            onClose={() => setAlert(null)}
-          />
+    <div className="mx-auto max-w-5xl">
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Folders</h1>
+          <p className="mt-1 text-sm text-muted-foreground">{library.status === 'ready' ? `${plural(folders.length, 'folder')} · Open one to see its files.` : 'Group your PDFs by course or topic.'}</p>
         </div>
+        <Button onClick={() => setDialog({ type: 'new' })}><FolderPlus aria-hidden="true" />New folder</Button>
+      </div>
+
+      {library.status === 'loading' ? <FileListSkeleton />
+        : library.status === 'error' || library.foldersError ? <LibraryLoadError onRetry={library.retry} />
+        : folders.length === 0 ? (
+          <div className="flex flex-col items-center rounded-xl border-2 border-dashed px-6 py-14 text-center">
+            <h2 className="text-base font-semibold">No folders yet</h2>
+            <p className="mt-1 max-w-sm text-sm text-muted-foreground">Make one for each course or topic, then move PDFs into it from your library.</p>
+            <Button variant="outline" className="mt-4" onClick={() => setDialog({ type: 'new' })}>Create a folder</Button>
+          </div>
+        ) : (
+          <div ref={table} className="overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10">
+            <table className="w-full table-fixed text-sm">
+              <caption className="sr-only">Your folders</caption>
+              <thead className="border-b text-xs text-muted-foreground">
+                <tr className="h-10 text-left">
+                  <th scope="col" className="pl-4 font-medium sm:pl-5">Folder</th>
+                  <th scope="col" className="hidden w-20 px-2 text-right font-medium sm:table-cell">Files</th>
+                  <th scope="col" className="hidden w-48 px-3 font-medium sm:table-cell">Share of space</th>
+                  <th scope="col" className="hidden w-24 px-2 text-right font-medium sm:table-cell">Size</th>
+                  <th scope="col" className="w-14"><span className="sr-only">Actions</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {folders.map(folder => {
+                  const share = totalSize > 0 ? folder.size / totalSize : 0;
+                  return (
+                    <tr key={folder.id} data-folder={folder.id} className="h-14 border-b last:border-b-0 hover:bg-muted/40">
+                      <td className="pl-4 sm:pl-5">
+                        <Link to={`/files/${folder.id}`} className="flex min-w-0 items-center gap-2.5 rounded-sm font-medium outline-none hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50">
+                          <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{ background: folder.tone }} />
+                          <span className="truncate" title={folder.name}>{folder.name}</span>
+                        </Link>
+                        {/* Phones drop the Files and Size columns so the name has room. */}
+                        <p className="mt-0.5 pl-5 text-xs tabular-nums text-muted-foreground sm:hidden">{plural(folder.items, 'file')} · {formatBytes(folder.size)}</p>
+                      </td>
+                      <td className="hidden px-2 text-right tabular-nums sm:table-cell">{folder.items}</td>
+                      <td className="hidden px-3 sm:table-cell">
+                        <span className="flex items-center gap-2">
+                          <span aria-hidden="true" className="block h-1.5 flex-1 overflow-hidden rounded-full bg-muted"><span className="block h-full rounded-full bg-primary/70" style={{ width: `${share * 100}%` }} /></span>
+                          <span className="w-9 text-right text-xs tabular-nums text-muted-foreground">{Math.round(share * 100)}%</span>
+                        </span>
+                      </td>
+                      <td className="hidden px-2 text-right tabular-nums text-muted-foreground sm:table-cell">{formatBytes(folder.size)}</td>
+                      <td className="relative h-14 p-0">
+                        <CardActions name={folder.name} actions={[
+                          { label: 'Rename', onClick: () => setDialog({ type: 'rename', folder }) },
+                          { label: 'Delete', destructive: true, onClick: () => setDialog({ type: 'delete', folder }) },
+                        ]} />
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+      {dialog?.type === 'new' && <RenamePopup fileName="" title="New folder" label="Folder name" submitLabel="Create folder" busyLabel="Creating…" onCancel={() => setDialog(null)} onRename={async (name) => { await library.createFolder(name); setDialog(null); }} />}
+      {dialog?.type === 'rename' && <RenamePopup fileName={dialog.folder.name} title="Rename folder" label="Folder name" onCancel={close} onRename={async (name) => { await library.renameFolder(dialog.folder.id, name); setDialog(null); }} />}
+      {dialog?.type === 'delete' && (
+        <ConfirmDeleteDialog
+          title="Delete folder?"
+          description={<span className="wrap-break-word">{dialog.folder.items > 0
+            ? <>This permanently deletes “{dialog.folder.name}” and the {plural(dialog.folder.items, 'file')} in it from your account.</>
+            : <>This permanently deletes “{dialog.folder.name}” from your account.</>}</span>}
+          confirmLabel="Delete folder"
+          onConfirm={async () => { await library.deleteFolder(dialog.folder.id); setDialog(null); }}
+          onCancel={close}
+        />
       )}
     </div>
   );
-};
-
-export default Folders;
+}
