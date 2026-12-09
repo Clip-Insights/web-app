@@ -96,8 +96,10 @@ const RecentFiles = () => {
             setFiles((prevFiles) => prevFiles.filter((file) => file.id !== fileId))
             accountUsage?.refresh()
             showAlert("File deleted successfully", "success")
-        } catch {
+        } catch (error) {
             showAlert("Failed to delete file", "error")
+            // Rethrow so the confirm dialog stays open and offers a retry.
+            throw error
         }
     }
 
