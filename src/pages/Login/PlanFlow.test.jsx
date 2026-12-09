@@ -28,7 +28,7 @@ describe('authentication with a selected plan',()=>{
   render(routes('/signup?plan=premium&billing=annual'));
   fireEvent.click(screen.getByRole('link',{name:'Sign in'}));
   expect(await screen.findByRole('heading',{name:'Welcome back.'})).toBeTruthy();
-  expect(screen.getByRole('link',{name:'Create an account'}).getAttribute('href')).toBe('/signup?plan=premium&billing=annual');
+  expect(screen.getByRole('link',{name:'Create a free account'}).getAttribute('href')).toBe('/signup?plan=premium&billing=annual');
  });
  it('returns email login to the selected plan rather than the dashboard',async()=>{
   render(routes('/login?plan=pro&billing=annual'));
@@ -64,7 +64,7 @@ describe('authentication with a selected plan',()=>{
   await act(async()=>{await Promise.resolve();});
   await act(async()=>{await vi.advanceTimersByTimeAsync(3000);});
   expect(screen.getByRole('heading',{name:'Welcome back.'})).toBeTruthy();
-  expect(screen.getByRole('link',{name:'Create an account'}).getAttribute('href')).toBe('/signup?plan=pro&billing=annual');
+  expect(screen.getByRole('link',{name:'Create a free account'}).getAttribute('href')).toBe('/signup?plan=pro&billing=annual');
  });
  it('keeps ordinary login going to the dashboard',async()=>{
   render(routes('/login'));
@@ -73,7 +73,7 @@ describe('authentication with a selected plan',()=>{
  });
  it('returns an expired session to its previous local page after sign-in',async()=>{
   render(routes({pathname:'/login',state:{from:'/files/course?sort=name',reason:'expired'}}));
-  expect(screen.getByText(/Your session has expired/)).toBeTruthy();
+  expect(screen.getByText(/You were signed out after a while away/)).toBeTruthy();
   fireEvent.click(screen.getByRole('button',{name:'Continue with Google'}));
   expect(await screen.findByRole('heading',{name:'/files/course?sort=name'})).toBeTruthy();
  });
