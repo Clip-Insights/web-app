@@ -5,6 +5,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router';
 import { readPlanSelection, withPlanSelection } from '../../utils/planSelection';
 import { toast } from 'sonner';
 import Notice from '../../components/Feedback/Notice';
+import ConfirmDeleteDialog from '../../components/Cards/ConfirmDeleteDialog';
 import usePlanActivation from '../../hooks/usePlanActivation';
 import { Check, NotebookPen, Sparkles } from 'lucide-react';
 import { useAuth } from '../../context/useAuth';
@@ -179,6 +180,7 @@ const Pricing = () => {
   const [accountError, setAccountError] = useState(false);
   const [billingError, setBillingError] = useState(false);
   const [cancelBusy, setCancelBusy] = useState(false);
+  const [confirmingCancel, setConfirmingCancel] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
   const refreshMine = useCallback(async (active = () => true) => {
@@ -235,15 +237,17 @@ const Pricing = () => {
     }
   };
 
+  // Cancelling is a two-step action: the plan card's link opens a confirmation, and
+  // only the dialog's confirm button calls the API.
+  const requestCancel = () => { if (!cancelBusy && !busyPlan) setConfirmingCancel(true); };
+  // Rejects on failure so the dialog stays open with the reason and a retry.
   const handleCancel = async () => {
-    if (cancelBusy || busyPlan) return;
     setCancelBusy(true);
     try {
       const result = await cancelSubscription(authRequest);
-      toast.success(result.msg || 'Subscription will end at the current period.');
+      setConfirmingCancel(false);
+      toast.success(result?.msg || 'Subscription will end at the current period.');
       await refreshMine();
-    } catch (e) {
-      toast.error(e.response?.data?.error || 'Cancellation failed. Try again.');
     } finally { setCancelBusy(false); }
   };
 
@@ -310,7 +314,7 @@ const Pricing = () => {
                 cancelBusy={cancelBusy}
                 checkoutPending={Boolean(busyPlan) || activation.pending}
                 onUpgrade={handleUpgrade}
-                onCancel={handleCancel}
+                onCancel={requestCancel}
               />
             ))}
           </div>
@@ -339,6 +343,23 @@ const Pricing = () => {
           )}
         </>
       )}
+      {confirmingCancel && (() => {
+        const planName = plans?.find(p => p.slug === currentSlug)?.name || 'paid';
+        const end = subscription?.current_period_end ? new Date(subscription.current_period_end) : null;
+        const endLabel = end && !Number.isNaN(end.getTime()) ? end.toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' }) : null;
+        return <ConfirmDeleteDialog
+          title={`Cancel your ${planName} plan?`}
+          description={endLabel
+            ? `You keep ${planName} until ${endLabel}. It won’t renew, and your account then moves to the Free plan and its limits.`
+            : `You keep ${planName} until the end of this billing period. It won’t renew, and your account then moves to the Free plan and its limits.`}
+          confirmLabel="Cancel subscription"
+          cancelLabel={`Keep ${planName}`}
+          busyLabel="Cancelling…"
+          errorMessage={e => e?.response?.data?.error || 'Cancellation failed. Please try again.'}
+          onConfirm={handleCancel}
+          onCancel={() => setConfirmingCancel(false)}
+        />;
+      })()}
     </div>
   );
 };

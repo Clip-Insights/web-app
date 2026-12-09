@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import Files from './Files';
@@ -64,8 +64,43 @@ describe('files that share a name',()=>{
   const menus=await screen.findAllByRole('button',{name:`Actions for ${name}`});
   await user.click(menus[1]);
   await user.click(screen.getByRole('menuitem',{name:'Delete'}));
+  expect(screen.getByRole('dialog',{name:'Delete file?'})).toBeTruthy();
+  expect(mutations('delete')).toEqual([]);
+  await user.click(screen.getByRole('button',{name:'Delete file'}));
   await waitFor(()=>expect(screen.getAllByRole('button',{name:`Actions for ${name}`})).toHaveLength(1));
   expect(mutations('delete')).toEqual([expect.objectContaining({data:{file_id:2}})]);
   expect(screen.getByLabelText(`Select ${name}`)).toBeTruthy();
+  expect(screen.queryByRole('dialog')).toBeNull();
+ });
+ it('keeps the file when the delete confirmation is dismissed',async()=>{
+  const user=userEvent.setup();
+  show('/files');
+  const menus=await screen.findAllByRole('button',{name:`Actions for ${name}`});
+  await user.click(menus[0]);
+  await user.click(screen.getByRole('menuitem',{name:'Delete'}));
+  await user.click(screen.getByRole('button',{name:'Cancel'}));
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(mutations('delete')).toEqual([]);
+  expect(screen.getAllByRole('button',{name:`Actions for ${name}`})).toHaveLength(2);
+ });
+ it('keeps the confirmation open with a retry when the delete fails',async()=>{
+  const user=userEvent.setup();
+  let fail=true;
+  request.mockImplementation(async config=>{
+   if(config.method==='delete'&&fail) throw new Error('offline');
+   return {data:config.url.includes('folders/')?[]:{files:twins}};
+  });
+  show('/files');
+  const menus=await screen.findAllByRole('button',{name:`Actions for ${name}`});
+  await user.click(menus[1]);
+  await user.click(screen.getByRole('menuitem',{name:'Delete'}));
+  await user.click(screen.getByRole('button',{name:'Delete file'}));
+  const dialog=screen.getByRole('dialog',{name:'Delete file?'});
+  expect((await within(dialog).findByRole('alert')).textContent).toMatch(/couldn’t be deleted/);
+  expect(screen.getAllByRole('button',{name:`Actions for ${name}`,hidden:true})).toHaveLength(2);
+  fail=false;
+  await user.click(within(dialog).getByRole('button',{name:'Delete file'}));
+  await waitFor(()=>expect(screen.queryByRole('dialog')).toBeNull());
+  expect(screen.getAllByRole('button',{name:`Actions for ${name}`})).toHaveLength(1);
  });
 });

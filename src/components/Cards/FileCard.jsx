@@ -1,5 +1,5 @@
 import { Skeleton } from '../Loading/Skeletons';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { Folder } from 'lucide-react';
 import SelectionCheckbox from './SelectionCheckbox';
@@ -7,12 +7,14 @@ import FileTypeIcon from './FileTypeIcon';
 import RenamePopup from './RenamePopup';
 import MovePopup from './MovePopup';
 import CardActions from './CardActions';
+import ConfirmDeleteDialog from './ConfirmDeleteDialog';
 import { TableCell, TableRow } from '@/components/ui/table';
 
 export default function FileCard({ file, onRename, onDelete, onMove, folders = [], compact = false, selection, foldersLoading = false, foldersError = false, onRetryFolders }) {
   const [dialog, setDialog] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const actionsRef = useRef(null);
   const lastDot = file.name.lastIndexOf('.');
   const name = lastDot > 0 ? file.name.slice(0, lastDot) : file.name;
   const extension = lastDot > 0 ? file.name.slice(lastDot + 1) : 'File';
@@ -26,6 +28,17 @@ export default function FileCard({ file, onRename, onDelete, onMove, folders = [
     try { await onMove?.(file.id, folderId); setDialog(null); }
     catch (failure) { setError(failure.message || 'Could not move this file. Please try again.'); }
     finally { setLoading(false); }
+  };
+  // The confirm dialog rejects on failure so it stays open with a retry message.
+  const remove = async () => {
+    setLoading(true);
+    try { await onDelete(file.id); setDialog(null); }
+    finally { setLoading(false); }
+  };
+  // The menu item that opened the dialog is gone, so return focus to the row's "…" button.
+  const cancelDelete = () => {
+    setDialog(null);
+    requestAnimationFrame(() => actionsRef.current?.querySelector('[aria-haspopup="menu"]')?.focus());
   };
   return (
     <TableRow aria-selected={selection?.checked} data-state={selection?.checked ? 'selected' : undefined} onClick={(event) => {
@@ -54,14 +67,21 @@ export default function FileCard({ file, onRename, onDelete, onMove, folders = [
       </TableCell>
       <TableCell className="hidden px-3 py-3 text-xs tabular-nums text-muted-foreground md:table-cell">{dateLabel || '—'}</TableCell>
       {!compact && <TableCell className="hidden px-3 py-3 text-right text-xs tabular-nums text-muted-foreground sm:table-cell">{size || '—'}</TableCell>}
-      <TableCell className="relative p-0">
+      <TableCell ref={actionsRef} className="relative p-0">
         <CardActions name={file.name} disabled={loading || selection?.disabled} actions={[
           { label: 'Rename', onClick: () => setDialog('rename') },
           { label: 'Move to folder', onClick: () => { setError(null); setDialog('move'); } },
-          { label: 'Delete', destructive: true, onClick: async () => { setLoading(true); try { await onDelete(file.id); } finally { setLoading(false); } } },
+          { label: 'Delete', destructive: true, onClick: () => setDialog('delete') },
         ]} />
       {dialog === 'rename' && <RenamePopup fileName={name} onCancel={() => setDialog(null)} onRename={async (value) => { if (value && value !== name) await onRename(file.id, lastDot > 0 ? `${value}.${extension}` : value); setDialog(null); }} />}
       {dialog === 'move' && <MovePopup foldersLoading={foldersLoading} foldersError={foldersError} onRetryFolders={onRetryFolders} error={error} folders={folders} onSelect={move} onCancel={() => setDialog(null)} isLoading={loading} />}
+      {dialog === 'delete' && <ConfirmDeleteDialog
+        title="Delete file?"
+        description={<span className="wrap-break-word">This permanently deletes “{file.name}” from your account.</span>}
+        confirmLabel="Delete file"
+        onConfirm={remove}
+        onCancel={cancelDelete}
+      />}
       </TableCell>
     </TableRow>
   );

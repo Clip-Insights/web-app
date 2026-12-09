@@ -1,10 +1,10 @@
 import { Toaster } from '@/components/ui/sonner';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render as rtlRender, screen, fireEvent, act } from '@testing-library/react';
+import { render as rtlRender, screen, fireEvent, act, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import Pricing from './Pricing';
 import { fetchPlans, fetchMyPlan } from '../../services/planService';
-import { createCheckout, fetchBillingCatalog, fetchSubscription } from '../../services/billingService';
+import { cancelSubscription, createCheckout, fetchBillingCatalog, fetchSubscription } from '../../services/billingService';
 import { openCheckout } from '../../services/paddle';
 vi.mock('../../context/useAuth', () => ({useAuth: () => auth}));
 const render = ui => rtlRender(<>{ui}<Toaster /></>);
@@ -71,6 +71,40 @@ describe('pricing catalogue', () => {
   expect(screen.queryByRole('button',{name:'Upgrade to Pro'})).toBeNull();
   await act(async () => finish([{plan_slug:'pro',annual_price_usd:90,paddle_price_id_monthly:'pri_month'}]));
   expect(screen.getByRole('button',{name:'Upgrade to Pro'})).toBeTruthy();
+ });
+ describe('cancelling a subscription', () => {
+  const subscribed = () => {
+   auth.isAuthenticated=true;
+   fetchMyPlan.mockResolvedValue({plan:{slug:'pro'}});
+   fetchSubscription.mockResolvedValue({status:'active',cancel_at_period_end:false,current_period_end:'2027-01-15T12:00:00Z'});
+   render(<MemoryRouter><Pricing/></MemoryRouter>);
+   return screen.findByRole('button',{name:/Cancel subscription/});
+  };
+  it('asks for confirmation before calling the API', async () => {
+   cancelSubscription.mockResolvedValue({msg:'Your plan ends on Jan 15.'});
+   fireEvent.click(await subscribed());
+   const dialog = screen.getByRole('dialog',{name:'Cancel your Pro plan?'});
+   expect(dialog.textContent).toMatch(/won’t renew/);
+   expect(cancelSubscription).not.toHaveBeenCalled();
+   fireEvent.click(within(dialog).getByRole('button',{name:'Cancel subscription'}));
+   expect(await screen.findByText('Your plan ends on Jan 15.')).toBeTruthy();
+   expect(cancelSubscription).toHaveBeenCalledTimes(1);
+   expect(screen.queryByRole('dialog')).toBeNull();
+  });
+  it('does nothing when the user keeps the plan', async () => {
+   fireEvent.click(await subscribed());
+   fireEvent.click(screen.getByRole('button',{name:'Keep Pro'}));
+   expect(screen.queryByRole('dialog')).toBeNull();
+   expect(cancelSubscription).not.toHaveBeenCalled();
+  });
+  it('keeps the dialog open with the server reason when cancelling fails', async () => {
+   cancelSubscription.mockRejectedValue({response:{data:{error:'Billing is unavailable right now.'}}});
+   fireEvent.click(await subscribed());
+   const dialog = screen.getByRole('dialog',{name:'Cancel your Pro plan?'});
+   fireEvent.click(within(dialog).getByRole('button',{name:'Cancel subscription'}));
+   expect((await within(dialog).findByRole('alert')).textContent).toBe('Billing is unavailable right now.');
+   expect(within(dialog).getByRole('button',{name:'Cancel subscription'}).disabled).toBe(false);
+  });
  });
  it('shows a recoverable error rather than invented prices when plans fail', async () => {
   fetchPlans.mockRejectedValue(new Error('offline'));
