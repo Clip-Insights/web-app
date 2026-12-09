@@ -50,10 +50,10 @@ describe('files that share a name',()=>{
   const menus=await screen.findAllByRole('button',{name:`Actions for ${name}`});
   await user.click(menus[1]);
   await user.click(screen.getByRole('menuitem',{name:'Rename'}));
-  const input=screen.getByLabelText('File name');
+  const input=screen.getByLabelText(`New name for ${name}`);
+  expect(input.value).toBe('Linear algebra lecture 4');
   await user.clear(input);
-  await user.type(input,'Lecture 4 notes');
-  await user.click(screen.getByRole('button',{name:'Save name'}));
+  await user.type(input,'Lecture 4 notes{Enter}');
   await screen.findByRole('button',{name:'Actions for Lecture 4 notes.pdf'});
   expect(mutations('patch')).toEqual([expect.objectContaining({data:{file_id:2,new_name:'Lecture 4 notes.pdf'}})]);
   expect(screen.getAllByRole('button',{name:`Actions for ${name}`})).toHaveLength(1);
@@ -102,5 +102,97 @@ describe('files that share a name',()=>{
   await user.click(within(dialog).getByRole('button',{name:'Delete file'}));
   await waitFor(()=>expect(screen.queryByRole('dialog')).toBeNull());
   expect(screen.getAllByRole('button',{name:`Actions for ${name}`})).toHaveLength(1);
+ });
+});
+
+describe('one library for files and folders',()=>{
+ const folders=[{id:7,name:'Physics',items:99,size:0},{id:8,name:'Chemistry',items:0,size:0}];
+ const files=[
+  {id:1,name:'Waves.pdf',path:'#a',size:3*1024*1024,created_date:'2026-03-03T00:00:00Z',folder_id:7},
+  {id:2,name:'Atoms.pdf',path:'#b',size:1*1024*1024,created_date:'2026-03-02T00:00:00Z',folder_id:null},
+  {id:3,name:'Bonds.pdf',path:'#c',size:2*1024*1024,created_date:'2026-03-01T00:00:00Z',folder_id:8},
+ ];
+ const mutations=method=>request.mock.calls.map(([config])=>config).filter(config=>config.method===method);
+ const names=()=>screen.getAllByRole('row').slice(1).map(row=>row.querySelector('a').textContent);
+ beforeEach(()=>{request.mockImplementation(async config=>({data:config.url.includes('folders/')?folders:{files}}));});
+
+ it('filters to a folder or to files not in a folder, counting from the files themselves',async()=>{
+  const {unmount}=show('/files/7');
+  await screen.findByRole('heading',{level:1,name:'Physics'});
+  expect(names()).toEqual(['Waves']);
+  const nav=screen.getByRole('navigation',{name:'Folders'});
+  expect(within(nav).getByRole('link',{name:/Physics/}).getAttribute('aria-current')).toBe('page');
+  expect(within(nav).getByRole('link',{name:/Physics/}).textContent).toMatch(/Physics1$/);
+  unmount();
+  show('/files/unfiled');
+  await screen.findByRole('heading',{level:1,name:'Not in a folder'});
+  expect(names()).toEqual(['Atoms']);
+ });
+
+ it('sorts by a column header and reports the order',async()=>{
+  const user=userEvent.setup();
+  show('/files');
+  await screen.findByRole('heading',{level:1,name:'All files'});
+  expect(names()).toEqual(['Waves','Atoms','Bonds']);
+  await user.click(screen.getByRole('button',{name:'Name'}));
+  expect(names()).toEqual(['Atoms','Bonds','Waves']);
+  expect(screen.getByRole('columnheader',{name:'Name'}).getAttribute('aria-sort')).toBe('ascending');
+  await user.click(screen.getByRole('button',{name:'Size'}));
+  expect(names()).toEqual(['Waves','Bonds','Atoms']);
+ });
+
+ it('works from the keyboard while focus is in the list',async()=>{
+  const user=userEvent.setup();
+  show('/files');
+  await screen.findByRole('heading',{level:1,name:'All files'});
+  const rows=screen.getAllByRole('row').slice(1);
+  rows[0].focus();
+  await user.keyboard('j');
+  expect(document.activeElement).toBe(screen.getAllByRole('row')[2]);
+  await user.keyboard('x');
+  expect(screen.getByText('1 selected')).toBeTruthy();
+  await user.keyboard('m');
+  const dialog=screen.getByRole('dialog',{name:'Move to folder'});
+  await user.click(within(dialog).getByRole('button',{name:'Chemistry'}));
+  await waitFor(()=>expect(mutations('patch')).toEqual([expect.objectContaining({data:{file_id:2,folder_id:8}})]));
+  expect(screen.queryByText('1 selected')).toBeNull();
+ });
+
+ it('returns focus to the current row when a dialog opened by a shortcut closes',async()=>{
+  const user=userEvent.setup();
+  show('/files');
+  await screen.findByRole('heading',{level:1,name:'All files'});
+  screen.getAllByRole('row')[1].focus();
+  await user.keyboard('j?');
+  await screen.findByRole('dialog',{name:'Keyboard shortcuts'});
+  await user.keyboard('{Escape}');
+  await waitFor(()=>expect(screen.queryByRole('dialog')).toBeNull());
+  await waitFor(()=>expect(document.activeElement).toBe(screen.getAllByRole('row')[2]));
+  await user.keyboard('x');
+  expect(screen.getByText('1 selected')).toBeTruthy();
+ });
+
+ it('ignores shortcuts while typing in the filter',async()=>{
+  const user=userEvent.setup();
+  show('/files');
+  await screen.findByRole('heading',{level:1,name:'All files'});
+  await user.type(screen.getByLabelText('Filter files by name'),'xmn');
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(screen.getByText(/No file names contain/)).toBeTruthy();
+ });
+
+ it('deletes the selected files after confirmation and keeps any that fail selected',async()=>{
+  request.mockImplementation(async config=>{
+   if(config.method==='delete'&&config.data.file_id===3) throw new Error('offline');
+   return {data:config.url.includes('folders/')?folders:{files}};
+  });
+  const user=userEvent.setup();
+  show('/files');
+  await screen.findByRole('heading',{level:1,name:'All files'});
+  await user.click(screen.getByLabelText('Select all files shown'));
+  await user.click(screen.getByRole('button',{name:'Delete'}));
+  await user.click(within(screen.getByRole('dialog',{name:'Delete 3 files?'})).getByRole('button',{name:'Delete files'}));
+  await waitFor(()=>expect(names()).toEqual(['Bonds']));
+  expect(screen.getByText('1 selected')).toBeTruthy();
  });
 });

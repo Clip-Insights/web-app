@@ -1,284 +1,267 @@
-import Notice from '../../components/Feedback/Notice';
-import { fetchMyPlan } from '../../services/planService';
-import { validateUpload } from '../../services/fileService';
-import { FileListSkeleton } from '../../components/Loading/Skeletons';
-import useBulkFileActions from '../../hooks/useBulkFileActions';
-import { useAccountUsage } from '../../context/useAccountUsage';
-import LibraryLoadError from "../../components/Cards/LibraryLoadError";
-import { useState, useRef, useEffect, useCallback } from "react";
-import { Upload } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
-import FileList from "../../components/Cards/FileList";
-import Alert from "../../components/Cards/Alert";
-import { getApiUrl } from "../../services/apiService";
-import { useAuth } from "../../context/useAuth";
-import LibraryToolbar from "../../components/Cards/LibraryToolbar";
-import { Link } from "react-router";
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router';
+import { FolderInput, FolderPlus, Keyboard, Search, Trash2, Upload, X } from 'lucide-react';
+import useLibrary from '../../hooks/useLibrary';
+import useFileSelection from '../../hooks/useFileSelection';
+import { useAccountUsage } from '../../context/useAccountUsage';
+import FolderBar from '../../components/Library/FolderBar';
+import LibraryTable from '../../components/Library/LibraryTable';
+import FileDetails from '../../components/Library/FileDetails';
+import ShortcutsDialog from '../../components/Library/ShortcutsDialog';
+import ConfirmDeleteDialog from '../../components/Cards/ConfirmDeleteDialog';
+import MovePopup from '../../components/Cards/MovePopup';
+import RenamePopup from '../../components/Cards/RenamePopup';
+import LibraryLoadError from '../../components/Cards/LibraryLoadError';
+import Notice from '../../components/Feedback/Notice';
+import { FileListSkeleton } from '../../components/Loading/Skeletons';
+import { Button } from '@/components/ui/button';
+import { Kbd } from '@/components/ui/kbd';
+import { UNFILED, fileTitle, isUnfiled, sameId, visibleFiles, withExtension } from '@/lib/library';
+import { cn } from '@/lib/utils';
 
-const Files = () => {
-  let { folder_id } = useParams();
-  if (!folder_id) {
-    folder_id = -1;
-  }
+const WIDE = '(min-width: 1280px)'; // where the details panel is shown
+const plural = (count, noun) => `${count} ${noun}${count === 1 ? '' : 's'}`;
 
-  const { authRequest } = useAuth();
-  const accountUsage = useAccountUsage();
-  const [files, setFiles] = useState([]);
-  const bulkAction = useBulkFileActions(setFiles, folder_id);
-  const [folders, setFolders] = useState([]);
-  const [foldersLoading, setFoldersLoading] = useState(true);
-  const [foldersError, setFoldersError] = useState(false);
-  const [alert, setAlert] = useState(null);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [sortType, setSortType] = useState("Latest");
-  const [title, setTitle] = useState("All files");
-  const [loading, setLoading] = useState(true);
-  const [uploading, setUploading] = useState(false);
-  const [loadError, setLoadError] = useState(false);
-  const [attempt, setAttempt] = useState(0);
+/**
+ * The library: every PDF in one table, filtered by folder (/files/:folderId) or to
+ * files not in a folder (/files/unfiled). Single-key shortcuts only act while focus
+ * is inside the list, so they can't fire while typing anywhere else.
+ */
+export default function Files() {
+  const { folder_id: param } = useParams();
+  const view = param ?? null;
+  const library = useLibrary();
+  const plan = useAccountUsage()?.plan?.data;
+  const [query, setQuery] = useState('');
+  const [sort, setSort] = useState('latest');
+  const rows = useMemo(() => visibleFiles(library.files, { view, query, sort }), [library.files, view, query, sort]);
+  const selection = useFileSelection(rows);
+  const [cursor, setCursor] = useState(0);
+  const [focusCursor, setFocusCursor] = useState(false);
+  const [detailId, setDetailId] = useState(null);
+  const [editingId, setEditingId] = useState(null);
+  const [dialog, setDialog] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [moveError, setMoveError] = useState('');
+  const [uploading, setUploading] = useState(0);
   const [uploadError, setUploadError] = useState('');
-  const [uploadLimits, setUploadLimits] = useState(null);
-  const fileInputRef = useRef(null);
+  const [dropping, setDropping] = useState(false);
+  const filterInput = useRef(null);
+  const uploadInput = useRef(null);
+  const dragged = useRef([]);
+  const section = useRef(null);
+  const hadDialog = useRef(false);
 
+  // A dialog opened by a shortcut has no button to return to, so focus would fall
+  // to the page body and the shortcuts would stop working. Send it back to the
+  // current row instead. Runs after the dialog's own focus restore.
   useEffect(() => {
-    let active = true;
-    setLoading(true); setLoadError(false);
-    const url = folder_id === -1 ? 'userspace/files/' : `userspace/folder-files/?folder_id=${folder_id}`;
-    authRequest({ method: 'get', url: getApiUrl(url) }).then(response => {
-      if (!active) return;
-      setFiles(response.data.files || []);
-      setTitle(response.data.folder_name || 'All files');
-    }).catch(error => { if (active) setLoadError(error.response?.status || true); })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, [folder_id, authRequest, attempt]);
+    if (dialog) { hadDialog.current = true; return undefined; }
+    if (!hadDialog.current) return undefined;
+    hadDialog.current = false;
+    const timer = setTimeout(() => {
+      const active = document.activeElement;
+      if (active && active !== document.body && active.isConnected) return;
+      section.current?.querySelector('tbody tr[tabindex="0"]')?.focus();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [dialog]);
 
-  const fetchFolders = useCallback(async () => {
-    setFoldersLoading(true);
-    setFoldersError(false);
-    try {
-      const response = await authRequest({
-        method: "get",
-        url: getApiUrl("userspace/folders/"),
-      });
+  const folder = view && view !== UNFILED ? library.folderById(view) : null;
+  const missingFolder = library.status === 'ready' && view && view !== UNFILED && !folder && !library.foldersError;
+  const heading = view == null ? 'All files' : view === UNFILED ? 'Not in a folder' : folder?.name ?? 'Folder';
+  const inView = view == null ? library.files.length : view === UNFILED ? library.unfiledCount : folder?.items ?? 0;
+  const current = rows[Math.min(cursor, rows.length - 1)];
+  const detailFile = library.files.find(file => sameId(file.id, detailId));
+  const { clear: clearSelection } = selection;
 
-      setFolders(response.data);
-    } catch {
-      setFoldersError(true);
-    } finally {
-      setFoldersLoading(false);
-    }
-  }, [authRequest]);
+  // A different view starts fresh: no selection, filter or open details.
+  useEffect(() => { clearSelection(); setQuery(''); setCursor(0); setDetailId(null); }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (cursor > 0 && cursor >= rows.length) setCursor(Math.max(0, rows.length - 1)); }, [rows.length, cursor]);
 
-  useEffect(() => { fetchFolders(); }, [fetchFolders]);
-
-  const showAlert = (message, type = 'success') => setAlert({ message, type });
-
-  // Files are keyed by id because names are not unique within a library.
-  const handleRename = async (fileId, newName) => {
-    try {
-      await authRequest({
-        method: "patch",
-        url: getApiUrl("userspace/files/"),
-        data: {
-          file_id: fileId,
-          new_name: newName
-        }
-      });
-      setFiles((prevFiles) =>
-        prevFiles.map((file) => file.id === fileId ? { ...file, name: newName } : file)
-      );
-      showAlert("File renamed successfully", "success");
-    } catch (error) {
-      showAlert("Failed to rename file", "error");
-      throw error;
-    }
+  const targets = (file) => (selection.selected.length ? selection.selected : file ? [file.id] : []);
+  const openDetails = (file) => {
+    if (window.matchMedia?.(WIDE).matches) setDetailId(file.id);
+    else window.open(file.path, '_blank', 'noopener');
   };
-
-  const handleDelete = (fileId) => {
-      return authRequest({
-        method: "delete",
-        url: getApiUrl("userspace/files/"),
-        data: { file_id: fileId }
-      })
-      .then(() => {
-        setFiles((prevFiles) => prevFiles.filter((file) => file.id !== fileId));
-        accountUsage?.refresh();
-        showAlert("File deleted successfully", "success");
-      })
-      .catch((error) => {
-        showAlert("Failed to delete file", "error");
-        // Rethrow so the confirm dialog stays open and offers a retry.
-        throw error;
-      });
-  };
-
-  // Add the handleMove function
-  const handleMove = async (fileId, newFolderId) => {
-    try {
-      const response = await authRequest({
-        method: "patch",
-        url: getApiUrl("userspace/files/"),
-        data: {
-          file_id: fileId,
-          folder_id: newFolderId
-        }
-      });
-
-      // If we're currently viewing all files, just update the folder_id
-      if (folder_id === -1) {
-        setFiles(prevFiles =>
-          prevFiles.map(file =>
-            file.id === fileId ? { ...file, folder_id: newFolderId } : file
-          )
-        );
-      } else {
-        // If we're viewing a specific folder, remove the file from the current view
-        setFiles(prevFiles => prevFiles.filter(file => file.id !== fileId));
-      }
-
-      // Show success message
-      showAlert(response.data.message || "File moved successfully", "success");
-    } catch (error) {
-      showAlert(error.response?.data?.error || "Failed to move file", "error");
-      throw error;
-    }
-  };
-
-  const handleUpload = () => {
-    setUploadError('');
-    fileInputRef.current.click();
-  };
-
-  const handleFileChange = async (e) => {
-    const uploadedFile = e.target.files[0]; // Get the first file only
-
-    if (uploadedFile && !uploading) {
-      setUploading(true);
-      setUploadError('');
-      const formData = new FormData();
-      formData.append("file", uploadedFile); // Append a single file
-
-      if (folder_id && folder_id !== -1) {
-        formData.append("folder_id", folder_id);
-      }
-      try {
-        const { plan } = await fetchMyPlan(authRequest);
-        setUploadLimits(plan);
-        const validation = validateUpload(uploadedFile, plan);
-        if (validation) { setUploadError(validation); return; }
-        const response = await authRequest({
-          method: "post",
-          url: getApiUrl("userspace/files/"),
-          data: formData,
-          headers: {
-            "Content-Type": "multipart/form-data"
-          }
-        });
-
-        // Update the UI with the new file
-        const newFile = {
-          id: response.data.file.id,
-          name: response.data.file.name,
-          path: response.data.file.path,
-          created_date: response.data.file.created_date,
-          folder_id: response.data.file.folder_id,
-          size: response.data.file.size,
-        };
-
-        setFiles((prev) => [...prev, newFile]);
-        accountUsage?.refresh();
-        showAlert("File uploaded successfully", "success");
-      } catch (error) {
-        // Plan-limit rejections (429) carry a user-facing message from the backend.
-        const detail = error.response?.data;
-        setUploadError(detail?.message || detail?.error || 'Your file couldn’t be uploaded. Check your connection and try again.');
-      } finally {
-        setUploading(false);
-        e.target.value = '';
-      }
-    }
-
-    // Reset the input
-    e.target.value = "";
-  };
-
-  // Apply search filter
-  const filteredFiles = files.filter((file) => {
-    const matchesSearch = file.name
-      .toLowerCase()
-      .includes(searchQuery.toLowerCase());
-    return matchesSearch;
-  });
-
-  // Apply sorting
-  const sortedFiles = [...filteredFiles].sort((a, b) => {
-    switch (sortType) {
-      case "Name (A-Z)":
-        return a.name.localeCompare(b.name);
-      case "Name (Z-A)":
-        return b.name.localeCompare(a.name);
-      case "Oldest":
-        return new Date(a.created_date) - new Date(b.created_date);
-      case "Latest":
-        return new Date(b.created_date) - new Date(a.created_date);
-      case 'Size (Small-Large)':
-        return a.size - b.size;
-      case "Size (Large-Small)":
-        return b.size - a.size;
-      default:
-        return 0;
-    }
-  });
-
-  const sortOptions = [
-    "Latest",
-    "Oldest",
-    "Name (A-Z)",
-    "Name (Z-A)",
-    "Size (Small-Large)",
-    "Size (Large-Small)",
+  const actionsFor = (file) => [
+    { label: 'Rename', onClick: () => setEditingId(file.id) },
+    { label: 'Move to folder', onClick: () => { setMoveError(''); setDialog({ type: 'move', ids: [file.id] }); } },
+    { label: 'Delete', destructive: true, onClick: () => setDialog({ type: 'delete', ids: [file.id] }) },
   ];
 
+  const uploadFiles = async (list) => {
+    const pdfs = [...list];
+    if (!pdfs.length) return;
+    setUploadError('');
+    const destination = folder ? folder.id : null;
+    for (const [index, file] of pdfs.entries()) {
+      setUploading(pdfs.length - index);
+      const problem = await library.upload(file, destination);
+      if (problem) { setUploadError(pdfs.length > 1 ? `${file.name}: ${problem}` : problem); break; }
+    }
+    setUploading(0);
+  };
+
+  const moveFiles = async (ids, folderId) => {
+    setBusy(true); setMoveError('');
+    try {
+      const result = await library.move(ids, folderId);
+      selection.setIds(result.failedIds);
+      setDialog(null);
+    } catch {
+      setMoveError('The files couldn’t be moved. Please try again.');
+    } finally { setBusy(false); }
+  };
+
+  const onKeyDown = (event) => {
+    if (dialog || editingId != null || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (!event.currentTarget.contains(event.target) || event.target.closest('input, textarea, select, [role=menu], [role=dialog]')) return;
+    const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+    const step = (delta) => { event.preventDefault(); setFocusCursor(true); setCursor(value => Math.min(rows.length - 1, Math.max(0, value + delta))); };
+    if (key === 'j' || key === 'ArrowDown') step(1);
+    else if (key === 'k' || key === 'ArrowUp') step(-1);
+    else if (key === '/') { event.preventDefault(); filterInput.current?.focus(); }
+    else if (key === 'u') { event.preventDefault(); uploadInput.current?.click(); }
+    else if (key === 'n') { event.preventDefault(); setDialog({ type: 'newFolder' }); }
+    else if (key === '?') { event.preventDefault(); setDialog({ type: 'shortcuts' }); }
+    else if (key === 'Escape' && selection.selected.length) { event.preventDefault(); selection.clear(); }
+    else if (!current) return;
+    else if (key === 'x' || (key === ' ' && event.target.tagName === 'TR')) { event.preventDefault(); selection.select(current.id, { shiftKey: false }); }
+    else if (key === 'Enter' && event.target.tagName === 'TR') { event.preventDefault(); openDetails(current); }
+    else if (key === 'e') { event.preventDefault(); setEditingId(current.id); }
+    else if (key === 'm') { event.preventDefault(); setMoveError(''); setDialog({ type: 'move', ids: targets(current) }); }
+    else if (key === 'Delete' || key === 'Backspace') { event.preventDefault(); setDialog({ type: 'delete', ids: targets(current) }); }
+  };
+
+  const deleteIds = dialog?.type === 'delete' ? dialog.ids : [];
+  const deleteOne = deleteIds.length === 1 ? library.files.find(file => sameId(file.id, deleteIds[0])) : null;
+
   return (
-    <div className="mx-auto max-w-7xl">
-      <LibraryToolbar loading={loading} title={title} description="Your saved PDFs, ready for another look." count={sortedFiles.length} query={searchQuery} onQueryChange={setSearchQuery} sort={sortType} onSortChange={setSortType} sortOptions={sortOptions} action={<Button disabled={uploading} aria-busy={uploading} onClick={handleUpload} className="font-semibold"><Upload aria-hidden="true" />{uploading ? 'Uploading…' : 'Upload PDF'}</Button>}>
-        {folder_id !== -1 && <Button asChild variant="link" className="mb-5 h-auto px-0"><Link to="/folders">← All folders</Link></Button>}
-      </LibraryToolbar>
-      <input type="file" ref={fileInputRef} onChange={handleFileChange} accept=".pdf,application/pdf" className="hidden" />
+    <div
+      className="mx-auto flex max-w-7xl flex-col"
+      onDragOver={(event) => { if (event.dataTransfer.types.includes('Files')) { event.preventDefault(); setDropping(true); } }}
+      onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setDropping(false); }}
+      onDrop={(event) => { if (event.dataTransfer.files.length) { event.preventDefault(); setDropping(false); uploadFiles(event.dataTransfer.files); } }}
+    >
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="truncate text-2xl font-semibold tracking-tight sm:text-3xl">{heading}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {library.status === 'ready' ? `${plural(inView, 'PDF')}${view == null ? ' in your library' : ''}` : 'Your saved PDFs, ready for another look.'}
+            {plan?.max_file_size_mb ? ` · Up to ${plan.max_file_size_mb} MB per file on ${plan.name ?? 'your plan'}` : ''}
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={() => setDialog({ type: 'newFolder' })}><FolderPlus aria-hidden="true" />New folder</Button>
+          <Button disabled={uploading > 0} aria-busy={uploading > 0} onClick={() => uploadInput.current?.click()} className="font-semibold">
+            <Upload aria-hidden="true" />{uploading ? 'Uploading…' : folder ? 'Upload here' : 'Upload PDF'}
+          </Button>
+        </div>
+      </div>
+      <input ref={uploadInput} type="file" multiple accept=".pdf,application/pdf" className="hidden" onChange={(event) => { uploadFiles(event.target.files); event.target.value = ''; }} />
 
-      <p className="mb-4 text-xs text-muted-foreground">PDF files{uploadLimits ? ` · Up to ${uploadLimits.max_file_size_mb} MB per file on your plan` : ' · Size and storage limits depend on your plan'}.</p>
-      {uploadError && <div className="mb-5"><Notice tone="error" action={<Button variant="link" onClick={handleUpload} className="h-11 px-0">Choose a file</Button>}>{uploadError}</Notice></div>}
-      {/* Library content */}
-      {loadError ? <LibraryLoadError onRetry={() => setAttempt(value => value + 1)} unavailable={folder_id !== -1 && [400, 403, 404].includes(loadError)} /> : loading ? (
-        <FileListSkeleton />
-      ) : (
-        <>
-          {sortedFiles.length > 0 && <FileList onBulkAction={bulkAction} key={`${folder_id}:${searchQuery}:${sortType}`} files={sortedFiles} label={title} onRename={handleRename} onDelete={handleDelete} onMove={handleMove} folders={folders} foldersLoading={foldersLoading} foldersError={foldersError} onRetryFolders={fetchFolders} />}
+      {library.status === 'ready' && <FolderBar view={view} total={library.files.length} folders={library.folders} unfiledCount={library.unfiledCount} onDropToFolder={(folderId) => { if (dragged.current.length) moveFiles(dragged.current, folderId); dragged.current = []; }} />}
+      {library.foldersError && <div className="mb-4"><Notice tone="error" action={<Button variant="link" onClick={library.retry} className="h-11 px-0">Try again</Button>}>Your folders couldn’t load. Files are shown without them.</Notice></div>}
+      {uploadError && <div className="mb-4"><Notice tone="error" action={<Button variant="link" onClick={() => uploadInput.current?.click()} className="h-11 px-0">Choose a file</Button>}>{uploadError}</Notice></div>}
 
-          {sortedFiles.length === 0 && (
-            <Empty className="py-8 sm:py-12">
-              <EmptyHeader>
-                <h2 data-slot="empty-title" className="text-lg font-semibold tracking-tight">{searchQuery ? 'No matching files' : 'Your next study session starts here'}</h2>
-                <EmptyDescription>{searchQuery ? 'Try another name, or clear your search.' : 'Upload a PDF from Clip Insights to keep your screenshots, notes, and insights together.'}</EmptyDescription>
-              </EmptyHeader>
-              <EmptyContent><Button variant="outline" onClick={searchQuery ? () => setSearchQuery('') : handleUpload}>{searchQuery ? 'Clear search' : 'Upload your first PDF'}</Button></EmptyContent>
-            </Empty>
-          )}
-        </>
+      {library.status === 'loading' ? <FileListSkeleton />
+        : library.status === 'error' ? <LibraryLoadError onRetry={library.retry} />
+        : missingFolder ? <LibraryLoadError onRetry={library.retry} unavailable />
+        : (
+          <section ref={section} aria-label={heading} onKeyDown={onKeyDown} className={cn('relative rounded-xl', dropping && 'ring-3 ring-primary/40')}>
+            <div className="mb-3 flex min-h-11 flex-wrap items-center gap-2">
+              {selection.selected.length > 0 ? (
+                <>
+                  <span className="mr-1 text-sm font-medium">{selection.selected.length} selected</span>
+                  <Button variant="outline" disabled={busy} onClick={() => { setMoveError(''); setDialog({ type: 'move', ids: selection.selected }); }}><FolderInput aria-hidden="true" />Move<Kbd className="hidden sm:inline-flex">M</Kbd></Button>
+                  <Button variant="outline" disabled={busy} onClick={() => setDialog({ type: 'delete', ids: selection.selected })} className="text-destructive hover:bg-destructive/10 hover:text-destructive"><Trash2 aria-hidden="true" />Delete</Button>
+                  <Button variant="ghost" disabled={busy} onClick={selection.clear}><X aria-hidden="true" />Clear<Kbd className="hidden sm:inline-flex">Esc</Kbd></Button>
+                </>
+              ) : (
+                <>
+                  <div className="relative w-full sm:max-w-xs">
+                    <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+                    <input
+                      ref={filterInput} type="search" aria-label="Filter files by name" placeholder="Filter by name" value={query}
+                      onChange={(event) => { setQuery(event.target.value); setCursor(0); }}
+                      onKeyDown={(event) => { if (event.key === 'Escape' && query) { event.stopPropagation(); setQuery(''); } }}
+                      className="h-11 w-full rounded-lg border border-input bg-card pl-9 pr-10 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                    />
+                    <Kbd className="absolute right-2.5 top-1/2 hidden -translate-y-1/2 sm:inline-flex">/</Kbd>
+                  </div>
+                  {inView > 0 && <span className="ml-auto text-xs tabular-nums text-muted-foreground" aria-live="polite">{query ? `${rows.length} of ${inView}` : plural(inView, 'file')}</span>}
+                </>
+              )}
+            </div>
+
+            {inView === 0 ? (
+              <div className="flex flex-col items-center rounded-xl border-2 border-dashed px-6 py-14 text-center">
+                <Upload className="size-6 text-muted-foreground" aria-hidden="true" />
+                <h2 className="mt-3 text-base font-semibold">{view == null ? 'Your library is empty' : view === UNFILED ? 'Every file is in a folder' : 'No files in this folder yet'}</h2>
+                <p className="mt-1 max-w-sm text-sm text-muted-foreground">{view === UNFILED ? 'Files you upload without choosing a folder appear here.' : 'Drop PDFs anywhere on this page, or choose a file to upload.'}</p>
+                {view !== UNFILED && <Button variant="outline" className="mt-4" onClick={() => uploadInput.current?.click()}>Choose a PDF</Button>}
+              </div>
+            ) : rows.length === 0 ? (
+              <div className="rounded-xl bg-card px-6 py-12 text-center text-sm text-muted-foreground ring-1 ring-foreground/10">
+                No file names contain “{query}”. <Button variant="link" className="h-auto p-0" onClick={() => setQuery('')}>Clear filter</Button>
+              </div>
+            ) : (
+              <div className="flex items-start gap-5">
+                <div className="min-w-0 flex-1">
+                  <LibraryTable
+                    label={heading} files={rows} folderById={library.folderById} sort={sort} onSort={setSort}
+                    selected={selection.selected} onToggle={selection.select} busy={busy}
+                    onToggleAll={() => (selection.selected.length === rows.length ? selection.clear() : selection.setIds(rows.map(file => file.id)))}
+                    cursor={Math.min(cursor, rows.length - 1)} onCursor={(index) => { setFocusCursor(false); setCursor(index); }} focusCursor={focusCursor}
+                    editingId={editingId} onRenameCancel={() => setEditingId(null)}
+                    onRenameSubmit={async (file, value) => { await library.rename(file.id, withExtension(value, file.name)); setEditingId(null); }}
+                    onOpenDetails={(file) => { if (window.matchMedia?.(WIDE).matches) setDetailId(file.id); }}
+                    actionsFor={actionsFor}
+                    onDragStart={(file) => { dragged.current = selection.selected.includes(file.id) ? selection.selected : [file.id]; }}
+                  />
+                  <p className="mt-3 hidden text-xs text-muted-foreground sm:block">
+                    <Kbd>J</Kbd> <Kbd>K</Kbd> move · <Kbd>X</Kbd> select · <Kbd>E</Kbd> rename · <Kbd>M</Kbd> move to folder · drag files onto a folder above · <Button variant="link" className="h-auto p-0 text-xs" onClick={() => setDialog({ type: 'shortcuts' })}><Keyboard aria-hidden="true" />All shortcuts</Button>
+                  </p>
+                </div>
+                {detailFile && (
+                  <FileDetails
+                    file={detailFile} folder={isUnfiled(detailFile) ? null : library.folderById(detailFile.folder_id)}
+                    onClose={() => setDetailId(null)}
+                    onRename={() => setEditingId(detailFile.id)}
+                    onMove={() => { setMoveError(''); setDialog({ type: 'move', ids: [detailFile.id] }); }}
+                    onDelete={() => setDialog({ type: 'delete', ids: [detailFile.id] })}
+                  />
+                )}
+              </div>
+            )}
+          </section>
+        )}
+
+      {dialog?.type === 'shortcuts' && <ShortcutsDialog onClose={() => setDialog(null)} />}
+      {dialog?.type === 'newFolder' && <RenamePopup fileName="" title="New folder" label="Folder name" submitLabel="Create folder" busyLabel="Creating…" onCancel={() => setDialog(null)} onRename={async (name) => { await library.createFolder(name); setDialog(null); }} />}
+      {dialog?.type === 'move' && (
+        <MovePopup
+          folders={library.folders.filter(entry => !dialog.ids.every(id => sameId(library.files.find(file => sameId(file.id, id))?.folder_id, entry.id)))}
+          description={dialog.ids.length === 1 ? 'Choose a home for this file.' : `Choose a home for these ${dialog.ids.length} files.`}
+          foldersError={library.foldersError} onRetryFolders={library.retry} error={moveError} isLoading={busy}
+          onSelect={(folderId) => moveFiles(dialog.ids, folderId)} onCancel={() => setDialog(null)}
+        />
       )}
-
-      {alert && (
-        <Alert
-          message={alert.message}
-          type={alert.type}
-          onClose={() => setAlert(null)}
+      {dialog?.type === 'delete' && (
+        <ConfirmDeleteDialog
+          title={deleteOne ? 'Delete file?' : `Delete ${plural(deleteIds.length, 'file')}?`}
+          description={<span className="wrap-break-word">{deleteOne ? <>This permanently deletes “{fileTitle(deleteOne.name)}” from your account.</> : 'This permanently deletes the selected files from your account.'}</span>}
+          confirmLabel={deleteOne ? 'Delete file' : 'Delete files'}
+          onConfirm={async () => {
+            const result = await library.remove(deleteIds);
+            selection.setIds(result.failedIds);
+            if (deleteIds.some(id => sameId(id, detailId))) setDetailId(null);
+            setDialog(null);
+          }}
+          onCancel={() => setDialog(null)}
         />
       )}
     </div>
   );
-};
-
-export default Files;
+}

@@ -15,9 +15,10 @@ const types = [
   { extensions: ['js', 'jsx', 'ts', 'tsx', 'py', 'json', 'html', 'css'], icon: FileCode, label: 'CODE', color: 'text-muted-foreground bg-background' },
 ];
 
-export default function FileTypeIcon({ name }) {
+export default function FileTypeIcon({ name, size = 'md' }) {
   const extension = name.includes('.') ? name.split('.').pop().toLowerCase() : '';
   const { icon: Icon, label, color } = types.find(type => type.extensions.includes(extension)) || { icon: File, label: 'FILE', color: 'text-muted-foreground bg-background' };
-  return <span aria-hidden="true" className={`flex h-10 w-10 shrink-0 flex-col items-center justify-center gap-0.5 rounded-lg ${color}`}><Icon size={18} strokeWidth={1.5} /><span className="text-[8px] font-semibold leading-none tracking-wide">{label}</span></span>;
+  const small = size === 'sm';
+  return <span aria-hidden="true" className={`flex shrink-0 flex-col items-center justify-center gap-0.5 rounded-lg ${small ? 'size-8' : 'size-10'} ${color}`}><Icon size={small ? 15 : 18} strokeWidth={1.5} /><span className={`${small ? 'text-[7px]' : 'text-[8px]'} font-semibold leading-none tracking-wide`}>{label}</span></span>;
 }
-FileTypeIcon.propTypes = { name: PropTypes.string.isRequired };
+FileTypeIcon.propTypes = { name: PropTypes.string.isRequired, size: PropTypes.oneOf(['sm', 'md']) };

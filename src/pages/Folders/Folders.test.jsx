@@ -9,14 +9,18 @@ vi.mock('../../context/useAuth', () => ({ useAuth: () => ({ authRequest: request
 
 // Two folders share a name; the "Latest" sort puts id 2 first and id 4 second.
 const chemistry = () => [
-  { id: 2, name: 'Chemistry', items: 3, size: 0, created_date: '2024-01-02' },
-  { id: 4, name: 'Chemistry', items: 1, size: 0, created_date: '2024-01-01' },
+  { id: 2, name: 'Chemistry', created_date: '2024-01-02' },
+  { id: 4, name: 'Chemistry', created_date: '2024-01-01' },
 ];
+// Counts and sizes come from the files: three in folder 2, one in folder 4.
+const files = () => [2, 2, 2, 4].map((folder_id, index) => ({ id: index + 10, name: `Notes ${index}.pdf`, path: '#', size: 1024 * 1024, created_date: '2024-02-01', folder_id }));
+const reply = config => ({ data: config.url.includes('folders/') ? (config.method === 'get' ? chemistry() : { ok: true }) : { files: files() } });
 const calls = method => request.mock.calls.map(([config]) => config).filter(config => config.method === method);
-const cardText = name => screen.getByRole('heading', { name }).closest('article').textContent;
+const rowText = name => screen.getByRole('link', { name }).closest('tr').textContent;
+const folderLinks = (name, options) => screen.getAllByRole('link', { name, ...options });
 const show = async () => {
   render(<MemoryRouter><Folders /></MemoryRouter>);
-  await screen.findAllByRole('heading', { name: 'Chemistry' });
+  await screen.findAllByRole('link', { name: 'Chemistry' });
 };
 const openDelete = async (user, index = 1) => {
   await user.click(screen.getAllByRole('button', { name: 'Actions for Chemistry' })[index]);
@@ -26,21 +30,21 @@ const openDelete = async (user, index = 1) => {
 
 beforeEach(() => {
   vi.resetAllMocks();
-  request.mockImplementation(async config => ({ data: config.method === 'get' ? chemistry() : { ok: true } }));
+  request.mockImplementation(async config => reply(config));
 });
 
 describe('folders with the same name', () => {
-  it('deletes only the folder whose card was used', async () => {
+  it('deletes only the folder whose row was used', async () => {
     const user = userEvent.setup();
     await show();
     const dialog = await openDelete(user);
     await user.click(within(dialog).getByRole('button', { name: 'Delete folder' }));
-    await waitFor(() => expect(screen.getAllByRole('heading', { name: 'Chemistry' })).toHaveLength(1));
+    await waitFor(() => expect(folderLinks('Chemistry')).toHaveLength(1));
     expect(calls('delete').map(config => config.data)).toEqual([{ folder_id: 4 }]);
-    expect(cardText('Chemistry')).toMatch(/3 files/);
+    expect(rowText('Chemistry')).toMatch(/^Chemistry3/);
   });
 
-  it('renames only the folder whose card was used', async () => {
+  it('renames only the folder whose row was used', async () => {
     const user = userEvent.setup();
     await show();
     await user.click(screen.getAllByRole('button', { name: 'Actions for Chemistry' })[1]);
@@ -49,10 +53,10 @@ describe('folders with the same name', () => {
     await user.clear(input);
     await user.type(input, 'Organic chemistry');
     await user.click(screen.getByRole('button', { name: 'Save name' }));
-    await screen.findByRole('heading', { name: 'Organic chemistry' });
+    await screen.findByRole('link', { name: 'Organic chemistry' });
     expect(calls('patch').map(config => config.data)).toEqual([{ folder_id: 4, new_name: 'Organic chemistry' }]);
-    expect(cardText('Organic chemistry')).toMatch(/1 file\b/);
-    expect(cardText('Chemistry')).toMatch(/3 files/);
+    expect(rowText('Organic chemistry')).toMatch(/^Organic chemistry1/);
+    expect(rowText('Chemistry')).toMatch(/^Chemistry3/);
   });
 });
 
@@ -69,14 +73,14 @@ describe('folder delete confirmation', () => {
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(calls('delete')).toHaveLength(0);
-    expect(screen.getAllByRole('heading', { name: 'Chemistry' })).toHaveLength(2);
+    expect(folderLinks('Chemistry')).toHaveLength(2);
   });
 
   it('sends exactly one DELETE and shows progress while it runs', async () => {
     let finish;
     request.mockImplementation(config => config.method === 'delete'
       ? new Promise(resolve => { finish = () => resolve({ data: { ok: true } }); })
-      : Promise.resolve({ data: chemistry() }));
+      : Promise.resolve(reply(config)));
     const user = userEvent.setup();
     await show();
     const dialog = await openDelete(user);
@@ -90,13 +94,13 @@ describe('folder delete confirmation', () => {
     finish();
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(calls('delete')).toHaveLength(1);
-    expect(screen.getAllByRole('heading', { name: 'Chemistry' })).toHaveLength(1);
+    expect(folderLinks('Chemistry')).toHaveLength(1);
   });
 
   it('keeps the dialog open with an error when the delete fails', async () => {
     request.mockImplementation(async config => {
       if (config.method === 'delete') throw new Error('Network Error');
-      return { data: chemistry() };
+      return reply(config);
     });
     const user = userEvent.setup();
     await show();
@@ -104,6 +108,17 @@ describe('folder delete confirmation', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Delete folder' }));
     expect((await within(dialog).findByRole('alert')).textContent).toMatch(/couldn’t be deleted/);
     expect(within(dialog).getByRole('button', { name: 'Delete folder' }).disabled).toBe(false);
-    expect(screen.getAllByRole('heading', { name: 'Chemistry', hidden: true })).toHaveLength(2);
+    expect(folderLinks('Chemistry', { hidden: true })).toHaveLength(2);
+  });
+});
+
+describe('folders table', () => {
+  it('links each folder to its files and shows its share of the space', async () => {
+    await show();
+    const [first, second] = folderLinks('Chemistry');
+    expect(first.getAttribute('href')).toBe('/files/2');
+    expect(second.getAttribute('href')).toBe('/files/4');
+    expect(first.closest('tr').textContent).toMatch(/75%/);
+    expect(second.closest('tr').textContent).toMatch(/25%/);
   });
 });
