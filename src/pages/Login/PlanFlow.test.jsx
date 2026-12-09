@@ -45,11 +45,9 @@ describe('authentication with a selected plan',()=>{
  });
  it('keeps email signup choice on the verification instructions and sign-in link',async()=>{
   render(routes('/signup?plan=pro&billing=annual'));
-  fireEvent.change(screen.getByLabelText('Full name'),{target:{value:'Example Learner'}});
   fireEvent.change(screen.getByLabelText('Email address'),{target:{value:'learner@example.test'}});
   fireEvent.change(screen.getByLabelText('Password'),{target:{value:'examplepass1'}});
-  fireEvent.change(screen.getByLabelText('Confirm password'),{target:{value:'examplepass1'}});
-  fireEvent.click(screen.getByRole('button',{name:'Create account',exact:true}));
+  fireEvent.click(screen.getByRole('button',{name:'Create free account',exact:true}));
   expect(await screen.findByRole('heading',{name:'Check your inbox.'})).toBeTruthy();
   expect(screen.getByRole('link',{name:'Back to sign in'}).getAttribute('href')).toBe('/login?plan=pro&billing=annual');
   expect(pendingPlanSelection()).toEqual({plan:'pro',billing:'annual'});
