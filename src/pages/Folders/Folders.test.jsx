@@ -3,9 +3,10 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import Folders from './Folders';
+import { LibraryProvider } from '../../context/LibraryContext';
 
 const request = vi.fn();
-vi.mock('../../context/useAuth', () => ({ useAuth: () => ({ authRequest: request }) }));
+vi.mock('../../context/useAuth', () => ({ useAuth: () => ({ authRequest: request, isAuthenticated: true }) }));
 
 // Two folders share a name; the "Latest" sort puts id 2 first and id 4 second.
 const chemistry = () => [
@@ -19,7 +20,7 @@ const calls = method => request.mock.calls.map(([config]) => config).filter(conf
 const rowText = name => screen.getByRole('link', { name }).closest('tr').textContent;
 const folderLinks = (name, options) => screen.getAllByRole('link', { name, ...options });
 const show = async () => {
-  render(<MemoryRouter><Folders /></MemoryRouter>);
+  render(<MemoryRouter><LibraryProvider><Folders /></LibraryProvider></MemoryRouter>);
   await screen.findAllByRole('link', { name: 'Chemistry' });
 };
 const openDelete = async (user, index = 1) => {

@@ -3,9 +3,14 @@ import LearningPreview from './LearningPreview';
 import '@fontsource/inter/600.css';
 import { ArrowUpRight } from 'lucide-react';
 
-export default function AuthLayout({ children }) {
+/**
+ * The "study shelf" frame for sign-in, sign-up and recovery: the form on paper,
+ * and on wide screens an ink panel showing what people keep with Clip Insights.
+ * Every screen in these flows uses it, so they read as one place.
+ */
+export default function AuthLayout({ children, headline }) {
   return (
-    <div className="min-h-screen bg-card text-foreground lg:grid lg:grid-cols-2">
+    <div className="min-h-screen bg-card text-foreground lg:grid lg:grid-cols-[1fr_1.05fr]">
       <div className="flex min-h-screen flex-col px-6 py-8 sm:px-12 lg:px-16 lg:py-10 xl:px-24">
         <a href="https://clipinsights.org" aria-label="Clip Insights home" className="w-fit rounded-sm focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-8 focus-visible:outline-ring">
           <img src="/Logo/wordmark.svg" alt="Clip Insights" className="h-8 w-auto" />
@@ -20,9 +25,9 @@ export default function AuthLayout({ children }) {
           </a>
         </footer>
       </div>
-      <LearningPreview />
+      <LearningPreview headline={headline} />
     </div>
   );
 }
 
-AuthLayout.propTypes = { children: PropTypes.node.isRequired };
+AuthLayout.propTypes = { children: PropTypes.node.isRequired, headline: PropTypes.string };

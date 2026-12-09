@@ -104,7 +104,7 @@ const Signup = () => {
   if (isAuthenticated) return <Navigate to={planDestination(selection)} replace />;
 
   return (
-    <AuthLayout>
+    <AuthLayout headline="Turn the next video into notes you’ll keep.">
       <div className="mb-8">
         <h1 className="text-3xl font-semibold tracking-tight">Create your free account.</h1>
         <p className="mt-3 text-sm leading-6 text-muted-foreground">Keep your study PDFs in one place and get AI summaries of the videos you learn from. The Free plan includes 100&nbsp;MB of storage and 5 AI summaries a day.</p>

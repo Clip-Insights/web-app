@@ -43,14 +43,30 @@ export function formatMegabytes(mb) {
   return `${+value.toFixed(1)} MB`;
 }
 
-/** Local clock time, such as "3:40 PM", for when the next use comes back. */
-export function formatClock(iso) {
+/**
+ * Local clock time, such as "3:40 PM", for when the next use comes back. The
+ * window is 24 hours, so a time on another day can only be tomorrow; it says so,
+ * or "2:08" late in the evening would read as earlier today.
+ */
+export function formatClock(iso, nowMs = Date.now()) {
   const date = new Date(iso ?? NaN);
   if (Number.isNaN(date.getTime())) return null;
-  return date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+  const time = date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+  return date.toDateString() === new Date(nowMs).toDateString() ? time : `${time} tomorrow`;
 }
 
 /** The "what's left" phrase: "3 of 5 left" or "950.3 MB free". */
 export function leftLabel(allowance) {
   return allowance.unit ? `${formatMegabytes(allowance.left)} free` : `${allowance.left} of ${allowance.limit} left`;
+}
+
+/** A plan's monthly price in dollars; free plans and missing prices are 0. */
+export const planPrice = (plan) => Number(plan?.monthly_price_usd) || 0;
+
+/** The cheapest plan that costs more than the current one, or null on the top plan. */
+export function nextPlanUp(plans, slug) {
+  if (!Array.isArray(plans) || !slug) return null;
+  const current = plans.find(plan => plan.slug === slug);
+  if (!current) return null;
+  return [...plans].sort((a, b) => planPrice(a) - planPrice(b)).find(plan => planPrice(plan) > planPrice(current)) ?? null;
 }

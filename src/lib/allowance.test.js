@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aiAllowance, allowanceStatus, formatMegabytes, leftLabel, storageAllowance } from './allowance';
+import { aiAllowance, allowanceStatus, formatMegabytes, leftLabel, storageAllowance, formatClock } from './allowance';
 
 describe('allowance model', () => {
   it.each([
@@ -30,3 +30,15 @@ describe('allowance model', () => {
     expect(formatMegabytes(100)).toBe('100 MB');
   });
 });
+
+describe('formatClock', () => {
+  it('gives the local time, and says tomorrow when it is on the next day', () => {
+    const now = new Date(2026, 11, 9, 23, 0).getTime();
+    const today = new Date(2026, 11, 9, 23, 40).toISOString();
+    const tomorrow = new Date(2026, 11, 10, 2, 8).toISOString();
+    expect(formatClock(today, now)).not.toMatch(/tomorrow/);
+    expect(formatClock(tomorrow, now)).toMatch(/^\S+( [AP]M)? tomorrow$/i);
+    expect(formatClock('nonsense', now)).toBeNull();
+  });
+});
+

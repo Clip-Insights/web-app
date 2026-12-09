@@ -1,26 +1,28 @@
-import { FileText, ScanLine, ArrowDown } from 'lucide-react';
+import PropTypes from 'prop-types';
+import { FileText, ScanLine } from 'lucide-react';
 
-export default function LearningPreview() {
+// The ink panel beside the auth forms. Its colours are the app's own ink and paper
+// tokens swapped: foreground as the surface, background as the text.
+export default function LearningPreview({ headline = 'Good ideas deserve a place to stay.' }) {
   return (
-    <aside aria-label="From a video lesson to saved study notes" className="hidden overflow-hidden bg-background px-10 py-12 lg:flex lg:flex-col lg:justify-center xl:px-16">
-      <div className="mx-auto w-full max-w-lg">
-        <h2 className="max-w-md text-4xl font-semibold leading-tight tracking-tight xl:text-5xl xl:leading-none">Good ideas deserve<br />a place to stay.</h2>
-        <p className="mt-5 max-w-sm text-sm leading-6 text-muted-foreground">Keep the frame, the explanation, and your own thinking. Come back with a clearer picture.</p>
-        <figure className="relative mt-10 pb-10">
-          <div className="mr-10 overflow-hidden rounded-xl bg-foreground shadow-lg">
-            <div className="flex items-center gap-2 px-4 py-3 text-xs text-white"><ScanLine size={14} aria-hidden="true" /> A moment from your lesson</div>
-            <img src="/brand/learning-frame.svg" width="720" height="405" alt="A gradient descent curve with steps toward its minimum" className="block w-full" />
-          </div>
-          <div className="relative ml-12 -mt-8 rounded-xl border border-border bg-card p-5 shadow-xs xl:ml-20 xl:p-6">
-            <div className="flex items-center justify-between text-xs text-muted-foreground"><span className="font-semibold text-primary">02:14</span><span>My study notes</span></div>
-            <p className="mt-3 text-lg font-semibold tracking-tight">Small steps. Better direction.</p>
-            <p className="mt-2 text-sm leading-6 text-muted-foreground">The gradient tells us which way to move. The learning rate decides how far we go.</p>
-            <div className="mt-5 flex items-center gap-2 border-t border-border pt-4 text-xs text-muted-foreground"><FileText size={15} aria-hidden="true" /> Keep it together in a PDF <ArrowDown size={14} className="ml-auto" aria-hidden="true" /></div>
-          </div>
-          <figcaption className="mt-4 text-right text-xs text-muted-foreground">An example of what you can keep.</figcaption>
-        </figure>
-        <p className="border-t border-border pt-5 text-xs leading-5 text-muted-foreground">Capture in the extension. Upload your PDF. Find it here when you need it.</p>
+    <aside aria-label="From a video lesson to saved study notes" className="relative hidden overflow-hidden bg-foreground px-12 py-12 text-background lg:flex lg:flex-col xl:px-16">
+      <div className="mx-auto my-auto w-full max-w-[640px] 2xl:max-w-[760px]">
+      <p className="max-w-xl text-4xl font-semibold leading-[1.08] tracking-tight text-balance xl:text-5xl">{headline}</p>
+      <figure className="mt-12">
+        <div className="overflow-hidden rounded-xl ring-1 ring-background/15">
+          <div className="flex items-center gap-2 bg-background/5 px-4 py-2.5 text-xs text-background/80"><ScanLine size={14} aria-hidden="true" />A moment from your lesson</div>
+          <img src="/brand/learning-frame.svg" width="720" height="405" alt="A gradient descent curve with steps toward its minimum" className="block w-full" />
+        </div>
+        <div className="relative -mt-12 ml-12 mr-[-1.5rem] rounded-xl bg-card p-5 text-card-foreground shadow-2xl xl:ml-20 xl:p-6">
+          <div className="flex items-center justify-between text-xs text-muted-foreground"><span className="font-semibold text-primary">02:14 · My note</span><FileText size={14} aria-hidden="true" /></div>
+          <p className="mt-2 text-[17px] font-medium leading-snug tracking-tight xl:text-lg">The gradient gives the direction; the learning rate decides how far.</p>
+        </div>
+        <figcaption className="sr-only">An example of a note kept beside a captured frame.</figcaption>
+      </figure>
       </div>
+      <p className="mx-auto w-full max-w-[640px] pt-10 text-xs 2xl:max-w-[760px] text-background/70">Capture beside the video · keep it as a PDF · find it here.</p>
     </aside>
   );
 }
+
+LearningPreview.propTypes = { headline: PropTypes.string };
