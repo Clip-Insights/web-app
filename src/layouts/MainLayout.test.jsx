@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import MainLayout from './MainLayout';
@@ -10,7 +10,25 @@ const logout = vi.fn();
 // React Router 7's transition-based navigation.
 const authRequest = vi.fn();
 vi.mock('../context/useAuth', () => ({ useAuth: () => ({ isAuthenticated: true, authRequest, logout }) }));
-vi.mock('../services/planService', () => ({ fetchMyPlan: vi.fn().mockResolvedValue({ plan: { name: 'Free' } }) }));
+vi.mock('../services/planService', async (importOriginal) => ({
+  ...(await importOriginal()),
+  fetchMyPlan: vi.fn().mockResolvedValue({
+    plan: { name: 'Free', slug: 'free' },
+    usage: { summary: { used: 5, limit: 5, remaining: 0, resets_at: '2030-01-01T15:40:00Z' }, chat: { used: 1, limit: 10, remaining: 9, resets_at: null } },
+  }),
+}));
+
+const MB = 1024 * 1024;
+const library = {
+  'userspace/folders/': [{ id: 2, name: 'Physics', created_date: '2026-01-02' }, { id: 4, name: 'Biology', created_date: '2026-01-01' }],
+  'userspace/files/': { files: [{ id: 10, name: 'a.pdf', size: MB, folder_id: 2 }, { id: 11, name: 'b.pdf', size: MB, folder_id: 2 }, { id: 12, name: 'c.pdf', size: MB, folder_id: null }] },
+  'userspace/storage-info': { message: 'success', allowed_space: 100 * MB, used_space: 3 * MB },
+};
+const respond = async (config) => {
+  if (config.method !== 'get') return { data: { ok: true } };
+  const key = Object.keys(library).find(path => config.url.includes(path));
+  return { data: key ? library[key] : {} };
+};
 
 function renderAt(path) {
   return render(
@@ -26,14 +44,57 @@ function renderAt(path) {
 }
 
 describe('app shell', () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => { vi.clearAllMocks(); authRequest.mockImplementation(respond); });
 
   it('marks the current page in the workspace navigation and shows the plan', async () => {
     renderAt('/files');
     const nav = screen.getByRole('navigation', { name: 'Workspace navigation' });
-    expect(within(nav).getByRole('link', { name: 'Files' }).getAttribute('aria-current')).toBe('page');
+    expect(within(nav).getByRole('link', { name: /^All files/ }).getAttribute('aria-current')).toBe('page');
     expect(within(nav).getByRole('link', { name: 'Dashboard' }).getAttribute('aria-current')).toBeNull();
     expect(await screen.findByRole('link', { name: 'Free plan' })).toBeTruthy();
+    expect(await screen.findByRole('link', { name: /Free plan.*upgrade/ })).toBeTruthy();
+  });
+
+  it('lists folders A to Z with counts from the files, and files not in a folder', async () => {
+    renderAt('/files/2');
+    const nav = screen.getByRole('navigation', { name: 'Workspace navigation' });
+    await within(nav).findByRole('link', { name: 'Physics 2' });
+    const folders = within(nav).getAllByRole('link').map(link => link.textContent).filter(text => /Physics|Biology|Not in/.test(text));
+    expect(folders).toEqual(['Biology0', 'Physics2', 'Not in a folder1']);
+    expect(within(nav).getByRole('link', { name: 'Physics 2' }).getAttribute('aria-current')).toBe('page');
+    expect(within(nav).getByRole('link', { name: /^All files/ }).getAttribute('aria-current')).toBeNull();
+    expect(within(nav).getByRole('link', { name: 'Folders' }).getAttribute('href')).toBe('/folders');
+  });
+
+  it('keeps every allowance in view, with words for a used-up one', async () => {
+    renderAt('/');
+    const allowances = await screen.findByRole('region', { name: 'Allowances' });
+    await waitFor(() => expect(allowances.textContent).toMatch(/Storage.*97 MB free/));
+    expect(allowances.textContent).toMatch(/SummariesUsed up\. Back/);
+    expect(allowances.textContent).toMatch(/Chat.*9 of 10 left/);
+  });
+
+  it('moves files dropped on a sidebar folder', async () => {
+    renderAt('/files');
+    const nav = screen.getByRole('navigation', { name: 'Workspace navigation' });
+    const target = (await within(nav).findByRole('link', { name: 'Biology 0' })).closest('li');
+    const dataTransfer = { types: ['application/x-clip-files'], getData: () => JSON.stringify([12]) };
+    fireEvent.dragOver(target, { dataTransfer });
+    fireEvent.drop(target, { dataTransfer });
+    await waitFor(() => expect(authRequest).toHaveBeenCalledWith(expect.objectContaining({ method: 'patch', data: { file_id: 12, folder_id: 4 } })));
+    await within(nav).findByRole('link', { name: 'Biology 1' });
+    expect(within(nav).queryByRole('link', { name: /Not in a folder/ })).toBeNull();
+  });
+
+  it('creates a folder from the sidebar and opens it', async () => {
+    const user = userEvent.setup();
+    authRequest.mockImplementation(async (config) => (config.method === 'post' ? { data: { id: 9, name: 'Maths', created_date: '2026-02-01' } } : respond(config)));
+    renderAt('/');
+    await user.click(await screen.findByRole('button', { name: 'New folder' }));
+    await user.type(screen.getByLabelText('Folder name'), 'Maths');
+    await user.click(screen.getByRole('button', { name: 'Create folder' }));
+    const nav = screen.getByRole('navigation', { name: 'Workspace navigation' });
+    expect((await within(nav).findByRole('link', { name: 'Maths 0' })).getAttribute('aria-current')).toBe('page');
   });
 
   it('signs out from the account menu', async () => {
@@ -57,7 +118,7 @@ describe('app shell', () => {
       expect(screen.queryByRole('dialog')).toBeNull();
       await user.click(screen.getByRole('button', { name: 'Open navigation' }));
       const dialog = screen.getByRole('dialog', { name: 'Workspace' });
-      await user.click(within(dialog).getByRole('link', { name: 'Folders' }));
+      await user.click(within(dialog).getByRole('link', { name: 'Get started' }));
       expect(screen.queryByRole('dialog')).toBeNull();
     });
   });

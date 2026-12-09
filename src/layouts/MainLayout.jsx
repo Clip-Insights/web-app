@@ -4,6 +4,7 @@ import { SidebarProvider } from '@/components/ui/sidebar';
 import Header from '../components/Header/Header';
 import routeMeta from '../utils/routeMeta';
 import { AccountUsageProvider } from '../context/AccountUsageContext';
+import { LibraryProvider } from '../context/LibraryContext';
 
 function MainLayout() {
   const location = useLocation();
@@ -27,6 +28,7 @@ function MainLayout() {
   // it back. On phones SidebarProvider manages the slide-in sheet by itself.
   return (
     <AccountUsageProvider>
+      <LibraryProvider>
       <SidebarProvider open onOpenChange={() => {}} style={{ '--sidebar-width': '15rem' }} className="bg-background text-foreground">
         <Sidebar />
         <div className="flex min-w-0 flex-1 flex-col">
@@ -36,6 +38,7 @@ function MainLayout() {
           </main>
         </div>
       </SidebarProvider>
+      </LibraryProvider>
     </AccountUsageProvider>
   );
 }

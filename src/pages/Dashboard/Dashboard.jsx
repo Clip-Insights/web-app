@@ -1,56 +1,78 @@
-import { UsageSkeleton, StorageSkeleton, Skeleton } from '../../components/Loading/Skeletons';
-import { useCallback } from "react";
-import { useAuth } from "../../context/useAuth";
-import { getApiUrl } from "../../services/apiService";
-import StorageCard from "../../components/Dashboard/StorageCard";
-import UsagePanel from "../../components/Dashboard/UsagePanel";
-import RecentFiles from "../Files/RecentFiles";
-import { useAccountUsage } from "../../context/useAccountUsage";
-
+import { useCallback, useRef, useState } from 'react';
+import { Upload } from 'lucide-react';
+import { toast } from 'sonner';
+import { Skeleton } from '../../components/Loading/Skeletons';
+import { useAuth } from '../../context/useAuth';
+import { useAccountUsage } from '../../context/useAccountUsage';
+import useLibrary from '../../hooks/useLibrary';
 import useAsyncResource from '../../hooks/useAsyncResource';
+import { getApiUrl } from '../../services/apiService';
+import { fetchPlans } from '../../services/planService';
+import UsageLedger from '../../components/Dashboard/UsageLedger';
+import RecentlySaved from '../../components/Dashboard/RecentlySaved';
+import StorageByFolder from '../../components/Dashboard/StorageByFolder';
+import SetupChecklist from '../../components/Dashboard/SetupChecklist';
 import ResourceError from '../../components/Feedback/ResourceError';
 import { Button } from '@/components/ui/button';
 
 const greetingForNow = () => {
   const hour = new Date().getHours();
-  if (hour < 12) return "Good morning";
-  if (hour < 18) return "Good afternoon";
-  return "Good evening";
+  if (hour < 12) return 'Good morning';
+  if (hour < 18) return 'Good afternoon';
+  return 'Good evening';
 };
 
 const Dashboard = () => {
   const { authRequest } = useAuth();
+  const account = useAccountUsage();
+  const library = useLibrary();
   const profile = useAsyncResource(useCallback(async () => {
     const response = await authRequest({ method: 'get', url: getApiUrl('account/profile/') });
     return response.data;
   }, [authRequest]));
-  const { plan, usage, storage } = useAccountUsage();
+  // The plan catalogue only adds the "next plan up" column, so a failure just hides it.
+  const plans = useAsyncResource(fetchPlans);
+  const uploadInput = useRef(null);
+  const [uploading, setUploading] = useState(false);
   const name = profile.data?.name || '';
-  const today = new Date().toLocaleDateString(undefined, {
-    weekday: "long",
-    month: "long",
-    day: "numeric",
-  });
+  const today = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+
+  const upload = async (file) => {
+    if (!file) return;
+    setUploading(true);
+    const problem = await library.upload(file);
+    setUploading(false);
+    if (problem) toast.error(problem);
+  };
 
   return (
-    <div className="max-w-7xl mx-auto">
-      <div className="mb-6">
-        <h1 className="text-3xl font-semibold tracking-tight">
-          {greetingForNow()}
-          {profile.status === 'loading' ? <span className="ml-2 inline-block align-middle" role="status" aria-label="Loading your name"><Skeleton className="h-7 w-24" /></span> : name ? `, ${name.split(" ")[0]}` : ""}
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">{today}</p>
-        {profile.status === 'error' && <Button variant="link" onClick={profile.retry} className="mt-2 px-0 text-muted-foreground underline">Your profile couldn’t load. Try again</Button>}
+    <div className="mx-auto max-w-6xl">
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-semibold tracking-tight">
+            {greetingForNow()}
+            {profile.status === 'loading' ? <span className="ml-2 inline-block align-middle" role="status" aria-label="Loading your name"><Skeleton className="h-7 w-24" /></span> : name ? `, ${name.split(' ')[0]}` : ''}
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">{today}</p>
+          {profile.status === 'error' && <Button variant="link" onClick={profile.retry} className="mt-2 px-0 text-muted-foreground underline">Your profile couldn’t load. Try again</Button>}
+        </div>
+        <input ref={uploadInput} type="file" accept=".pdf,application/pdf" className="hidden" onChange={(event) => { upload(event.target.files?.[0]); event.target.value = ''; }} />
+        <Button onClick={() => uploadInput.current?.click()} disabled={uploading || library.status !== 'ready'}><Upload aria-hidden="true" />{uploading ? 'Uploading…' : 'Upload PDF'}</Button>
       </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
-          <div className="lg:col-span-2">
-            {usage.status === 'loading' ? <UsageSkeleton /> : usage.data ? <UsagePanel planName={plan.data?.name ?? 'Your plan'} usage={usage.data} /> : <ResourceError title="Usage information couldn’t load" onRetry={usage.retry} />}
-          </div>
-          {storage.status === 'loading' ? <StorageSkeleton /> : storage.data ? <StorageCard allowance={storage.data} /> : <ResourceError title="Storage information couldn’t load" onRetry={storage.retry} />}
-        </div>
+      <UsageLedger account={account} plans={plans.data} />
 
-      <RecentFiles />
+      <div className="mt-8">
+        {library.status === 'error' ? <ResourceError title="Your files couldn’t load" onRetry={library.retry} />
+          : library.status === 'ready' && library.files.length === 0 ? (
+            <SetupChecklist fileCount={0} folderCount={library.folders.length} onUpload={() => uploadInput.current?.click()} />
+          ) : (
+            <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
+              <RecentlySaved library={library} />
+              <StorageByFolder library={library} />
+            </div>
+          )}
+      </div>
     </div>
   );
 };

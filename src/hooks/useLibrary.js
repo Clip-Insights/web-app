@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { useAuth } from '../context/useAuth';
 import { useAccountUsage } from '../context/useAccountUsage';
@@ -9,6 +9,17 @@ import { isUnfiled, sameId, withTones } from '@/lib/library';
 
 const plural = (count, noun) => `${count} ${noun}${count === 1 ? '' : 's'}`;
 
+/** Holds the one library the workspace shares; see LibraryProvider. */
+export const LibraryContext = createContext(null);
+
+/**
+ * The library from LibraryProvider (in MainLayout), so the sidebar's folder list
+ * and the pages always show the same files and folders.
+ */
+export default function useLibrary() {
+  return useContext(LibraryContext);
+}
+
 /**
  * The whole library (every file and folder) with the operations on it. All files
  * load at once, so switching folders is instant and "Not in a folder" is a filter.
@@ -16,29 +27,46 @@ const plural = (count, noun) => `${count} ${noun}${count === 1 ? '' : 's'}`;
  * moves, uploads and deletes. Operations reject on failure so the dialog that
  * started them can stay open and offer a retry.
  */
-export default function useLibrary() {
+export function useLibraryState({ enabled = true } = {}) {
   const { authRequest } = useAuth();
   const accountUsage = useAccountUsage();
   const [files, setFiles] = useState([]);
   const [rawFolders, setRawFolders] = useState([]);
-  const [status, setStatus] = useState('loading');
+  const [status, setStatus] = useState(enabled ? 'loading' : 'idle');
   const [foldersError, setFoldersError] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
+  const load = useCallback(() => Promise.allSettled([
+    authRequest({ method: 'get', url: getApiUrl('userspace/files/') }),
+    authRequest({ method: 'get', url: getApiUrl('userspace/folders/') }),
+  ]), [authRequest]);
+
   useEffect(() => {
+    if (!enabled) { setStatus('idle'); setFiles([]); setRawFolders([]); return undefined; }
     let active = true;
     setStatus('loading'); setFoldersError(false);
-    const filesRequest = authRequest({ method: 'get', url: getApiUrl('userspace/files/') });
-    const foldersRequest = authRequest({ method: 'get', url: getApiUrl('userspace/folders/') });
-    Promise.allSettled([filesRequest, foldersRequest]).then(([filesResult, foldersResult]) => {
+    load().then(([filesResult, foldersResult]) => {
       if (!active) return;
-      if (foldersResult.status === 'fulfilled') setRawFolders(Array.isArray(foldersResult.value.data) ? foldersResult.value.data : []);
+      if (foldersResult.status === 'fulfilled') setRawFolders(Array.isArray(foldersResult.value?.data) ? foldersResult.value.data : []);
       else setFoldersError(true);
-      if (filesResult.status === 'fulfilled') { setFiles(filesResult.value.data?.files || []); setStatus('ready'); }
+      if (filesResult.status === 'fulfilled') { setFiles(filesResult.value?.data?.files || []); setStatus('ready'); }
       else setStatus('error');
     });
     return () => { active = false; };
-  }, [authRequest, attempt]);
+  }, [enabled, load, attempt]);
+
+  // Files saved from the extension arrive while the app is open in another tab.
+  // A quiet reload keeps what's shown and ignores failures; the next one may work.
+  const refreshing = useRef(false);
+  const refresh = useCallback(async () => {
+    if (!enabled || status !== 'ready' || refreshing.current) return;
+    refreshing.current = true;
+    try {
+      const [filesResult, foldersResult] = await load();
+      if (filesResult.status === 'fulfilled') setFiles(filesResult.value?.data?.files || []);
+      if (foldersResult.status === 'fulfilled' && Array.isArray(foldersResult.value?.data)) { setRawFolders(foldersResult.value.data); setFoldersError(false); }
+    } finally { refreshing.current = false; }
+  }, [enabled, status, load]);
 
   const folders = useMemo(() => withTones(rawFolders).map(folder => {
     const inside = files.filter(file => sameId(file.folder_id, folder.id));
@@ -130,9 +158,9 @@ export default function useLibrary() {
     toast.success('Folder deleted');
   }, [authRequest, accountUsage]);
 
-  return {
+  const retry = useCallback(() => setAttempt(value => value + 1), []);
+  return useMemo(() => ({
     status, files, folders, foldersError, unfiledCount, folderById,
-    retry: () => setAttempt(value => value + 1),
-    rename, move, remove, upload, createFolder, renameFolder, deleteFolder,
-  };
+    retry, refresh, rename, move, remove, upload, createFolder, renameFolder, deleteFolder,
+  }), [status, files, folders, foldersError, unfiledCount, folderById, retry, refresh, rename, move, remove, upload, createFolder, renameFolder, deleteFolder]);
 }

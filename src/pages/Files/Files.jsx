@@ -48,7 +48,6 @@ export default function Files() {
   const [dropping, setDropping] = useState(false);
   const filterInput = useRef(null);
   const uploadInput = useRef(null);
-  const dragged = useRef([]);
   const section = useRef(null);
   const hadDialog = useRef(false);
 
@@ -161,7 +160,7 @@ export default function Files() {
       </div>
       <input ref={uploadInput} type="file" multiple accept=".pdf,application/pdf" className="hidden" onChange={(event) => { uploadFiles(event.target.files); event.target.value = ''; }} />
 
-      {library.status === 'ready' && <FolderBar view={view} total={library.files.length} folders={library.folders} unfiledCount={library.unfiledCount} onDropToFolder={(folderId) => { if (dragged.current.length) moveFiles(dragged.current, folderId); dragged.current = []; }} />}
+      {library.status === 'ready' && <FolderBar view={view} total={library.files.length} folders={library.folders} unfiledCount={library.unfiledCount} onDropToFolder={(folderId, ids) => moveFiles(ids, folderId)} />}
       {library.foldersError && <div className="mb-4"><Notice tone="error" action={<Button variant="link" onClick={library.retry} className="h-11 px-0">Try again</Button>}>Your folders couldn’t load. Files are shown without them.</Notice></div>}
       {uploadError && <div className="mb-4"><Notice tone="error" action={<Button variant="link" onClick={() => uploadInput.current?.click()} className="h-11 px-0">Choose a file</Button>}>{uploadError}</Notice></div>}
 
@@ -218,7 +217,7 @@ export default function Files() {
                     onRenameSubmit={async (file, value) => { await library.rename(file.id, withExtension(value, file.name)); setEditingId(null); }}
                     onOpenDetails={(file) => { if (window.matchMedia?.(WIDE).matches) setDetailId(file.id); }}
                     actionsFor={actionsFor}
-                    onDragStart={(file) => { dragged.current = selection.selected.includes(file.id) ? selection.selected : [file.id]; }}
+                    onDragStart={(file) => (selection.selected.includes(file.id) ? selection.selected : [file.id])}
                   />
                   <p className="mt-3 hidden text-xs text-muted-foreground sm:block">
                     <Kbd>J</Kbd> <Kbd>K</Kbd> move · <Kbd>X</Kbd> select · <Kbd>E</Kbd> rename · <Kbd>M</Kbd> move to folder · drag files onto a folder above · <Button variant="link" className="h-auto p-0 text-xs" onClick={() => setDialog({ type: 'shortcuts' })}><Keyboard aria-hidden="true" />All shortcuts</Button>
