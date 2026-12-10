@@ -1,20 +1,42 @@
 import PropTypes from 'prop-types';
-import { ArrowLeft, RotateCcw } from 'lucide-react';
+import { RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
-export default function RecoveryScreen({ title, description, retry, home = '/login', homeLabel = 'Back to sign in' }) {
-  return <main className="flex min-h-screen flex-col bg-background px-6 py-8 text-foreground sm:px-12">
-    <a href="https://clipinsights.org" className="w-fit rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"><img src="/Logo/wordmark.svg" alt="Clip Insights" className="h-8 w-auto" /></a>
-    <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-16">
-      <h1 className="text-3xl font-semibold tracking-tight">{title}</h1>
-      <p className="mt-4 text-sm leading-6 text-muted-foreground">{description}</p>
-      <div className="mt-8 flex flex-wrap gap-3">
-        {retry && <Button onClick={retry} className="font-semibold"><RotateCcw aria-hidden="true" />Try again</Button>}
-        {/* A plain link (not the router) so recovery works even if the app state is broken. */}
-        <Button asChild variant="outline"><a href={home}><ArrowLeft aria-hidden="true" />{homeLabel}</a></Button>
+const SUPPORT_URL = 'https://clipinsights.org/contact';
+
+/**
+ * The full-page screen for a missing page or a crash, in the sign-in pages'
+ * look. Every link is a plain <a> (not the router) so recovery still works when
+ * the app state is what broke.
+ */
+export default function RecoveryScreen({ code, title, description, retry, home, homeLabel, secondary }) {
+  const second = secondary ?? { href: SUPPORT_URL, label: 'Contact support' };
+  return (
+    <main className="flex min-h-screen flex-col bg-background px-6 py-8 text-foreground sm:px-12">
+      <a href="https://clipinsights.org" aria-label="Clip Insights home" className="w-fit rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+        <img src="/Logo/wordmark.svg" alt="Clip Insights" className="h-8 w-auto" />
+      </a>
+      <div className="m-auto flex max-w-md flex-col items-center py-12 text-center">
+        {code && <p aria-hidden="true" className="select-none text-[120px] font-semibold leading-none tracking-[-0.04em] text-primary/15">{code}</p>}
+        <h1 className="mt-2 text-3xl font-semibold leading-tight tracking-tight text-balance">{title}</h1>
+        <p className="mt-3 text-[15px] leading-7 text-muted-foreground text-pretty">{description}</p>
+        <div className="mt-8 flex flex-wrap justify-center gap-3">
+          {retry
+            ? <Button onClick={retry} className="rounded-full px-5"><RotateCcw aria-hidden="true" />Reload</Button>
+            : home && <Button asChild className="rounded-full px-5"><a href={home}>{homeLabel}</a></Button>}
+          <Button asChild variant="ghost" className="rounded-full px-5"><a href={second.href}>{second.label}</a></Button>
+        </div>
       </div>
-    </div>
-    <a href="https://clipinsights.org/contact" className="inline-flex min-h-11 w-fit items-center rounded-sm py-2 text-xs text-muted-foreground underline underline-offset-4">Contact support</a>
-  </main>;
+      {secondary && <a href={SUPPORT_URL} className="mx-auto inline-flex min-h-11 w-fit items-center rounded-sm text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground">Contact support</a>}
+    </main>
+  );
 }
-RecoveryScreen.propTypes = { title: PropTypes.string.isRequired, description: PropTypes.string.isRequired, retry: PropTypes.func, home: PropTypes.string, homeLabel: PropTypes.string };
+RecoveryScreen.propTypes = {
+  code: PropTypes.string,
+  title: PropTypes.string.isRequired,
+  description: PropTypes.string.isRequired,
+  retry: PropTypes.func,
+  home: PropTypes.string,
+  homeLabel: PropTypes.string,
+  secondary: PropTypes.shape({ href: PropTypes.string.isRequired, label: PropTypes.string.isRequired }),
+};
