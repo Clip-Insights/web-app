@@ -32,9 +32,3 @@ export function PricingSkeleton() {
   </div>)}</div>;
 }
 
-export function ProfileSkeleton() {
-  return <div role="status" aria-label="Loading profile" aria-busy="true" className="mt-5 grid gap-5 sm:grid-cols-2">{[0,1].map(row => <div key={row} aria-hidden="true" className="space-y-2"><Skeleton className="h-3 w-20" /><Skeleton className="h-4 w-3/4 max-w-64" /></div>)}</div>;
-}
-export function PlanDetailsSkeleton() {
-  return <div role="status" aria-label="Loading account plan" aria-busy="true"><Skeleton className="mt-2 h-5 w-24" /><div aria-hidden="true" className="mt-5 grid gap-5 border-t border-border pt-5 sm:grid-cols-3">{[0,1,2].map(row => <div key={row} className="space-y-2"><Skeleton className="h-3 w-28" /><Skeleton className="h-4 w-20" /></div>)}</div></div>;
-}
