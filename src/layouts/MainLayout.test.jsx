@@ -9,7 +9,8 @@ const logout = vi.fn();
 // re-runs MainLayout's plan effect forever, and that stream of updates starves
 // React Router 7's transition-based navigation.
 const authRequest = vi.fn();
-vi.mock('../context/useAuth', () => ({ useAuth: () => ({ isAuthenticated: true, authRequest, logout }) }));
+const auth = { isAuthenticated: true };
+vi.mock('../context/useAuth', () => ({ useAuth: () => ({ isAuthenticated: auth.isAuthenticated, authRequest, logout }) }));
 vi.mock('../services/planService', async (importOriginal) => ({
   ...(await importOriginal()),
   fetchMyPlan: vi.fn().mockResolvedValue({
@@ -121,5 +122,17 @@ describe('app shell', () => {
       await user.click(within(dialog).getByRole('link', { name: 'Get started' }));
       expect(screen.queryByRole('dialog')).toBeNull();
     });
+  });
+});
+
+describe('signed-out visitors on a public page', () => {
+  afterEach(() => { auth.isAuthenticated = true; });
+  it('see the brand and a way in instead of the workspace sidebar, keeping a chosen plan', () => {
+    auth.isAuthenticated = false;
+    renderAt('/get-started?plan=pro&billing=annual');
+    expect(screen.getByText('Page body')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /All files/ })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Sign in' }).getAttribute('href')).toBe('/login?plan=pro&billing=annual');
+    expect(screen.getByRole('link', { name: 'Create account' }).getAttribute('href')).toBe('/signup?plan=pro&billing=annual');
   });
 });
