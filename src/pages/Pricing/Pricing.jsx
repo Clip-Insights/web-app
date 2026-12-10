@@ -1,13 +1,15 @@
 import { PricingSkeleton, Skeleton } from '../../components/Loading/Skeletons';
 import PropTypes from 'prop-types';
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { Link, Navigate, useLocation, useSearchParams } from 'react-router';
 import { readPlanSelection, withPlanSelection } from '../../utils/planSelection';
 import { toast } from 'sonner';
 import Notice from '../../components/Feedback/Notice';
 import ConfirmDeleteDialog from '../../components/Cards/ConfirmDeleteDialog';
 import usePlanActivation from '../../hooks/usePlanActivation';
-import { Check, NotebookPen, Sparkles } from 'lucide-react';
+import { Check, Minus } from 'lucide-react';
+import { useIsMobile } from '@/hooks/use-mobile';
+import { useAccountUsage } from '../../context/useAccountUsage';
 import { useAuth } from '../../context/useAuth';
 import { fetchMyPlan, fetchPlans, formatStorage } from '../../services/planService';
 import {
@@ -17,11 +19,14 @@ import {
   fetchSubscription,
 } from '../../services/billingService';
 import { openCheckout } from '../../services/paddle';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 
 /**
+ * Plans & billing for a signed-in account. Visitors compare plans on the
+ * marketing site (clipinsights.org/pricing), which sends a chosen plan here
+ * through sign-up; this page then reviews it and opens checkout.
+ *
  * Every number on this page is fetched from the backend plan catalogue —
  * the same rows the API enforces — so pricing can never drift from reality.
  * Paid plans check out through Paddle (overlay); the plan activates when the
@@ -30,136 +35,178 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 
 const PAID_CTA_NOTE = 'Checkout is on its way — paid plans open soon.';
 
-function limitRows(plan) {
-  return [
-    { label: 'AI summaries + key points', value: `${plan.daily_summaries} / day` },
-    { label: 'AI chat messages', value: `${plan.daily_chat_messages} / day` },
-    { label: 'Video context per request', value: `${(plan.transcript_token_budget / 1000).toFixed(0)}k tokens` },
-    { label: 'Cloud storage for PDFs', value: formatStorage(plan.storage_limit_mb) },
-    { label: 'Largest single file', value: formatStorage(plan.max_file_size_mb) },
-    { label: 'Note length', value: `${plan.max_note_chars.toLocaleString()} characters` },
-    { label: 'Notes per video', value: plan.max_notes_per_video.toLocaleString() },
-    { label: 'Screenshots per video', value: plan.max_screenshots_per_video.toLocaleString() },
-  ];
-}
+// Limits grouped the way people think about them. `usage` marks rows that can
+// show what's left today on the current plan.
+const GROUPS = [
+  ['AI help, per rolling 24 hours', [
+    { label: 'Summaries + key points', value: plan => plan.daily_summaries, usage: 'summary' },
+    { label: 'Chat messages', value: plan => plan.daily_chat_messages, usage: 'chat' },
+    { label: 'Video context per request', value: plan => plan.transcript_token_budget ? `${(plan.transcript_token_budget / 1000).toFixed(0)}k tokens` : 0 },
+  ]],
+  ['Library', [
+    { label: 'Cloud storage for PDFs', value: plan => plan.storage_limit_mb ? formatStorage(plan.storage_limit_mb) : 0 },
+    { label: 'Largest single file', value: plan => plan.max_file_size_mb ? formatStorage(plan.max_file_size_mb) : 0 },
+  ]],
+  ['Capture in the extension', [
+    { label: 'Note length', value: plan => `${plan.max_note_chars.toLocaleString()} characters` },
+    { label: 'Notes per video', value: plan => plan.max_notes_per_video.toLocaleString() },
+    { label: 'Screenshots per video', value: plan => plan.max_screenshots_per_video.toLocaleString() },
+  ]],
+];
+const ALL_ROWS = GROUPS.flatMap(([, rows]) => rows);
 
-function PlanCard({
-  plan,
-  purchase,
-  cycle,
-  highlighted,
-  currentSlug,
-  isAuthenticated,
-  subscription,
-  busy,
-  detailsLoading = false,
-  accountError = false,
-  cancelBusy = false,
-  checkoutPending = false,
-  selected = false,
-  onUpgrade,
-  onCancel,
-}) {
-  const isCurrent = currentSlug === plan.slug;
-  const isPaid = plan.monthly_price_usd > 0;
+function priceFor(plan, purchase, cycle) {
+  const isPaid = Number(plan.monthly_price_usd) > 0;
   const monthly = Number(plan.monthly_price_usd);
   const annual = purchase ? Number(purchase.annual_price_usd) : null;
-  const showAnnual = cycle === 'annual' && isPaid && annual;
-  const shownPrice = showAnnual ? annual / 12 : monthly;
+  const showAnnual = Boolean(cycle === 'annual' && isPaid && annual);
   // Paid plans are purchasable only once the backend has synced them to Paddle.
   const purchasable = isPaid && Boolean(cycle === 'annual' ? purchase?.paddle_price_id_annual : purchase?.paddle_price_id_monthly);
   const savings = annual > 0 && monthly > 0 ? Math.max(0, Math.round((1 - annual / (monthly * 12)) * 100)) : 0;
+  return { isPaid, annual, showAnnual, purchasable, savings, shown: showAnnual ? annual / 12 : monthly };
+}
 
+function PriceTag({ plan, purchase, cycle, large = false }) {
+  const price = priceFor(plan, purchase, cycle);
   return (
-    <div
-      className={`relative flex flex-col rounded-xl bg-card p-6 ring-1 sm:p-8 ${highlighted ? 'ring-primary' : 'ring-foreground/10'}`}
-    >
-      {highlighted && (
-        <Badge className="absolute -top-3 left-1/2 h-6 -translate-x-1/2 px-3 font-semibold">For regular learners</Badge>
-      )}
-
-      <span className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">{plan.name}</span>
-      <div className="mt-2 flex items-baseline gap-1">
-        <span className="text-4xl font-bold text-foreground">
-          {isPaid ? `$${+shownPrice.toFixed(2)}` : '$0'}
-        </span>
-        <span className="text-sm text-muted-foreground">/ month</span>
+    <div>
+      <div className="flex items-baseline gap-1">
+        <span className={`${large ? 'text-4xl' : 'text-3xl'} font-semibold tracking-tight tabular-nums`}>{price.isPaid ? `$${+price.shown.toFixed(2)}` : '$0'}</span>
+        <span className="text-xs text-muted-foreground">/ month</span>
       </div>
-      {showAnnual && (
-        <p className="mt-1 text-xs text-muted-foreground">Billed ${annual} per year{savings > 0 ? ` · Save ${savings}%` : ''}</p>
-      )}
-      <p className="mt-2 text-sm text-muted-foreground min-h-[40px]">{plan.description}</p>
-
-      <div className="mt-4 mb-6">
-        {detailsLoading ? <div role="status" aria-label={`Loading ${plan.name} plan options`}><Skeleton className="h-11 w-full rounded-lg" /></div> : accountError ? <Button disabled variant="secondary" className="w-full bg-muted text-muted-foreground">Plan status unavailable</Button> : isCurrent ? (
-          <div>
-            <span className="flex h-11 w-full items-center justify-center rounded-lg border border-primary text-sm font-medium text-primary">
-              Your current plan
-            </span>
-            {isPaid && subscription?.status === 'active' && !subscription?.cancel_at_period_end && (
-              <Button
-                variant="link"
-                onClick={onCancel}
-                disabled={cancelBusy || checkoutPending}
-                className="mt-2 h-auto min-h-11 w-full text-xs whitespace-normal text-muted-foreground underline hover:text-destructive"
-              >
-                {cancelBusy ? 'Cancelling…' : 'Cancel subscription (keeps access until period end)'}
-              </Button>
-            )}
-            {isPaid && subscription?.cancel_at_period_end && (
-              <p className="mt-2 text-center text-xs text-warning">
-                Ends {new Date(subscription.current_period_end).toLocaleDateString()} — will not renew
-              </p>
-            )}
-          </div>
-        ) : purchasable ? (
-          <Button
-            onClick={() => onUpgrade(plan)}
-            disabled={busy || cancelBusy || checkoutPending}
-            aria-busy={busy}
-            className="w-full disabled:cursor-wait"
-          >
-            {busy ? 'Opening checkout…' : selected ? (isAuthenticated ? 'Continue to checkout' : 'Sign in to continue') : `Upgrade to ${plan.name}`}
-          </Button>
-        ) : isPaid ? (
-          <Button disabled variant="secondary" title={PAID_CTA_NOTE} className="w-full bg-muted text-muted-foreground">
-            Coming soon
-          </Button>
-        ) : (
-          <Button asChild className="w-full">
-            <Link to="/signup">{isAuthenticated ? 'Included with your account' : 'Create free account'}</Link>
-          </Button>
-        )}
-      </div>
-
-      <ul className="space-y-2.5 text-sm">
-        {limitRows(plan).map((row) => (
-          <li key={row.label} className="flex items-start justify-between gap-3">
-            <span className="flex items-center gap-2 text-muted-foreground">
-              <Check className="w-4 h-4 text-primary shrink-0" />
-              {row.label}
-            </span>
-            <span className="font-semibold text-foreground whitespace-nowrap tabular-nums">{row.value}</span>
-          </li>
-        ))}
-      </ul>
+      <p className="mt-0.5 min-h-4 text-xs text-muted-foreground">{price.showAnnual ? `Billed $${price.annual} per year${price.savings > 0 ? ` · Save ${price.savings}%` : ''}` : ''}</p>
     </div>
   );
 }
+PriceTag.propTypes = {
+  plan: PropTypes.shape({ monthly_price_usd: PropTypes.oneOfType([PropTypes.string, PropTypes.number]) }).isRequired,
+  purchase: PropTypes.object, cycle: PropTypes.string.isRequired, large: PropTypes.bool,
+};
 
-PlanCard.propTypes = {
-  plan: PropTypes.shape({ slug: PropTypes.string, name: PropTypes.string, monthly_price_usd: PropTypes.oneOfType([PropTypes.string, PropTypes.number]), description: PropTypes.string }).isRequired,
+/** The one action a plan offers this person: upgrade, sign up, cancel, or nothing. */
+function PlanAction({
+  plan, purchase, cycle, currentSlug, subscription, busy,
+  detailsLoading = false, accountError = false, cancelBusy = false, checkoutPending = false, selected = false,
+  onUpgrade, onCancel,
+}) {
+  const { isPaid, purchasable } = priceFor(plan, purchase, cycle);
+  if (detailsLoading) return <div role="status" aria-label={`Loading ${plan.name} plan options`}><Skeleton className="h-9 w-full rounded-lg" /></div>;
+  if (accountError) return <Button disabled variant="secondary" className="w-full">Plan status unavailable</Button>;
+  if (currentSlug === plan.slug) {
+    return (
+      <div className="space-y-2">
+        <p className="flex h-9 items-center justify-center gap-1.5 rounded-lg border border-primary/40 text-sm font-medium text-primary"><Check className="size-4" aria-hidden="true" />Your current plan</p>
+        {isPaid && subscription?.status === 'active' && !subscription?.cancel_at_period_end && (
+          <Button variant="ghost" size="sm" onClick={onCancel} disabled={cancelBusy || checkoutPending} className="w-full text-muted-foreground hover:text-destructive">
+            {cancelBusy ? 'Cancelling…' : 'Cancel subscription'}
+          </Button>
+        )}
+        {isPaid && subscription?.cancel_at_period_end && (
+          <p className="text-center text-xs text-warning">Ends {new Date(subscription.current_period_end).toLocaleDateString()}; won’t renew</p>
+        )}
+      </div>
+    );
+  }
+  if (purchasable) {
+    return (
+      <Button onClick={() => onUpgrade(plan)} disabled={busy || cancelBusy || checkoutPending} aria-busy={busy} variant={plan.slug === 'pro' || selected ? 'default' : 'outline'} className="w-full disabled:cursor-wait">
+        {busy ? 'Opening checkout…' : selected ? 'Continue to checkout' : `Upgrade to ${plan.name}`}
+      </Button>
+    );
+  }
+  if (isPaid) return <Button disabled variant="secondary" title={PAID_CTA_NOTE} className="w-full">Coming soon</Button>;
+  return <p className="flex h-9 items-center justify-center text-sm text-muted-foreground">Included with your account</p>;
+}
+PlanAction.propTypes = {
+  plan: PropTypes.shape({ slug: PropTypes.string, name: PropTypes.string, monthly_price_usd: PropTypes.oneOfType([PropTypes.string, PropTypes.number]) }).isRequired,
   purchase: PropTypes.shape({ annual_price_usd: PropTypes.oneOfType([PropTypes.string, PropTypes.number]), paddle_price_id_annual: PropTypes.string, paddle_price_id_monthly: PropTypes.string }),
-  cycle: PropTypes.string.isRequired, highlighted: PropTypes.bool, currentSlug: PropTypes.string,
+  cycle: PropTypes.string.isRequired, currentSlug: PropTypes.string,
   detailsLoading: PropTypes.bool, accountError: PropTypes.bool, cancelBusy: PropTypes.bool, checkoutPending: PropTypes.bool,
-  selected: PropTypes.bool,
-  isAuthenticated: PropTypes.bool, busy: PropTypes.bool, onUpgrade: PropTypes.func.isRequired, onCancel: PropTypes.func.isRequired,
+  selected: PropTypes.bool, busy: PropTypes.bool,
+  onUpgrade: PropTypes.func.isRequired, onCancel: PropTypes.func.isRequired,
   subscription: PropTypes.shape({ status: PropTypes.string, cancel_at_period_end: PropTypes.bool, current_period_end: PropTypes.string }),
 };
 
-const Pricing = () => {
-  const { isAuthenticated, authRequest } = useAuth();
-  const navigate = useNavigate();
+const leftNow = (usage, key) => usage?.[key] ? `${usage[key].left} of ${usage[key].limit} left now` : null;
+const shownValue = (value) => value === 0 ? <Minus className="size-4 text-muted-foreground" aria-label="Not included" /> : value;
+
+/** Desktop: plans as columns, so any one limit compares across a single row. */
+function ComparisonTable({ plans, cycle, catalog, currentSlug, usage, action }) {
+  const accent = slug => slug === 'pro' ? 'shadow-[inset_0_2px_0_var(--primary)]' : '';
+  const tint = slug => currentSlug === slug ? 'bg-secondary/50' : '';
+  return (
+    <div className="overflow-x-auto rounded-lg border border-border bg-card">
+      <table className="w-full min-w-[640px] text-sm">
+        <thead>
+          <tr className="border-b border-border align-top">
+            <th scope="col" className="w-[32%] p-4 text-left text-xs font-normal text-muted-foreground">{cycle === 'annual' ? 'Prices per month, billed yearly' : 'Prices per month'}</th>
+            {plans.map(plan => (
+              <th key={plan.slug} scope="col" className={`p-4 text-left font-normal ${tint(plan.slug)} ${accent(plan.slug)}`}>
+                <span className="block text-sm font-semibold">{plan.name}</span>
+                <div className="mt-1"><PriceTag plan={plan} purchase={catalog[plan.slug]} cycle={cycle} /></div>
+                <p className="mt-1 mb-4 min-h-10 text-xs leading-5 text-muted-foreground">{plan.description}</p>
+                {action(plan)}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        {GROUPS.map(([group, rows]) => (
+          <tbody key={group}>
+            <tr><th colSpan={plans.length + 1} scope="colgroup" className="bg-muted/50 px-4 py-2 text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{group}</th></tr>
+            {rows.map(row => (
+              <tr key={row.label} className="border-t border-border">
+                <th scope="row" className="p-4 text-left font-normal">
+                  {row.label}
+                  {row.usage && leftNow(usage, row.usage) && <span className="mt-0.5 block text-xs text-muted-foreground">{leftNow(usage, row.usage)}</span>}
+                </th>
+                {plans.map(plan => <td key={plan.slug} className={`p-4 tabular-nums ${tint(plan.slug)}`}>{shownValue(row.value(plan))}</td>)}
+              </tr>
+            ))}
+          </tbody>
+        ))}
+      </table>
+    </div>
+  );
+}
+ComparisonTable.propTypes = {
+  plans: PropTypes.arrayOf(PropTypes.object).isRequired, cycle: PropTypes.string.isRequired, catalog: PropTypes.object.isRequired,
+  currentSlug: PropTypes.string, usage: PropTypes.object, action: PropTypes.func.isRequired,
+};
+
+/** Phones, and the review step: one plan per card, so nothing scrolls sideways. */
+function PlanCard({ plan, cycle, catalog, current, usage, rows, action, large = false }) {
+  return (
+    <div className={`rounded-lg border border-border p-5 ${current ? 'bg-secondary/50' : 'bg-card'} ${plan.slug === 'pro' ? 'shadow-[inset_0_2px_0_var(--primary)]' : ''}`}>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <span className="text-sm font-semibold">{plan.name}</span>
+          <p className="mt-1 text-xs leading-5 text-muted-foreground">{plan.description}</p>
+        </div>
+        <div className="shrink-0 text-right"><PriceTag plan={plan} purchase={catalog[plan.slug]} cycle={cycle} large={large} /></div>
+      </div>
+      <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-xs">
+        {rows.map(row => (
+          <div key={row.label}>
+            <dt className="text-muted-foreground">{row.label}</dt>
+            <dd className="mt-0.5 text-sm font-medium tabular-nums">{shownValue(row.value(plan))}{row.usage && current && leftNow(usage, row.usage) && <span className="block text-xs font-normal text-muted-foreground">{leftNow(usage, row.usage)}</span>}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="mt-5">{action(plan)}</div>
+    </div>
+  );
+}
+PlanCard.propTypes = {
+  plan: PropTypes.shape({ slug: PropTypes.string, name: PropTypes.string, description: PropTypes.string }).isRequired,
+  cycle: PropTypes.string.isRequired, catalog: PropTypes.object.isRequired, current: PropTypes.bool, usage: PropTypes.object,
+  rows: PropTypes.array.isRequired, action: PropTypes.func.isRequired, large: PropTypes.bool,
+};
+
+function PlansAndBilling() {
+  const { authRequest } = useAuth();
+  const isMobile = useIsMobile();
+  const account = useAccountUsage();
+  const usage = account?.usage?.data ?? null;
   const [searchParams, setSearchParams] = useSearchParams();
   const selection = readPlanSelection(searchParams.toString());
   const cycle = searchParams.get('billing') === 'annual' ? 'annual' : 'monthly';
@@ -176,7 +223,7 @@ const Pricing = () => {
   const [error, setError] = useState(false);
   const [checkoutError, setCheckoutError] = useState('');
   const [catalogLoading, setCatalogLoading] = useState(true);
-  const [accountLoading, setAccountLoading] = useState(isAuthenticated);
+  const [accountLoading, setAccountLoading] = useState(true);
   const [accountError, setAccountError] = useState(false);
   const [billingError, setBillingError] = useState(false);
   const [cancelBusy, setCancelBusy] = useState(false);
@@ -184,7 +231,6 @@ const Pricing = () => {
   const [attempt, setAttempt] = useState(0);
 
   const refreshMine = useCallback(async (active = () => true) => {
-    if (!isAuthenticated) return;
     try {
       const mine = await fetchMyPlan(authRequest);
       if (active()) { setCurrentSlug(mine?.plan?.slug ?? null); setAccountError(false); }
@@ -195,12 +241,12 @@ const Pricing = () => {
       // Only the message: an axios error's config holds the Bearer token.
       console.error('Failed to load account billing:', e.message);
     } finally { if (active()) setAccountLoading(false); }
-  }, [isAuthenticated, authRequest]);
+  }, [authRequest]);
 
   useEffect(() => {
     let cancelled = false;
     setError(false); setBillingError(false); setCatalogLoading(true);
-    setAccountLoading(isAuthenticated); setAccountError(false);
+    setAccountLoading(true); setAccountError(false);
     fetchPlans()
       .then(value => { if (!cancelled) setPlans(value); })
       .catch(() => { if (!cancelled) setError(true); });
@@ -208,18 +254,13 @@ const Pricing = () => {
       .then(value => { if (!cancelled) setCatalog(Object.fromEntries(value.map(item => [item.plan_slug, item]))); })
       .catch(() => { if (!cancelled) setBillingError(true); })
       .finally(() => { if (!cancelled) setCatalogLoading(false); });
-    if (isAuthenticated) refreshMine(() => !cancelled);
-    else { setCurrentSlug(null); setSubscription(null); }
+    refreshMine(() => !cancelled);
     return () => { cancelled = true; };
-  }, [isAuthenticated, refreshMine, attempt]);
+  }, [refreshMine, attempt]);
 
-  const activation = usePlanActivation(authRequest, isAuthenticated, refreshMine);
+  const activation = usePlanActivation(authRequest, true, refreshMine);
   const handleUpgrade = async (plan) => {
     if (busyPlan || cancelBusy || activation.pending) return;
-    if (!isAuthenticated) {
-      navigate(withPlanSelection('/login', { plan: plan.slug, billing: cycle }));
-      return;
-    }
     setBusyPlan(plan.slug);
     setCheckoutError('');
     try {
@@ -251,26 +292,47 @@ const Pricing = () => {
     } finally { setCancelBusy(false); }
   };
 
-  const guest = plans?.find((p) => p.slug === 'guest');
   const selectedPlan = plans?.find(plan => plan.slug === selection?.plan && plan.slug !== 'guest');
   const purchasable = selectedPlan ? [selectedPlan] : plans?.filter((p) => p.slug !== 'guest') ?? [];
   const hasPurchases = Object.keys(catalog).length > 0;
+  const currentPlan = plans?.find(p => p.slug === currentSlug);
+  const action = (plan) => (
+    <PlanAction
+      plan={plan}
+      selected={Boolean(selectedPlan)}
+      purchase={catalog[plan.slug]}
+      cycle={cycle}
+      currentSlug={currentSlug}
+      subscription={currentSlug === plan.slug ? subscription : null}
+      busy={busyPlan === plan.slug}
+      detailsLoading={catalogLoading || accountLoading}
+      accountError={accountError || billingError}
+      cancelBusy={cancelBusy}
+      checkoutPending={Boolean(busyPlan) || activation.pending}
+      onUpgrade={handleUpgrade}
+      onCancel={requestCancel}
+    />
+  );
 
   return (
-    <div className="mx-auto max-w-7xl">
+    <div className="mx-auto max-w-5xl">
 
-      <div className="mb-6 flex min-h-16 flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div className="min-w-0"><h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-foreground">{selectedPlan ? `Your ${selectedPlan.name} plan` : 'A plan for the way you learn.'}</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          {selectedPlan ? 'Review your selection. Checkout opens only when you choose to continue.' : 'Keep your essentials free, or choose more AI usage and storage.'}
-        </p></div>
+      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">{selectedPlan ? `Your ${selectedPlan.name} plan` : 'Plans & billing'}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {selectedPlan ? 'Review your selection. Checkout opens only when you choose to continue.'
+              : currentPlan && usage ? `You’re on ${currentPlan.name}: ${usage.summary.left} of ${usage.summary.limit} summaries and ${usage.chat.left} of ${usage.chat.limit} chat messages left right now.`
+              : 'Keep your essentials free, or choose more AI usage and storage.'}
+          </p>
+        </div>
 
-        {catalogLoading ? <div role="status" aria-label="Loading billing options"><Skeleton className="h-12 w-48 rounded-full" /></div> : hasPurchases && (
+        {catalogLoading ? <div role="status" aria-label="Loading billing options"><Skeleton className="h-10 w-44 rounded-lg" /></div> : hasPurchases && (
           // Single choice, so Radix exposes the options as radio buttons. Ignore the
           // empty value it sends when the active option is clicked again.
-          <ToggleGroup type="single" spacing={1} aria-label="Billing period" value={cycle} onValueChange={(value) => { if (value) setCycle(value); }} className="shrink-0 rounded-full border bg-background p-1">
+          <ToggleGroup type="single" spacing={1} aria-label="Billing period" value={cycle} onValueChange={(value) => { if (value) setCycle(value); }} className="shrink-0 rounded-lg border bg-card p-0.5">
             {['monthly', 'annual'].map((option) => (
-              <ToggleGroupItem key={option} value={option} className="h-11 rounded-full px-5 font-medium text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-sm">
+              <ToggleGroupItem key={option} value={option} className="h-9 rounded-md px-4 text-sm font-medium text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-foreground data-[state=on]:text-background">
                 {option === 'monthly' ? 'Monthly' : 'Annual'}
                 {option === 'annual' && <span className="sr-only">billing</span>}
               </ToggleGroupItem>
@@ -279,7 +341,7 @@ const Pricing = () => {
         )}
       </div>
 
-      {selectedPlan && <div className="mb-6 flex flex-wrap items-center justify-between gap-4 text-sm"><p className="text-muted-foreground">{isAuthenticated ? 'Your selection is ready to review below.' : 'Sign in or create an account to continue with this plan.'}</p><div className="flex flex-wrap gap-4">{!isAuthenticated && <Link className="font-semibold text-primary underline underline-offset-4" to={withPlanSelection('/signup', { plan: selectedPlan.slug, billing: cycle })}>Create an account</Link>}<Link className="text-muted-foreground underline underline-offset-4" to={`/pricing?billing=${cycle}`}>Compare all plans</Link></div></div>}
+      {selectedPlan && <div className="mb-6 flex flex-wrap items-center justify-between gap-4 text-sm"><p className="text-muted-foreground">Your selection is ready to review below.</p><Link className="text-muted-foreground underline underline-offset-4" to={`/pricing?billing=${cycle}`}>Compare all plans</Link></div>}
       {selection && plans && !selectedPlan && <p role="status" className="mb-6 text-sm text-muted-foreground">That plan is no longer available. Choose from the current plans below.</p>}
 
       {error && (
@@ -296,51 +358,19 @@ const Pricing = () => {
 
       {plans && (
         <>
-          <div className={selectedPlan ? 'mx-auto w-full max-w-xl' : 'grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch'}>
-            {purchasable.map((plan) => (
-              <PlanCard
-                key={plan.slug}
-                plan={plan}
-                selected={Boolean(selectedPlan)}
-                purchase={catalog[plan.slug]}
-                cycle={cycle}
-                highlighted={plan.slug === 'pro'}
-                currentSlug={currentSlug}
-                isAuthenticated={isAuthenticated}
-                subscription={currentSlug === plan.slug ? subscription : null}
-                busy={busyPlan === plan.slug}
-                detailsLoading={catalogLoading || accountLoading}
-                accountError={accountError || billingError}
-                cancelBusy={cancelBusy}
-                checkoutPending={Boolean(busyPlan) || activation.pending}
-                onUpgrade={handleUpgrade}
-                onCancel={requestCancel}
-              />
-            ))}
-          </div>
-
-          <p className="mt-4 text-xs leading-5 text-muted-foreground">AI allowances reset on a rolling 24-hour window. Prices are in USD.</p>
-
-          {guest && !selectedPlan && (
-            <div className="mt-6 rounded-xl bg-card p-6 ring-1 ring-foreground/10 flex flex-col sm:flex-row items-start sm:items-center gap-4">
-              <div className="w-10 h-10 rounded-lg bg-secondary flex items-center justify-center shrink-0">
-                <NotebookPen className="w-5 h-5 text-primary" aria-hidden="true" />
-              </div>
-              <div className="flex-1">
-                <h2 className="text-sm font-semibold text-foreground">Just browsing? No account needed.</h2>
-                <p className="text-sm text-muted-foreground mt-1">
-                  Take notes up to {guest.max_note_chars.toLocaleString()} characters ({guest.max_notes_per_video} per
-                  video), capture {guest.max_screenshots_per_video} screenshots per video and download your PDF — all
-                  in your browser, with no account required. Sign in to use AI within your plan’s limits.
-                </p>
-              </div>
-              {!isAuthenticated && (
-                <Button asChild variant="ghost" className="text-primary hover:bg-secondary hover:text-primary-hover">
-                  <Link to="/signup"><Sparkles aria-hidden="true" />Unlock AI free</Link>
-                </Button>
-              )}
+          {selectedPlan ? (
+            <div className="mx-auto w-full max-w-xl">
+              <PlanCard plan={selectedPlan} cycle={cycle} catalog={catalog} current={currentSlug === selectedPlan.slug} usage={usage} rows={ALL_ROWS} action={action} large />
             </div>
+          ) : isMobile ? (
+            <div className="space-y-3">
+              {purchasable.map(plan => <PlanCard key={plan.slug} plan={plan} cycle={cycle} catalog={catalog} current={currentSlug === plan.slug} usage={usage} rows={ALL_ROWS.slice(0, 5)} action={action} />)}
+            </div>
+          ) : (
+            <ComparisonTable plans={purchasable} cycle={cycle} catalog={catalog} currentSlug={currentSlug} usage={usage} action={action} />
           )}
+
+          <p className="mt-3 text-xs leading-5 text-muted-foreground">AI allowances reset on a rolling 24-hour window. Prices in USD; checkout and invoices by Paddle. Cancel any time and keep access to the end of the period.</p>
         </>
       )}
       {confirmingCancel && (() => {
@@ -362,6 +392,18 @@ const Pricing = () => {
       })()}
     </div>
   );
-};
+}
 
-export default Pricing;
+/**
+ * Signed-out visitors never see a second public pricing page. With a plan
+ * chosen on the marketing site they go to sign-up, keeping the choice; without
+ * one they sign in and come straight back (subscribers managing their plan).
+ */
+export default function Pricing() {
+  const { isAuthenticated } = useAuth();
+  const location = useLocation();
+  if (isAuthenticated) return <PlansAndBilling />;
+  const selection = readPlanSelection(location.search.replace(/^\?/, ''));
+  if (selection) return <Navigate to={withPlanSelection('/signup', selection)} replace />;
+  return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
+}

@@ -26,9 +26,11 @@ export function FolderOptionsSkeleton() {
 }
 
 export function PricingSkeleton() {
-  return <div role="status" aria-label="Loading plans" aria-busy="true" className="grid grid-cols-1 gap-6 md:grid-cols-3">{[0,1,2].map(card => <div key={card} aria-hidden="true" className="rounded-xl bg-card ring-1 ring-foreground/10 p-6 sm:p-8">
-    <Skeleton className="h-3 w-16" /><Skeleton className="mt-4 h-10 w-28" /><Skeleton className="mt-3 h-10 w-full" /><Skeleton className="mb-6 mt-4 h-11 w-full rounded-lg" />
-    <div className="space-y-4">{[0,1,2,3,4,5,6,7].map(row => <div key={row} className="flex items-center gap-3"><Skeleton className="h-3 w-3 shrink-0" /><Skeleton className="h-3 flex-1" /><Skeleton className="h-3 w-12" /></div>)}</div>
-  </div>)}</div>;
+  return <div role="status" aria-label="Loading plans" aria-busy="true" className="rounded-lg border border-border bg-card">
+    <div aria-hidden="true" className="grid grid-cols-[1.4fr_repeat(3,1fr)] gap-4 border-b border-border p-4">
+      <Skeleton className="h-3 w-24" />{[0,1,2].map(column => <div key={column} className="space-y-2"><Skeleton className="h-3 w-12" /><Skeleton className="h-8 w-16" /><Skeleton className="h-9 w-full rounded-lg" /></div>)}
+    </div>
+    {[0,1,2,3,4].map(row => <div key={row} aria-hidden="true" className="grid grid-cols-[1.4fr_repeat(3,1fr)] gap-4 border-b border-border p-4 last:border-0"><Skeleton className="h-3 w-32" />{[0,1,2].map(column => <Skeleton key={column} className="h-3 w-14" />)}</div>)}
+  </div>;
 }
 

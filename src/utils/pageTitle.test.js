@@ -10,7 +10,7 @@ describe('pageTitle', () => {
     ['/files/abc-123', 'Files | Clip Insights'],
     ['/folders/', 'Folders | Clip Insights'],
     ['/settings', 'Account settings | Clip Insights'],
-    ['/pricing', 'Pricing | Clip Insights'],
+    ['/pricing', 'Plans & billing | Clip Insights'],
     ['/get-started', 'Get started | Clip Insights'],
     ['/signup-success', 'Check your inbox | Clip Insights'],
     ['/verify-email/uid/token', 'Verify your email | Clip Insights'],
