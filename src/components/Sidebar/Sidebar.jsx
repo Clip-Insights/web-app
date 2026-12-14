@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import PropTypes from 'prop-types';
 import { NavLink, useNavigate } from 'react-router';
-import { ArrowUpRight, BookOpen, CircleHelp, FileText, Folder, FolderPlus, LayoutDashboard, Library, LogOut, X } from 'lucide-react';
+import { ArrowUpRight, CircleHelp, FileText, Folder, FolderPlus, LayoutDashboard, Library, LogOut, X } from 'lucide-react';
 import { useAuth } from '../../context/useAuth';
 import { useAccountUsage } from '../../context/useAccountUsage';
 import useLibrary from '../../hooks/useLibrary';
@@ -90,7 +90,6 @@ export default function Sidebar() {
         <Allowances account={account} onNavigate={close} />
         <SidebarSeparator className="mx-0 my-1" />
         <SidebarMenu className="gap-0.5">
-          <Item to="/get-started" icon={BookOpen} label="Get started" onNavigate={close} />
           <SidebarMenuItem>
             <SidebarMenuButton asChild className={itemClass}>
               <a href="https://clipinsights.org/contact" target="_blank" rel="noopener noreferrer">

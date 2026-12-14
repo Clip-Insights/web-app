@@ -97,6 +97,14 @@ describe('pricing catalogue', () => {
    expect(cancelSubscription).toHaveBeenCalledTimes(1);
    expect(screen.queryByRole('dialog')).toBeNull();
   });
+  it('refreshes the shared plan figures after cancelling', async () => {
+   account={refresh:vi.fn(),usage:{data:null}};
+   cancelSubscription.mockResolvedValue({msg:'Your plan ends on Jan 15.'});
+   fireEvent.click(await subscribed());
+   fireEvent.click(within(screen.getByRole('dialog',{name:'Cancel your Pro plan?'})).getByRole('button',{name:'Cancel subscription'}));
+   expect(await screen.findByText('Your plan ends on Jan 15.')).toBeTruthy();
+   expect(account.refresh).toHaveBeenCalledTimes(1);
+  });
   it('does nothing when the user keeps the plan', async () => {
    fireEvent.click(await subscribed());
    fireEvent.click(screen.getByRole('button',{name:'Keep Pro'}));

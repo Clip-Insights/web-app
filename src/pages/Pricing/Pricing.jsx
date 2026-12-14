@@ -258,7 +258,13 @@ function PlansAndBilling() {
     return () => { cancelled = true; };
   }, [refreshMine, attempt]);
 
-  const activation = usePlanActivation(authRequest, true, refreshMine);
+  // The header, sidebar and dashboard read the shared account figures, so a plan
+  // change refreshes those as well as this page's own copy.
+  const refreshAfterChange = async () => {
+    account?.refresh();
+    await refreshMine();
+  };
+  const activation = usePlanActivation(authRequest, true, refreshAfterChange);
   const handleUpgrade = async (plan) => {
     if (busyPlan || cancelBusy || activation.pending) return;
     setBusyPlan(plan.slug);
@@ -288,7 +294,7 @@ function PlansAndBilling() {
       const result = await cancelSubscription(authRequest);
       setConfirmingCancel(false);
       toast.success(result?.msg || 'Subscription will end at the current period.');
-      await refreshMine();
+      await refreshAfterChange();
     } finally { setCancelBusy(false); }
   };
 
