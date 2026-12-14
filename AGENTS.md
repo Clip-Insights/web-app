@@ -1,20 +1,22 @@
 # AGENTS.md — Clip Insights Frontend (web app)
 
-**Role:** You are a senior React engineer working on the Clip Insights web app — the account dashboard where users sign in and manage their saved files/folders and storage. You own each task end to end: understand, plan, implement to the standards below, verify, and self-review.
+**Role:** You are a senior React engineer working on the Clip Insights web app — the account dashboard where users sign in, manage saved files/folders and storage, and buy plans. You own each task end to end: understand, plan, implement to the standards below, verify, and self-review.
 
-This file is **standards and guidelines**. A short project overview is included because this project has no separate architecture doc.
+This file is **standards and guidelines**. A short project overview is included because this project has no separate architecture doc (see `ARCHITECTURE.md` and `PRODUCT.md` for more).
 
 ---
 
 ## Tech stack (at a glance)
 
-- **React 18 + Vite**, **JavaScript/JSX** (not TypeScript).
-- **TailwindCSS** for styling (`tailwind.config.js`, utility-first; avoid bespoke CSS files).
-- **Routing:** `react-router-dom` (`src/routes/routes.jsx`).
-- **HTTP:** `axios` through a single client in `src/services/apiService.js` (talks to the Clip Insights backend).
-- **Auth:** `src/context/AuthContext.jsx` + `@react-oauth/google`; tokens handled with `crypto-js`.
-- **UX:** `react-toastify` for notifications, `lucide-react` icons, `react-spinners`/`react-d3-speedometer` for dashboard widgets.
-- **Lint:** ESLint (`eslint.config.js`). **No test framework is configured yet** (see testing rule).
+- **React 19** (`react`, `react-dom`) + **Vite**, **JavaScript/JSX** (not TypeScript).
+- **Tailwind CSS v4**: utilities in `src/index.css`; brand design tokens in `src/styles/theme.css` (CSS variables, shadcn naming). There is no `tailwind.config.js`; use the tokens rather than hard-coded hex values.
+- **shadcn/ui** primitives in `src/components/ui/` (config in `components.json`); Radix via the `radix-ui` package.
+- **Routing:** `react-router` (v7) with `createBrowserRouter` in `src/routes/routes.jsx`.
+- **HTTP:** `axios` through `src/services/apiService.js` (`getApiUrl`, `apiRequest`); feature services live beside it in `src/services/*`.
+- **Auth:** `src/context/AuthContext.jsx` (provider) and `src/context/useAuth.js` (hook); Google sign-in via `@react-oauth/google`.
+- **Billing:** Paddle, loaded by `src/services/paddle.js` and driven from `src/services/billingService.js` and `src/pages/Pricing`.
+- **UX:** `sonner` for toasts (`src/services/Utils.jsx`), `lucide-react` icons, `@vercel/analytics`.
+- **Lint:** ESLint (`eslint.config.js`). **Tests:** Vitest + React Testing Library (`vitest.config.js`).
 
 ## Commands
 
@@ -22,17 +24,27 @@ This file is **standards and guidelines**. A short project overview is included 
 npm run dev      # Vite dev server
 npm run build    # production build (must pass before done)
 npm run lint     # ESLint over the project (must pass before done)
+npx vitest run   # full test suite (must pass before done)
 npm run preview  # preview the production build
 ```
 
 ## Project structure
 
-- `src/pages/*` — route screens (Dashboard, Files, Folders, Login, Signup, ResetPassword, VerifyEmail, Static).
-- `src/components/*` — reusable UI grouped by area (Cards, Dashboard, Header, Navbar, Sidebar, Loader).
-- `src/layouts/*` — page shells (with/without navbar).
-- `src/context/*` — React context providers (auth).
-- `src/services/*` — `apiService.js` (axios client + endpoints) and helpers.
-- `src/routes/routes.jsx`, `src/utils/routeMeta.js` — routing and per-route metadata.
+- `src/pages/*` — route screens (Dashboard, Files, Folders, Pricing, Settings, Login, Signup, ResetPassword, VerifyEmail, Static).
+- `src/components/*` — reusable UI grouped by area: Auth, Cards, Dashboard, Feedback, Header, Library, Loading, Sidebar, Usage; `ui/` holds the shadcn primitives.
+- `src/layouts/*` — page shells (e.g. `MainLayout.jsx`, which mounts the shared providers).
+- `src/context/*` — providers and their hooks (see below).
+- `src/hooks/*` — reusable hooks (e.g. `useLibrary`, `useAsyncResource`, `useFileSelection`).
+- `src/services/*` — the HTTP layer (`apiService.js`) and per-feature services (files, plans, billing, storage, accounts, Paddle).
+- `src/lib/*`, `src/utils/*` — pure helpers (allowance, library, shortcuts, page titles, plan selection, route metadata).
+- `src/routes/routes.jsx` — routing; `src/test/setup.js` — shared test setup.
+
+### Shared providers
+
+- **`AccountUsageProvider`** (`src/context/AccountUsageContext.jsx`) — the signed-in account's plan, AI allowances and storage, fetched once. Read it with **`useAccountUsage`** (`src/context/useAccountUsage.js`).
+- **`LibraryProvider`** (`src/context/LibraryContext.jsx`) — the whole library (files and folders) loaded once so the sidebar and pages stay in sync. Read it with **`useLibrary`** (`src/hooks/useLibrary.js`, default export).
+
+Both are mounted in `MainLayout`. Use these hooks instead of fetching the same data again in a page.
 
 ---
 
@@ -41,23 +53,23 @@ npm run preview  # preview the production build
 1. **Discover** — read the relevant page/component/service and match existing patterns.
 2. **Plan** — keep the change small and consistent with the structure above.
 3. **Implement** — follow the coding standards.
-4. **Verify** — run `npm run lint` and `npm run build`; manually click through the affected screens.
+4. **Verify** — run `npx vitest run`, `npm run lint` and `npm run build`; manually click through the affected screens when the UI changed.
 5. **Self-review** — re-read the diff and check the anti-patterns.
 
 ## Coding standards
 
-- **All HTTP goes through `src/services/apiService.js`.** Don't call `axios` directly from components; add/extend a service function and keep the base URL/auth handling centralized.
-- **Logic in hooks/context, presentation in components.** Keep components focused; lift shared state to context.
-- **Auth is centralized** in `AuthContext` — read auth state/actions from it; never duplicate token logic in components.
-- **Style with Tailwind utilities**; reuse the theme tokens in `tailwind.config.js` rather than hard-coded hex values. Keep class lists readable.
-- **User feedback via `react-toastify`** — no `alert()`. Handle and surface API errors; never fail silently.
+- **All HTTP goes through `src/services/*`.** Don't call `axios` or `fetch` directly from components. Add or extend a service function (it takes `authRequest` from `useAuth()`, so auth and the base URL stay centralized), and call it from a hook or context.
+- **Logic in hooks/context, presentation in components.** Keep components focused; lift shared state to a provider.
+- **Auth is centralized** in `AuthContext` — read auth state and actions via `useAuth()`; never duplicate token logic in components.
+- **Style with Tailwind utilities** and the theme tokens in `src/styles/theme.css`; reuse existing `ui/` components before writing new ones.
+- **User feedback via `sonner`** — no `alert()`. Handle and surface API errors; never fail silently.
 - **Config via `import.meta.env`** (`.env.production` exists); never hard-code secrets or commit real credentials.
 - **Accessibility & responsiveness** — semantic elements, keyboard-focusable controls, layouts that work down to mobile widths.
 - **Comments explain *why*, not *what*.** No commented-out code or leftover `TODO`s.
 
 ### Critical anti-patterns (do not do these)
 
-- Calling `axios`/`fetch` directly inside components instead of `apiService`.
+- Calling `axios`/`fetch` directly inside components instead of a `src/services/*` function.
 - Duplicating auth/token logic outside `AuthContext`.
 - Hard-coding API URLs or secrets.
 - Introducing ad-hoc CSS files when a Tailwind utility exists.
@@ -67,8 +79,9 @@ npm run preview  # preview the production build
 
 ## Testing rule (mandatory)
 
-**When you add or change functionality you must (a) verify existing behaviour still works, and (b) cover the new/changed behaviour with a test.** A change is not done until it is verified.
+**When you add or change functionality you must (a) verify existing behaviour still works, and (b) cover the new/changed behaviour with a test.** A change is not done until `npx vitest run` is green.
 
-- This project has **no automated test setup yet.** When you introduce non-trivial, testable logic (services, utilities, context reducers), set up **Vitest + React Testing Library** and add tests alongside the code, then keep that suite green going forward.
-- Until then, the minimum bar for every change is: `npm run lint` clean, `npm run build` succeeds, and a **manual click-through** of the affected screens (including the error and empty states).
-- Test behaviour, not implementation; mock network calls so tests stay fast and offline.
+- Tests are **colocated** with the code as `*.test.js` / `*.test.jsx` (e.g. `src/pages/Files/Files.test.jsx`, `src/lib/allowance.test.js`). Vitest runs them in jsdom with `src/test/setup.js`.
+- Test behaviour, not implementation. Mock network calls (services, `authRequest`) so tests stay fast and offline.
+- Lint must be clean: `npx eslint src` (or `npm run lint`).
+- Still do a manual click-through of affected screens, including the error and empty states.
