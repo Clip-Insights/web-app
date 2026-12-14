@@ -98,9 +98,11 @@ describe('app shell', () => {
     expect((await within(nav).findByRole('link', { name: 'Maths 0' })).getAttribute('aria-current')).toBe('page');
   });
 
-  it('signs out from the account menu', async () => {
+  it('offers sign out once, in the account menu', async () => {
     const user = userEvent.setup();
     renderAt('/');
+    // The sidebar footer used to repeat it; only the account menu should offer it now.
+    expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Your account' }));
     expect(screen.getByRole('menuitem', { name: 'Account settings' }).getAttribute('href')).toBe('/settings');
     await user.click(screen.getByRole('menuitem', { name: 'Sign out' }));
