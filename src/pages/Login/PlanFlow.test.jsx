@@ -6,11 +6,12 @@ import Login from './Login';
 import Signup from '../Signup/Signup';
 import SignupSuccess from '../Signup/SignupSuccess';
 import VerifyEmail from '../VerifyEmail/VerifyEmail';
+import { signIn, signInWithGoogle, signUp, signUpWithGoogle } from '../../services/authService';
 import { pendingPlanSelection, rememberPlanSelection } from '../../utils/planSelection';
 
 const auth= { isAuthenticated:false, login:vi.fn() };
 vi.mock('../../context/useAuth',()=>({useAuth:()=>auth}));
-vi.mock('../../services/Utils',()=>({handleSuccess:vi.fn(),handleError:vi.fn()}));
+vi.mock('../../services/authService',()=>({signIn:vi.fn(),signInWithGoogle:vi.fn(),signUp:vi.fn(),signUpWithGoogle:vi.fn()}));
 vi.mock('../../components/Auth/AuthLayout',()=>({default:({children})=><div>{children}</div>}));
 vi.mock('@react-oauth/google',()=>{
  function GoogleButton({onSuccess}) { return <button onClick={()=>onSuccess({credential:'test-google-token'})}>Continue with Google</button>; }
@@ -20,8 +21,8 @@ vi.mock('@react-oauth/google',()=>{
 
 function Destination(){const location=useLocation();return <h1>{location.pathname+location.search}</h1>;}
 function routes(entry){return <MemoryRouter initialEntries={[entry]}><Routes><Route path="/login" element={<Login/>}/><Route path="/signup" element={<Signup/>}/><Route path="/signup-success" element={<SignupSuccess/>}/><Route path="/verify-email/:uid/:token" element={<VerifyEmail/>}/><Route path="/pricing" element={<Destination/>}/><Route path="/" element={<Destination/>}/><Route path="/files/:id" element={<Destination/>}/></Routes></MemoryRouter>;}
-beforeEach(()=>{vi.resetAllMocks();localStorage.clear();auth.isAuthenticated=false;vi.stubGlobal('fetch',vi.fn().mockResolvedValue(new Response(JSON.stringify({token:{access:'test-access',refresh:'test-refresh'}}),{headers:{'content-type':'application/json'}})));});
-afterEach(()=>{vi.useRealTimers();vi.unstubAllGlobals();});
+beforeEach(()=>{vi.resetAllMocks();localStorage.clear();auth.isAuthenticated=false;const session={token:{access:'test-access',refresh:'test-refresh'}};signIn.mockResolvedValue(session);signInWithGoogle.mockResolvedValue(session);signUpWithGoogle.mockResolvedValue(session);signUp.mockResolvedValue({msg:'ok'});});
+afterEach(()=>{vi.useRealTimers();vi.unstubAllGlobals();vi.restoreAllMocks();});
 
 describe('authentication with a selected plan',()=>{
  it('keeps the choice when switching between account creation and sign-in',async()=>{
@@ -59,6 +60,7 @@ describe('authentication with a selected plan',()=>{
  });
  it('restores the plan after an email verification link opens without query parameters',async()=>{
   rememberPlanSelection({plan:'pro',billing:'annual'});
+  vi.stubGlobal('fetch',vi.fn().mockResolvedValue(new Response(JSON.stringify({msg:'verified'}),{headers:{'content-type':'application/json'}})));
   vi.useFakeTimers();
   render(routes('/verify-email/example-user/example-token'));
   await act(async()=>{await Promise.resolve();});
@@ -76,6 +78,21 @@ describe('authentication with a selected plan',()=>{
   expect(screen.getByText(/You were signed out after a while away/)).toBeTruthy();
   fireEvent.click(screen.getByRole('button',{name:'Continue with Google'}));
   expect(await screen.findByRole('heading',{name:'/files/course?sort=name'})).toBeTruthy();
+ });
+
+ it('shows a rejected sign-in under the password and an unreachable server in a notice',async()=>{
+  vi.spyOn(console,'error').mockImplementation(()=>{});
+  signIn.mockRejectedValueOnce(Object.assign(new Error('Email or password is not valid'),{status:400}));
+  render(routes('/login'));
+  fireEvent.change(screen.getByLabelText('Email address'),{target:{value:'learner@example.test'}});
+  fireEvent.change(screen.getByLabelText('Password'),{target:{value:'examplepass1'}});
+  fireEvent.click(screen.getByRole('button',{name:'Sign in',exact:true}));
+  const alert=await screen.findByRole('alert');
+  expect(alert.textContent).toBe('Email or password is not valid');
+  expect(screen.getByLabelText('Password').getAttribute('aria-describedby')).toContain(alert.id);
+  signIn.mockRejectedValueOnce(new Error('Failed to fetch'));
+  fireEvent.click(screen.getByRole('button',{name:'Sign in',exact:true}));
+  expect((await screen.findByRole('alert')).textContent).toMatch(/couldn’t reach Clip Insights/);
  });
 
 });

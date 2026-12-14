@@ -1,14 +1,15 @@
 import { readPlanSelection, withPlanSelection, planDestination, clearPendingPlanSelection } from "../../utils/planSelection";
 import { useEffect, useRef, useState } from "react";
-import { handleSuccess } from "../../services/Utils";
 import { AuthDivider, AuthSubmit } from '../../components/Auth/AuthActions';
 import { Link, Navigate, useLocation, useNavigate } from "react-router";
 import AuthLayout from "../../components/Auth/AuthLayout";
 import Notice from "../../components/Feedback/Notice";
 import AuthField from "../../components/Auth/AuthField";
-import { getApiUrl } from "../../services/apiService";
+import { signIn, signInWithGoogle } from "../../services/authService";
 import { useAuth } from "../../context/useAuth";
 import GoogleAuthButton from "../../components/Auth/GoogleAuthButton";
+
+const GOOGLE_FAILED = "Google sign-in didn’t work. Try again, or sign in with your email.";
 
 const Login = () => {
   const location = useLocation();
@@ -42,40 +43,20 @@ const Login = () => {
     setLoading(true);
 
     try {
-      const url = getApiUrl("account/login/");
-      const response = await fetch(url, {
-        method: "POST",
-        body: JSON.stringify({ email, password }),
-        headers: {
-          "Content-Type": "application/json",
-        },
-      });
-
-      const contentType = response.headers.get("content-type");
-      if (!contentType || !contentType.includes("application/json")) {
-        throw new Error("Server returned non-JSON response");
-      }
-
-      const data = await response.json();
-
-      if (response.ok) {
-        // AuthContext decides where each token is kept.
-        login({ access: data.token.access, refresh: data.token.refresh });
-
-        handleSuccess("Login successful!");
-        clearPendingPlanSelection();
-        navigate(destination, { replace: true });
-      } else {
+      const data = await signIn(email, password);
+      // AuthContext decides where each token is kept.
+      login({ access: data.token.access, refresh: data.token.refresh });
+      clearPendingPlanSelection();
+      navigate(destination, { replace: true });
+    } catch (error) {
+      if (error.status) {
         // The server's message names the problem ("Email or password is not valid",
         // "verify your email"), so it goes under the password, where people retype.
-        const errorMessage = data.errors?.non_field_errors?.[0] ||
-                           data.message ||
-                           "An unknown error occurred. Please try again.";
-        setErrors({ password: errorMessage });
+        setErrors({ password: error.message });
+      } else {
+        console.error("Login error:", error.message);
+        setErrors({ form: "We couldn’t reach Clip Insights. Check your connection and try again." });
       }
-    } catch (error) {
-      console.error("Login error:", error.message);
-      setErrors({ form: "We couldn’t reach Clip Insights. Check your connection and try again." });
     } finally {
       setLoading(false);
     }
@@ -83,28 +64,13 @@ const Login = () => {
 
   const handleGoogleLogin = async (credentialResponse) => {
     try {
-      const url = getApiUrl("account/google-login/");
-      const response = await fetch(url, {
-        method: "POST",
-        body: JSON.stringify({ token: credentialResponse.credential }),
-        headers: {
-          "Content-Type": "application/json",
-        },
-      });
-
-      const data = await response.json();
-
-      if (response.ok) {
-        login({ access: data.token.access, refresh: data.token.refresh });
-        handleSuccess("Google login successful!");
-        clearPendingPlanSelection();
-        navigate(destination, { replace: true });
-      } else {
-        setErrors({ form: data.error || "Google sign-in didn’t work. Try again, or sign in with your email." });
-      }
+      const data = await signInWithGoogle(credentialResponse.credential);
+      login({ access: data.token.access, refresh: data.token.refresh });
+      clearPendingPlanSelection();
+      navigate(destination, { replace: true });
     } catch (error) {
       console.error("Google login error:", error.message);
-      setErrors({ form: "Google sign-in didn’t work. Try again, or sign in with your email." });
+      setErrors({ form: error.status ? error.message : GOOGLE_FAILED });
     }
   };
 
@@ -121,7 +87,7 @@ const Login = () => {
       {location.state?.passwordUpdated && <div className="mb-6"><Notice tone="success">Your password was updated. Sign in with your new password.</Notice></div>}
       {selection && <p className="mb-6 rounded-lg border bg-background p-4 text-sm text-muted-foreground">Your selected plan and {selection.billing} billing will be kept while you sign in. You can review the total before payment.</p>}
       {errors.form && <div className="mb-6"><Notice tone="error">{errors.form}</Notice></div>}
-      <GoogleAuthButton text="continue_with" onSuccess={handleGoogleLogin} onError={() => setErrors({ form: "Google sign-in didn’t work. Try again, or sign in with your email." })} />
+      <GoogleAuthButton text="continue_with" onSuccess={handleGoogleLogin} onError={() => setErrors({ form: GOOGLE_FAILED })} />
       <AuthDivider>or sign in with email</AuthDivider>
       <form onSubmit={handleLogin} aria-label="Sign in" noValidate>
         <fieldset disabled={loading} className="space-y-5">

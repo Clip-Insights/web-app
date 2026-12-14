@@ -4,23 +4,22 @@ import userEvent from '@testing-library/user-event';
 import PropTypes from 'prop-types';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import Signup from './Signup';
-import { handleError } from '../../services/Utils';
+import { signUp, signUpWithGoogle } from '../../services/authService';
 
 vi.mock('../../context/useAuth', () => ({ useAuth: () => ({ isAuthenticated: false, login: vi.fn() }) }));
-vi.mock('../../services/Utils', () => ({ handleSuccess: vi.fn(), handleError: vi.fn() }));
+vi.mock('../../services/authService', () => ({ signUp: vi.fn(), signUpWithGoogle: vi.fn() }));
 vi.mock('../../components/Auth/AuthLayout', () => ({ default: ({ children }) => <div>{children}</div> }));
 vi.mock('@react-oauth/google', () => {
-  function GoogleButton({ text }) { return <button type="button">Google: {text}</button>; }
-  GoogleButton.propTypes = { text: PropTypes.string };
+  function GoogleButton({ text, onSuccess, onError }) { return <><button type="button" onClick={() => onSuccess({ credential: 'google-token' })}>Google: {text}</button><button type="button" onClick={onError}>Google widget fails</button></>; }
+  GoogleButton.propTypes = { text: PropTypes.string, onSuccess: PropTypes.func, onError: PropTypes.func };
   return { GoogleLogin: GoogleButton };
 });
 
-const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+const rejection = (message, status, fieldErrors = {}) => Object.assign(new Error(message), { status, fieldErrors });
 const show = () => render(<MemoryRouter initialEntries={['/signup']}><Routes><Route path="/signup" element={<Signup />} /><Route path="/signup-success" element={<h1>Check your inbox.</h1>} /></Routes></MemoryRouter>);
-const sentBody = () => JSON.parse(fetch.mock.calls[0][1].body);
 
-beforeEach(() => { vi.resetAllMocks(); vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({ msg: 'ok' }, 201))); });
-afterEach(() => vi.unstubAllGlobals());
+beforeEach(() => { vi.resetAllMocks(); signUp.mockResolvedValue({ msg: 'ok' }); vi.spyOn(console, 'error').mockImplementation(() => {}); });
+afterEach(() => vi.restoreAllMocks());
 
 describe('sign-up form', () => {
   it('asks only for email, password and an optional name, with the free-account promise', () => {
@@ -46,17 +45,17 @@ describe('sign-up form', () => {
     });
   });
 
-  it('leaves the name out of the request when it is empty', async () => {
+  it('passes no name when it is empty', async () => {
     const user = userEvent.setup();
     show();
     await user.type(screen.getByLabelText('Email address'), 'learner@example.test');
     await user.type(screen.getByLabelText('Password'), 'examplepass1');
     await user.click(screen.getByRole('button', { name: 'Create free account' }));
     await screen.findByRole('heading', { name: 'Check your inbox.' });
-    expect(sentBody()).toEqual({ email: 'learner@example.test', password: 'examplepass1' });
+    expect(signUp).toHaveBeenCalledWith('learner@example.test', 'examplepass1', '');
   });
 
-  it('sends a trimmed name when one is given', async () => {
+  it('passes the name when one is given', async () => {
     const user = userEvent.setup();
     show();
     await user.type(screen.getByLabelText('Email address'), 'learner@example.test');
@@ -64,7 +63,7 @@ describe('sign-up form', () => {
     await user.type(screen.getByLabelText('Name (optional)'), '  Ada  ');
     await user.click(screen.getByRole('button', { name: 'Create free account' }));
     await screen.findByRole('heading', { name: 'Check your inbox.' });
-    expect(sentBody()).toEqual({ email: 'learner@example.test', password: 'examplepass1', name: 'Ada' });
+    expect(signUp).toHaveBeenCalledWith('learner@example.test', 'examplepass1', '  Ada  ');
   });
 
   it('shows the password rule next to the field, linked and focused, without calling the server', async () => {
@@ -79,20 +78,72 @@ describe('sign-up form', () => {
     expect(password.getAttribute('aria-invalid')).toBe('true');
     expect(password.getAttribute('aria-describedby')).toContain(alert.id);
     await waitFor(() => expect(document.activeElement).toBe(password));
-    expect(fetch).not.toHaveBeenCalled();
-    expect(handleError).not.toHaveBeenCalled();
+    expect(signUp).not.toHaveBeenCalled();
     await user.type(password, '1234');
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('shows a taken email next to the email field', async () => {
-    fetch.mockResolvedValue(json({ errors: { email: ['user with this Email already exists.'] } }, 400));
-    const user = userEvent.setup();
-    show();
-    await user.type(screen.getByLabelText('Email address'), 'taken@example.test');
+  const fill = async (user, email = 'learner@example.test') => {
+    await user.type(screen.getByLabelText('Email address'), email);
     await user.type(screen.getByLabelText('Password'), 'examplepass1');
     await user.click(screen.getByRole('button', { name: 'Create free account' }));
-    expect((await screen.findByRole('alert')).textContent).toBe('An account with this email already exists. Sign in instead.');
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Email address')));
+  };
+
+  it('shows a taken email next to the email field, linked and focused', async () => {
+    signUp.mockRejectedValue(rejection('Request failed', 400, { email: ['user with this Email already exists.'] }));
+    const user = userEvent.setup();
+    show();
+    await fill(user, 'taken@example.test');
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe('An account with this email already exists. Sign in instead.');
+    const email = screen.getByLabelText('Email address');
+    expect(email.getAttribute('aria-describedby')).toContain(alert.id);
+    await waitFor(() => expect(document.activeElement).toBe(email));
+  });
+
+  it('shows a password the server rejects under the password field', async () => {
+    signUp.mockRejectedValue(rejection('Request failed', 400, { password: ['This password is too common.'] }));
+    const user = userEvent.setup();
+    show();
+    await fill(user);
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe('This password is too common.');
+    const password = screen.getByLabelText('Password');
+    expect(password.getAttribute('aria-describedby')).toContain(alert.id);
+    await waitFor(() => expect(document.activeElement).toBe(password));
+  });
+
+  it('shows other server errors in a notice above the form and clears it on edit', async () => {
+    signUp.mockRejectedValue(rejection('Sign-ups are paused.', 503));
+    const user = userEvent.setup();
+    show();
+    await fill(user);
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe('Sign-ups are paused.');
+    expect(screen.getByLabelText('Email address').getAttribute('aria-describedby')).toBeNull();
+    await user.type(screen.getByLabelText('Email address'), 'x');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('says the server could not be reached when the request fails outright', async () => {
+    signUp.mockRejectedValue(new Error('Failed to fetch'));
+    const user = userEvent.setup();
+    show();
+    await fill(user);
+    expect((await screen.findByRole('alert')).textContent).toBe('We couldn’t reach Clip Insights. Check your connection and try again.');
+  });
+
+  it('shows a failed Google sign-up in a notice', async () => {
+    signUpWithGoogle.mockRejectedValue(rejection('Google account has no verified email.', 400));
+    const user = userEvent.setup();
+    show();
+    await user.click(screen.getByRole('button', { name: 'Google: signup_with' }));
+    expect(signUpWithGoogle).toHaveBeenCalledWith('google-token');
+    expect((await screen.findByRole('alert')).textContent).toBe('Google account has no verified email.');
+    signUpWithGoogle.mockRejectedValue(new Error('Failed to fetch'));
+    await user.click(screen.getByRole('button', { name: 'Google: signup_with' }));
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/Google sign-up didn’t work/));
+    await user.click(screen.getByRole('button', { name: 'Google widget fails' }));
+    expect(screen.getByRole('alert').textContent).toMatch(/Google sign-up didn’t work/);
   });
 });
