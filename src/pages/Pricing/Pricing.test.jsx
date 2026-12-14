@@ -8,6 +8,8 @@ import { cancelSubscription, createCheckout, fetchBillingCatalog, fetchSubscript
 import { openCheckout } from '../../services/paddle';
 vi.mock('../../context/useAuth', () => ({useAuth: () => auth}));
 let account = null;
+// What AccountUsageProvider exposes once plans/me/ has loaded.
+const loaded = (slug = 'free', extra = {}) => ({plan:{status:'ready',data:{slug},retry:vi.fn(),refresh:vi.fn().mockResolvedValue(true)},usage:{data:null},refresh:vi.fn().mockResolvedValue(true),...extra});
 vi.mock('../../context/useAccountUsage', () => ({useAccountUsage: () => account}));
 const render = ui => rtlRender(<>{ui}<Toaster /></>);
 const auth = {isAuthenticated:false,authRequest:vi.fn()};
@@ -15,7 +17,7 @@ vi.mock('../../services/planService', () => ({fetchPlans:vi.fn(),fetchMyPlan:vi.
 vi.mock('../../services/billingService', () => ({fetchBillingCatalog:vi.fn(),fetchSubscription:vi.fn(),createCheckout:vi.fn(),cancelSubscription:vi.fn()}));
 vi.mock('../../services/paddle', () => ({ openCheckout: vi.fn() }));
 const plan = {slug:'pro',name:'Pro',description:'For regular learning.',monthly_price_usd:10,daily_summaries:25,daily_chat_messages:100,transcript_token_budget:16000,storage_limit_mb:1024,max_file_size_mb:25,max_note_chars:5000,max_notes_per_video:300,max_screenshots_per_video:100};
-beforeEach(() => { vi.resetAllMocks();account=null;window.innerWidth=1280;auth.isAuthenticated=true;fetchMyPlan.mockResolvedValue({plan:{slug:'free'}});fetchSubscription.mockResolvedValue(null);fetchPlans.mockResolvedValue([plan]);fetchBillingCatalog.mockResolvedValue([]); });
+beforeEach(() => { vi.resetAllMocks();account=loaded();window.innerWidth=1280;auth.isAuthenticated=true;fetchSubscription.mockResolvedValue(null);fetchPlans.mockResolvedValue([plan]);fetchBillingCatalog.mockResolvedValue([]); });
 
 function Destination() { return <p>{useLocation().pathname + useLocation().search}</p>; }
 describe('pricing catalogue', () => {
@@ -32,7 +34,7 @@ describe('pricing catalogue', () => {
  });
  it('opens only the chosen plan and cycle after an explicit authenticated confirmation', async () => {
   auth.isAuthenticated=true;
-  fetchMyPlan.mockResolvedValue({plan:{slug:'free'}});fetchSubscription.mockResolvedValue(null);
+  fetchSubscription.mockResolvedValue(null);
   fetchBillingCatalog.mockResolvedValue([{plan_slug:'pro',annual_price_usd:90,paddle_price_id_annual:'pri_year'}]);
   createCheckout.mockResolvedValue({price_id:'pri_year'});openCheckout.mockResolvedValue();
   render(<MemoryRouter initialEntries={['/pricing?plan=pro&billing=annual']}><Pricing/></MemoryRouter>);
@@ -47,7 +49,7 @@ describe('pricing catalogue', () => {
  });
  it('shows checkout failures and allows retry while retaining the selected plan', async () => {
   auth.isAuthenticated=true;
-  fetchMyPlan.mockResolvedValue({plan:{slug:'free'}});fetchSubscription.mockResolvedValue(null);
+  fetchSubscription.mockResolvedValue(null);
   fetchBillingCatalog.mockResolvedValue([{plan_slug:'pro',annual_price_usd:90,paddle_price_id_annual:'pri_year'}]);
   createCheckout.mockRejectedValue(new Error('Checkout unavailable. Please retry.'));
   render(<MemoryRouter initialEntries={['/pricing?plan=pro&billing=annual']}><Pricing/></MemoryRouter>);
@@ -78,10 +80,102 @@ describe('pricing catalogue', () => {
   await act(async () => finish([{plan_slug:'pro',annual_price_usd:90,paddle_price_id_monthly:'pri_month'}]));
   expect(screen.getByRole('button',{name:'Upgrade to Pro'})).toBeTruthy();
  });
+ describe('shared account data', () => {
+  const sharedPlan = status => ({plan:{status,data:null,retry:vi.fn(),refresh:vi.fn()},usage:{data:null},refresh:vi.fn()});
+  it('never fetches the plan itself, so plans/me/ is requested once for the whole app', async () => {
+   render(<MemoryRouter><Pricing/></MemoryRouter>);
+   expect(await screen.findByText('For regular learning.')).toBeTruthy();
+   expect(fetchMyPlan).not.toHaveBeenCalled();
+   expect(fetchSubscription).toHaveBeenCalledTimes(1);
+  });
+  it('starts the subscription request while the shared plan is still loading, and offers no purchase until it is known', async () => {
+   account=sharedPlan('loading');
+   fetchBillingCatalog.mockResolvedValue([{plan_slug:'pro',annual_price_usd:90,paddle_price_id_monthly:'pri_month'}]);
+   render(<MemoryRouter><Pricing/></MemoryRouter>);
+   expect(fetchSubscription).toHaveBeenCalledTimes(1);
+   expect(await screen.findByText('For regular learning.')).toBeTruthy();
+   await vi.waitFor(() => expect(screen.queryByRole('status',{name:'Loading billing options'})).toBeNull());
+   expect(screen.getByRole('status',{name:'Loading Pro plan options'})).toBeTruthy();
+   expect(screen.queryByRole('button',{name:'Upgrade to Pro'})).toBeNull();
+   expect(screen.queryByRole('alert')).toBeNull();
+  });
+  it('re-reads an already loaded plan on opening, and offers no purchase until that finishes', async () => {
+   let settle;
+   account=loaded();
+   account.plan.refresh=vi.fn(() => new Promise(resolve => {settle = resolve;}));
+   fetchBillingCatalog.mockResolvedValue([{plan_slug:'pro',annual_price_usd:90,paddle_price_id_monthly:'pri_month'}]);
+   render(<MemoryRouter><Pricing/></MemoryRouter>);
+   expect(await screen.findByRole('radio',{name:'Annual billing'})).toBeTruthy();
+   expect(account.plan.refresh).toHaveBeenCalledTimes(1);
+   expect(screen.queryByRole('button',{name:'Upgrade to Pro'})).toBeNull();
+   await act(async () => settle(true));
+   expect(screen.getByRole('button',{name:'Upgrade to Pro'})).toBeTruthy();
+  });
+  it('blocks purchases when re-reading an already loaded plan fails', async () => {
+   account=loaded();
+   account.plan.refresh=vi.fn().mockResolvedValue(false);
+   render(<MemoryRouter><Pricing/></MemoryRouter>);
+   expect(await screen.findByRole('alert')).toBeTruthy();
+   expect(screen.getByRole('button',{name:'Plan status unavailable'}).disabled).toBe(true);
+  });
+  it('does not refetch a plan that is still loading', async () => {
+   account=sharedPlan('loading');
+   render(<MemoryRouter><Pricing/></MemoryRouter>);
+   expect(await screen.findByText('For regular learning.')).toBeTruthy();
+   expect(account.plan.refresh).not.toHaveBeenCalled();
+  });
+  it('shows the alert for a failed shared plan, and Retry billing retries the plan resource', async () => {
+   account=sharedPlan('error');
+   render(<MemoryRouter><Pricing/></MemoryRouter>);
+   expect(await screen.findByRole('alert')).toBeTruthy();
+   expect(screen.getByRole('button',{name:'Plan status unavailable'}).disabled).toBe(true);
+   fireEvent.click(screen.getByRole('button',{name:'Retry billing'}));
+   expect(account.plan.retry).toHaveBeenCalledTimes(1);
+  });
+  it('shows the alert for a failed subscription, keeps the plan, and retries only the subscription', async () => {
+   const log=vi.spyOn(console,'error').mockImplementation(()=>{});
+   fetchSubscription.mockRejectedValueOnce(new Error('offline')).mockResolvedValue(null);
+   render(<MemoryRouter><Pricing/></MemoryRouter>);
+   expect(await screen.findByRole('alert')).toBeTruthy();
+   expect(screen.getByRole('button',{name:'Plan status unavailable'}).disabled).toBe(true);
+   fireEvent.click(screen.getByRole('button',{name:'Retry billing'}));
+   await vi.waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+   expect(fetchSubscription).toHaveBeenCalledTimes(2);
+   expect(account.plan.retry).not.toHaveBeenCalled();
+   expect(screen.queryByRole('button',{name:'Plan status unavailable'})).toBeNull();log.mockRestore();
+  });
+  it('keeps purchases unavailable while the shared plan is refetched after a cancellation', async () => {
+   let settle;
+   account=loaded('pro',{refresh:vi.fn(() => new Promise(resolve => {settle = resolve;}))});
+   fetchSubscription.mockResolvedValue({status:'active',cancel_at_period_end:false,current_period_end:'2027-01-15T12:00:00Z'});
+   cancelSubscription.mockResolvedValue({msg:'Cancellation noted.'});
+   render(<MemoryRouter><Pricing/></MemoryRouter>);
+   fireEvent.click(await screen.findByRole('button',{name:/Cancel subscription/}));
+   fireEvent.click(within(screen.getByRole('dialog',{name:'Cancel your Pro plan?'})).getByRole('button',{name:'Cancel subscription'}));
+   expect(await screen.findByText('Cancellation noted.')).toBeTruthy();
+   expect(screen.getByRole('status',{name:'Loading Pro plan options'})).toBeTruthy();
+   expect(fetchSubscription).toHaveBeenCalledTimes(2);
+   expect(fetchMyPlan).not.toHaveBeenCalled();
+   await act(async () => settle(true));
+   expect(screen.queryByRole('status',{name:'Loading Pro plan options'})).toBeNull();
+   expect(screen.queryByRole('alert')).toBeNull();
+  });
+  it('flags stale figures instead of offering the old plan when the shared refetch fails', async () => {
+   account=loaded('pro',{refresh:vi.fn().mockResolvedValue(false)});
+   fetchSubscription.mockResolvedValue({status:'active',cancel_at_period_end:false,current_period_end:'2027-01-15T12:00:00Z'});
+   cancelSubscription.mockResolvedValue({msg:'Cancellation noted.'});
+   render(<MemoryRouter><Pricing/></MemoryRouter>);
+   fireEvent.click(await screen.findByRole('button',{name:/Cancel subscription/}));
+   fireEvent.click(within(screen.getByRole('dialog',{name:'Cancel your Pro plan?'})).getByRole('button',{name:'Cancel subscription'}));
+   expect(await screen.findByRole('alert')).toBeTruthy();
+   fireEvent.click(screen.getByRole('button',{name:'Retry billing'}));
+   expect(account.plan.retry).toHaveBeenCalledTimes(1);
+  });
+ });
  describe('cancelling a subscription', () => {
   const subscribed = () => {
    auth.isAuthenticated=true;
-   fetchMyPlan.mockResolvedValue({plan:{slug:'pro'}});
+   account=loaded('pro');
    fetchSubscription.mockResolvedValue({status:'active',cancel_at_period_end:false,current_period_end:'2027-01-15T12:00:00Z'});
    render(<MemoryRouter><Pricing/></MemoryRouter>);
    return screen.findByRole('button',{name:/Cancel subscription/});
@@ -98,7 +192,6 @@ describe('pricing catalogue', () => {
    expect(screen.queryByRole('dialog')).toBeNull();
   });
   it('refreshes the shared plan figures after cancelling', async () => {
-   account={refresh:vi.fn(),usage:{data:null}};
    cancelSubscription.mockResolvedValue({msg:'Your plan ends on Jan 15.'});
    fireEvent.click(await subscribed());
    fireEvent.click(within(screen.getByRole('dialog',{name:'Cancel your Pro plan?'})).getByRole('button',{name:'Cancel subscription'}));
@@ -122,9 +215,9 @@ describe('pricing catalogue', () => {
  });
  it('shows what is left today beside the AI limits for a signed-in learner', async () => {
   auth.isAuthenticated=true;
-  account={usage:{data:{summary:{left:3,limit:5},chat:{left:12,limit:20}}}};
+  account=loaded('free',{usage:{data:{summary:{left:3,limit:5},chat:{left:12,limit:20}}}});
   fetchPlans.mockResolvedValue([{...plan,slug:'free',name:'Free',monthly_price_usd:0,daily_summaries:5,daily_chat_messages:20},plan]);
-  fetchMyPlan.mockResolvedValue({plan:{slug:'free'}});fetchSubscription.mockResolvedValue(null);
+  fetchSubscription.mockResolvedValue(null);
   render(<MemoryRouter><Pricing/></MemoryRouter>);
   expect(await screen.findByText('You’re on Free: 3 of 5 summaries and 12 of 20 chat messages left right now.')).toBeTruthy();
   expect(screen.getByRole('heading',{name:'Plans & billing'})).toBeTruthy();

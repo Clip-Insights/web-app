@@ -29,11 +29,33 @@ describe('account usage provider', () => {
     render(<AccountUsageProvider><Probe /></AccountUsageProvider>);
     await screen.findByText('ready:60');
     expect(latest.usage.data.summary).toMatchObject({ left: 4, status: 'ok' });
-    act(() => latest.refresh());
+    act(() => { latest.refresh(); });
     expect(screen.getByText('ready:60')).toBeTruthy();
     await act(async () => finish(storage(70)));
     expect(screen.getByText('ready:30')).toBeTruthy();
     expect(fetchMyPlan).toHaveBeenCalledTimes(2);
+  });
+
+  it('requests storage at the slash-terminated URL, which avoids a redirect round trip', async () => {
+    auth.authRequest.mockResolvedValue(storage(40));
+    render(<AccountUsageProvider><Probe /></AccountUsageProvider>);
+    await screen.findByText('ready:60');
+    expect(auth.authRequest).toHaveBeenCalledWith(expect.objectContaining({ url: expect.stringMatching(/userspace\/storage-info\/$/) }));
+  });
+
+  it('resolves refresh with whether the plan refetch succeeded, keeping figures when it fails', async () => {
+    auth.authRequest.mockResolvedValue(storage(40));
+    render(<AccountUsageProvider><Probe /></AccountUsageProvider>);
+    await screen.findByText('ready:60');
+    // Start inside act so the refetch can run; the promise settles afterwards.
+    let result;
+    await act(async () => { result = latest.refresh(); });
+    expect(await result).toBe(true);
+    fetchMyPlan.mockRejectedValueOnce(new Error('offline'));
+    await act(async () => { result = latest.refresh(); });
+    expect(await result).toBe(false);
+    expect(latest.plan.status).toBe('ready');
+    expect(latest.plan.data).toMatchObject({ name: 'Free' });
   });
 
   it('fetches nothing for a signed-out visitor', async () => {
