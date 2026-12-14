@@ -1,6 +1,6 @@
 import { PricingSkeleton, Skeleton } from '../../components/Loading/Skeletons';
 import PropTypes from 'prop-types';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useSearchParams } from 'react-router';
 import { readPlanSelection, withPlanSelection } from '../../utils/planSelection';
 import { toast } from 'sonner';
@@ -11,7 +11,7 @@ import { Check, Minus } from 'lucide-react';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useAccountUsage } from '../../context/useAccountUsage';
 import { useAuth } from '../../context/useAuth';
-import { fetchMyPlan, fetchPlans, formatStorage } from '../../services/planService';
+import { fetchPlans, formatStorage } from '../../services/planService';
 import {
   cancelSubscription,
   createCheckout,
@@ -217,36 +217,44 @@ function PlansAndBilling() {
   };
   const [plans, setPlans] = useState(null);
   const [catalog, setCatalog] = useState({});
-  const [currentSlug, setCurrentSlug] = useState(null);
   const [subscription, setSubscription] = useState(null);
   const [busyPlan, setBusyPlan] = useState(null);
   const [error, setError] = useState(false);
   const [checkoutError, setCheckoutError] = useState('');
   const [catalogLoading, setCatalogLoading] = useState(true);
-  const [accountLoading, setAccountLoading] = useState(true);
-  const [accountError, setAccountError] = useState(false);
+  const [subscriptionLoading, setSubscriptionLoading] = useState(true);
+  const [subscriptionError, setSubscriptionError] = useState(false);
+  // True while a plan change is being re-read, and after that re-read failed.
+  const [settling, setSettling] = useState(false);
+  const [planStale, setPlanStale] = useState(false);
+  const [planChecking, setPlanChecking] = useState(() => account?.plan?.status === 'ready');
   const [billingError, setBillingError] = useState(false);
   const [cancelBusy, setCancelBusy] = useState(false);
   const [confirmingCancel, setConfirmingCancel] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
-  const refreshMine = useCallback(async (active = () => true) => {
+  const refreshSubscription = useCallback(async (active = () => true) => {
     try {
-      const mine = await fetchMyPlan(authRequest);
-      if (active()) { setCurrentSlug(mine?.plan?.slug ?? null); setAccountError(false); }
-      const nextSubscription = await fetchSubscription(authRequest);
-      if (active()) setSubscription(nextSubscription);
+      const next = await fetchSubscription(authRequest);
+      if (active()) { setSubscription(next); setSubscriptionError(false); }
     } catch (e) {
-      if (active()) setAccountError(true);
+      if (active()) setSubscriptionError(true);
       // Only the message: an axios error's config holds the Bearer token.
-      console.error('Failed to load account billing:', e.message);
-    } finally { if (active()) setAccountLoading(false); }
+      console.error('Failed to load subscription:', e.message);
+    } finally { if (active()) setSubscriptionLoading(false); }
   }, [authRequest]);
+
+  // The plan comes from the shared provider (one plans/me/ request for the whole
+  // app); the page fetches only what is its own, in parallel with it.
+  const sharedPlan = account?.plan;
+  const currentSlug = sharedPlan?.data?.slug ?? null;
+  const accountLoading = !sharedPlan || sharedPlan.status === 'loading' || subscriptionLoading || settling || planChecking;
+  const accountError = sharedPlan?.status === 'error' || planStale || subscriptionError;
 
   useEffect(() => {
     let cancelled = false;
     setError(false); setBillingError(false); setCatalogLoading(true);
-    setAccountLoading(true); setAccountError(false);
+    setSubscriptionLoading(true); setSubscriptionError(false);
     fetchPlans()
       .then(value => { if (!cancelled) setPlans(value); })
       .catch(() => { if (!cancelled) setError(true); });
@@ -254,15 +262,36 @@ function PlansAndBilling() {
       .then(value => { if (!cancelled) setCatalog(Object.fromEntries(value.map(item => [item.plan_slug, item]))); })
       .catch(() => { if (!cancelled) setBillingError(true); })
       .finally(() => { if (!cancelled) setCatalogLoading(false); });
-    refreshMine(() => !cancelled);
+    refreshSubscription(() => !cancelled);
     return () => { cancelled = true; };
-  }, [refreshMine, attempt]);
+  }, [refreshSubscription, attempt]);
 
   // The header, sidebar and dashboard read the shared account figures, so a plan
-  // change refreshes those as well as this page's own copy.
+  // change refetches those once and the subscription alongside. Purchases stay
+  // unavailable (`settling`) until both are re-read, so the old plan is never
+  // offered for purchase; a failed quiet refresh keeps old figures, so it is
+  // surfaced as an error instead.
   const refreshAfterChange = async () => {
-    account?.refresh();
-    await refreshMine();
+    setSettling(true);
+    try {
+      const [planRefreshed] = await Promise.all([account?.refresh?.(), refreshSubscription()]);
+      setPlanStale(planRefreshed === false);
+    } finally { setSettling(false); }
+  };
+  // Opened from another page, the shared plan may be hours old and checkout doesn't
+  // reject a plan the user already has, so re-read it before offering a purchase.
+  // On a full page load it is still loading here, so nothing is fetched twice.
+  const planOnOpen = useRef(sharedPlan);
+  useEffect(() => {
+    if (planOnOpen.current?.status !== 'ready') return undefined;
+    let active = true;
+    planOnOpen.current.refresh().then(ok => { if (active) { setPlanStale(!ok); setPlanChecking(false); } });
+    return () => { active = false; };
+  }, []);
+  // Only a failed shared plan needs its own retry; otherwise it is already fresh.
+  const retryBilling = () => {
+    if (sharedPlan?.status === 'error' || planStale) { setPlanStale(false); sharedPlan?.retry?.(); }
+    setAttempt(value => value + 1);
   };
   const activation = usePlanActivation(authRequest, true, refreshAfterChange);
   const handleUpgrade = async (plan) => {
@@ -353,14 +382,14 @@ function PlansAndBilling() {
       {error && (
         <div className="text-center py-16">
           <p className="text-muted-foreground">Plans couldn&apos;t be loaded. Check your connection and try again.</p>
-          <Button onClick={() => setAttempt(value => value + 1)} className="mt-4">Retry</Button>
+          <Button onClick={retryBilling} className="mt-4">Retry</Button>
         </div>
       )}
 
       {checkoutError && <div className="mb-6"><Notice tone="error">{checkoutError}</Notice></div>}
       {activation.status !== 'idle' && <div className="mb-6"><Notice tone={activation.status === 'confirmed' ? 'success' : activation.status === 'error' ? 'error' : 'info'} action={['delayed', 'error'].includes(activation.status) && <div className="flex flex-wrap gap-4"><Button variant="link" onClick={activation.retry} className="h-11 px-0">Check plan status</Button><a href="https://clipinsights.org/contact" className="inline-flex min-h-11 items-center rounded-sm text-muted-foreground underline underline-offset-4">Contact support</a></div>}>{activation.status === 'checking' ? 'Payment received. We’re waiting for your plan to activate. You don’t need to pay again.' : activation.status === 'confirmed' ? 'Your plan is active. Your updated allowances are ready to use.' : activation.status === 'error' ? 'We couldn’t check your plan status. Check your connection and try again before making another payment.' : 'Your payment is taking a little longer to confirm. Check your plan status again in a moment, or contact support. Please don’t pay again.'}</Notice></div>}
       {!plans && !error && <PricingSkeleton />}
-      {(billingError || accountError) && !error && <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-card p-4 text-sm text-muted-foreground ring-1 ring-foreground/10"><p>Some billing details couldn’t be loaded. Please retry before choosing a plan.</p><Button variant="outline" onClick={() => setAttempt(value => value + 1)}>Retry billing</Button></div>}
+      {(billingError || accountError) && !error && <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-card p-4 text-sm text-muted-foreground ring-1 ring-foreground/10"><p>Some billing details couldn’t be loaded. Please retry before choosing a plan.</p><Button variant="outline" onClick={retryBilling}>Retry billing</Button></div>}
 
       {plans && (
         <>

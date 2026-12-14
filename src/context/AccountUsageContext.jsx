@@ -24,7 +24,8 @@ export function AccountUsageProvider({ children }) {
       data: plan.data?.usage ? { summary: aiAllowance(plan.data.usage.summary), chat: aiAllowance(plan.data.usage.chat) } : null,
     },
     storage: { ...storage, data: storage.data ? storageAllowance(storage.data) : null },
-    refresh: () => { refreshPlan(); refreshStorage(); },
+    // Resolves once the plan refetch settles (true if it succeeded); storage follows on its own.
+    refresh: () => { refreshStorage(); return refreshPlan(); },
   }), [plan, storage, refreshPlan, refreshStorage]);
 
   return <AccountUsageContext.Provider value={value}>{children}</AccountUsageContext.Provider>;

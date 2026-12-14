@@ -23,7 +23,7 @@ const MB = 1024 * 1024;
 const library = {
   'userspace/folders/': [{ id: 2, name: 'Physics', created_date: '2026-01-02' }, { id: 4, name: 'Biology', created_date: '2026-01-01' }],
   'userspace/files/': { files: [{ id: 10, name: 'a.pdf', size: MB, folder_id: 2 }, { id: 11, name: 'b.pdf', size: MB, folder_id: 2 }, { id: 12, name: 'c.pdf', size: MB, folder_id: null }] },
-  'userspace/storage-info': { message: 'success', allowed_space: 100 * MB, used_space: 3 * MB },
+  'userspace/storage-info/': { message: 'success', allowed_space: 100 * MB, used_space: 3 * MB },
 };
 const respond = async (config) => {
   if (config.method !== 'get') return { data: { ok: true } };
