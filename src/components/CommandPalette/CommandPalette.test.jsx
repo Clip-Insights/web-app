@@ -1,0 +1,80 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
+import CommandPalette from './CommandPalette';
+
+let library;
+vi.mock('../../hooks/useLibrary', () => ({ default: () => library }));
+
+const files = Array.from({ length: 7 }, (_, index) => ({
+  id: index + 1,
+  name: `Lecture ${index + 1}.pdf`,
+  path: `https://files.example/${index + 1}.pdf`,
+  folder_id: index % 2 ? 2 : null,
+  created_date: `2026-01-0${index + 1}T00:00:00Z`,
+}));
+
+function Where() { return <p data-testid="where">{useLocation().pathname}</p>; }
+function show(onOpenChange = vi.fn()) {
+  render(
+    <MemoryRouter initialEntries={['/']}>
+      <Routes><Route path="*" element={<><Where /><CommandPalette open onOpenChange={onOpenChange} /></>} /></Routes>
+    </MemoryRouter>,
+  );
+  return { dialog: screen.getByRole('dialog', { name: 'Search' }), onOpenChange };
+}
+
+beforeEach(() => {
+  library = { status: 'ready', files, folders: [{ id: 2, name: 'Physics' }], unfiledCount: 4, createFolder: vi.fn() };
+  vi.spyOn(window, 'open').mockImplementation(() => null);
+});
+
+describe('CommandPalette', () => {
+  it('lists the newest five files, folders and pages before anything is typed', () => {
+    const { dialog } = show();
+    const recent = within(dialog).getByRole('group', { name: 'Recent files' });
+    const names = within(recent).getAllByRole('option').map(option => option.textContent);
+    expect(names).toHaveLength(5);
+    expect(names[0]).toMatch(/^Lecture 7/);
+    expect(within(within(dialog).getByRole('group', { name: 'Folders' })).getByRole('option', { name: 'Physics' })).toBeTruthy();
+    expect(within(dialog).getByRole('option', { name: 'Plans & billing' })).toBeTruthy();
+  });
+
+  it('searches every file by name once something is typed, and opens the PDF in a new tab', async () => {
+    const user = userEvent.setup();
+    const { dialog, onOpenChange } = show();
+    await user.type(within(dialog).getByRole('combobox'), 'lecture 1');
+    const option = within(dialog).getByRole('option', { name: /Lecture 1\b/ });
+    expect(option.textContent).toMatch(/Not in a folder/);
+    await user.keyboard('{Enter}');
+    expect(window.open).toHaveBeenCalledWith('https://files.example/1.pdf', '_blank', 'noopener');
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it('opens a folder or page in the app', async () => {
+    const user = userEvent.setup();
+    const { dialog } = show();
+    await user.click(within(dialog).getByRole('option', { name: 'Account settings' }));
+    expect(screen.getByTestId('where').textContent).toBe('/settings');
+    await user.click(within(dialog).getByRole('option', { name: /^Physics/ }));
+    expect(screen.getByTestId('where').textContent).toBe('/files/2');
+  });
+
+  it('says when nothing matches, without matching file ids', async () => {
+    const user = userEvent.setup();
+    const { dialog } = show();
+    await user.type(within(dialog).getByRole('combobox'), 'zzzz');
+    expect(within(dialog).getByText('Nothing matches “zzzz”.')).toBeTruthy();
+  });
+
+  it('creates a folder from the Actions group and opens it', async () => {
+    const user = userEvent.setup();
+    library.createFolder.mockResolvedValue({ id: 9, name: 'Maths' });
+    const { dialog } = show();
+    await user.click(within(dialog).getByRole('option', { name: 'New folder' }));
+    await user.type(screen.getByLabelText('Folder name'), 'Maths{Enter}');
+    expect(library.createFolder).toHaveBeenCalledWith('Maths');
+    expect(await screen.findByText('/files/9')).toBeTruthy();
+  });
+});

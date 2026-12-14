@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link, Outlet, useLocation } from 'react-router';
 import { useAuth } from '../context/useAuth';
 import { Button } from '@/components/ui/button';
@@ -6,13 +7,17 @@ import { SidebarProvider } from '@/components/ui/sidebar';
 import Header from '../components/Header/Header';
 import { AccountUsageProvider } from '../context/AccountUsageContext';
 import { LibraryProvider } from '../context/LibraryContext';
+import CommandPalette from '../components/CommandPalette/CommandPalette';
+import useCommandPaletteHotkey from '../components/CommandPalette/useCommandPaletteHotkey';
 
 function MainLayout() {
   const location = useLocation();
   const { isAuthenticated } = useAuth();
+  const [searchOpen, setSearchOpen] = useState(false);
 
   const hideSidebarRoutes = ['/login', '/signup', '/reset-password'];
   const shouldHideSidebar = hideSidebarRoutes.includes(location.pathname) || location.pathname.startsWith('/reset-password/');
+  useCommandPaletteHotkey(setSearchOpen, isAuthenticated && !shouldHideSidebar);
 
   if (shouldHideSidebar) {
     return <main className="min-h-screen bg-background text-foreground"><Outlet /></main>;
@@ -44,12 +49,13 @@ function MainLayout() {
       <SidebarProvider open onOpenChange={() => {}} style={{ '--sidebar-width': '15rem' }} className="bg-background text-foreground">
         <Sidebar />
         <div className="flex min-w-0 flex-1 flex-col">
-          <Header />
+          <Header onSearch={() => setSearchOpen(true)} />
           <main className="flex-1 p-4 sm:p-6 lg:px-8">
             <Outlet />
           </main>
         </div>
       </SidebarProvider>
+      <CommandPalette open={searchOpen} onOpenChange={setSearchOpen} />
       </LibraryProvider>
     </AccountUsageProvider>
   );

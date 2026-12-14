@@ -12,7 +12,7 @@ import { Input } from '@/components/ui/input';
 import { fetchProfile, requestPasswordReset, updateProfileName } from '../../services/accountService';
 import { formatStorage } from '../../services/planService';
 import { formatMegabytes } from '@/lib/allowance';
-import { LIBRARY_SHORTCUTS } from '@/lib/shortcuts';
+import { LIBRARY_SHORTCUTS, searchKeys } from '@/lib/shortcuts';
 
 const NOT_LOADED = { status: 'loading', data: null };
 
@@ -203,7 +203,11 @@ export default function Settings() {
 
           <Section id="keyboard" title="Keyboard">
             <div className={panel}>
-              <p className="border-b border-border px-4 py-3 text-muted-foreground">These work in your file list. Press <Kbd>?</Kbd> there to see them any time.</p>
+              <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
+                <span>Search files, folders and pages from anywhere</span>
+                <span className="flex gap-1">{searchKeys().map(key => <Kbd key={key}>{key}</Kbd>)}</span>
+              </div>
+              <p className="border-b border-border px-4 py-3 text-muted-foreground">The rest work in your file list. Press <Kbd>?</Kbd> there to see them any time.</p>
               <dl className="grid gap-x-8 px-4 py-2 sm:grid-cols-2">
                 {LIBRARY_SHORTCUTS.map(([keys, label]) => (
                   <div key={label} className="flex items-center justify-between gap-3 py-1.5">
