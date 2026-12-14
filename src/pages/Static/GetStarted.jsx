@@ -6,8 +6,8 @@ import { Skeleton } from '../../components/Loading/Skeletons';
 import { useAuth } from '../../context/useAuth';
 import useLibrary from '../../hooks/useLibrary';
 import { cn } from '@/lib/utils';
+import { FOLDERS_PATH, STORE_URL, setupSteps } from '@/lib/onboarding';
 
-const STORE_URL = 'https://chromewebstore.google.com/detail/clip-insights/ccgechmifoecebnimnccgahnoklklilj';
 const WALKTHROUGH_URL = 'https://youtu.be/qP1heQSfVUA';
 
 const external = (href, label) => (
@@ -17,38 +17,30 @@ const external = (href, label) => (
 );
 const internal = (to, label) => <Button asChild size="sm" variant="outline"><Link to={to}>{label}<ArrowRight aria-hidden="true" /></Link></Button>;
 
-/**
- * The three steps, ticked from the real library. The extension can't be seen
- * from here, but every PDF comes from it, so a saved PDF also ticks step 1.
- */
+/** The three shared steps, with this page's longer copy and actions. */
 function stepsFor({ signedIn, fileCount, folderCount }) {
-  return [
-    {
-      title: 'Add the extension to Chrome',
+  const details = {
+    extension: {
       text: 'It sits beside the YouTube player. Capture a frame and write a timestamped note without pausing your train of thought.',
-      done: fileCount > 0,
       action: external(STORE_URL, 'Get the extension'),
     },
-    {
-      title: 'Save your first PDF here',
+    pdf: {
       text: 'Export your frames, notes and AI insights as a PDF from the extension, then keep it in your library.',
-      done: fileCount > 0,
       action: signedIn ? internal('/files', 'Open your files') : internal('/signup', 'Create a free account'),
     },
-    {
-      title: 'Give each course a folder',
+    folder: {
       text: 'Keep a subject’s PDFs together, so the next study session starts where the last one ended.',
-      done: folderCount > 0,
-      action: signedIn ? internal('/files', 'Make a folder') : null,
+      action: signedIn ? internal(FOLDERS_PATH, 'Make a folder') : null,
     },
-  ];
+  };
+  return setupSteps({ fileCount, folderCount }).map(step => ({ ...step, ...details[step.key] }));
 }
 
 function Journey({ steps, loading }) {
   return (
     <ol className="grid gap-4 md:grid-cols-3">
       {steps.map((step, index) => (
-        <li key={step.title} className={cn('flex flex-col rounded-xl p-6 ring-1', step.done ? 'bg-card/60 ring-foreground/5' : 'bg-card ring-foreground/10 shadow-[0_10px_30px_-18px_rgb(0_0_0/0.3)]')}>
+        <li key={step.key} className={cn('flex flex-col rounded-xl p-6 ring-1', step.done ? 'bg-card/60 ring-foreground/5' : 'bg-card ring-foreground/10 shadow-[0_10px_30px_-18px_rgb(0_0_0/0.3)]')}>
           <span aria-hidden="true" className={cn('flex size-10 items-center justify-center text-4xl font-semibold leading-none tabular-nums', step.done ? 'text-success' : 'text-primary')}>
             {loading ? <Skeleton className="size-8 rounded-full" /> : step.done ? <Check className="size-9" strokeWidth={1.75} /> : index + 1}
           </span>

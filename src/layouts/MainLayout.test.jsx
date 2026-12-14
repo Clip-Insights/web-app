@@ -105,6 +105,7 @@ describe('app shell', () => {
     expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Your account' }));
     expect(screen.getByRole('menuitem', { name: 'Account settings' }).getAttribute('href')).toBe('/settings');
+    expect(screen.getByRole('menuitem', { name: 'Get started' }).getAttribute('href')).toBe('/get-started');
     await user.click(screen.getByRole('menuitem', { name: 'Sign out' }));
     expect(logout).toHaveBeenCalled();
     expect(await screen.findByText('Login page')).toBeTruthy();
@@ -121,7 +122,7 @@ describe('app shell', () => {
       expect(screen.queryByRole('dialog')).toBeNull();
       await user.click(screen.getByRole('button', { name: 'Open navigation' }));
       const dialog = screen.getByRole('dialog', { name: 'Workspace' });
-      await user.click(within(dialog).getByRole('link', { name: 'Get started' }));
+      await user.click(within(dialog).getByRole('link', { name: /All files/ }));
       expect(screen.queryByRole('dialog')).toBeNull();
     });
   });

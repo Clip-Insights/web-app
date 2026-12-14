@@ -76,7 +76,7 @@ export default function RecentlySaved({ library, rows = 7 }) {
       {file && dialog.type === 'move' && (
         <MovePopup
           folders={library.folders.filter(folder => !sameId(folder.id, file.folder_id))}
-          foldersError={library.foldersError} onRetryFolders={library.retry} error={moveError} isLoading={busy}
+          foldersError={library.foldersError} onRetryFolders={library.retry} onCreateFolder={library.createFolder} error={moveError} isLoading={busy}
           onCancel={close}
           onSelect={async (folderId) => {
             setBusy(true); setMoveError('');
