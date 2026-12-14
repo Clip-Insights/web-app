@@ -135,7 +135,7 @@ function ComparisonTable({ plans, cycle, catalog, currentSlug, usage, action }) 
   const accent = slug => slug === 'pro' ? 'shadow-[inset_0_2px_0_var(--primary)]' : '';
   const tint = slug => currentSlug === slug ? 'bg-secondary/50' : '';
   return (
-    <div className="overflow-x-auto rounded-lg border border-border bg-card">
+    <div className="overflow-x-auto rounded-xl bg-card ring-1 ring-foreground/10">
       <table className="w-full min-w-[640px] text-sm">
         <thead>
           <tr className="border-b border-border align-top">
@@ -176,7 +176,7 @@ ComparisonTable.propTypes = {
 /** Phones, and the review step: one plan per card, so nothing scrolls sideways. */
 function PlanCard({ plan, cycle, catalog, current, usage, rows, action, large = false }) {
   return (
-    <div className={`rounded-lg border border-border p-5 ${current ? 'bg-secondary/50' : 'bg-card'} ${plan.slug === 'pro' ? 'shadow-[inset_0_2px_0_var(--primary)]' : ''}`}>
+    <div className={`rounded-xl p-5 ring-1 ring-foreground/10 ${current ? 'bg-secondary/50' : 'bg-card'} ${plan.slug === 'pro' ? 'shadow-[inset_0_2px_0_var(--primary)]' : ''}`}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <span className="text-sm font-semibold">{plan.name}</span>
@@ -325,7 +325,7 @@ function PlansAndBilling() {
 
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">{selectedPlan ? `Your ${selectedPlan.name} plan` : 'Plans & billing'}</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">{selectedPlan ? `Your ${selectedPlan.name} plan` : 'Plans & billing'}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {selectedPlan ? 'Review your selection. Checkout opens only when you choose to continue.'
               : currentPlan && usage ? `You’re on ${currentPlan.name}: ${usage.summary.left} of ${usage.summary.limit} summaries and ${usage.chat.left} of ${usage.chat.limit} chat messages left right now.`
