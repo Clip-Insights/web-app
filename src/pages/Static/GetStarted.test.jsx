@@ -22,7 +22,7 @@ describe('get started', () => {
     expect(screen.getByText(/0 of 3 done/)).toBeTruthy();
     expect(screen.getAllByRole('link', { name: /Get the extension|Get the Chrome extension/ }).length).toBe(2);
     expect(screen.getByRole('link', { name: 'Open your files' }).getAttribute('href')).toBe('/files');
-    expect(screen.getByRole('link', { name: 'Make a folder' }).getAttribute('href')).toBe('/files');
+    expect(screen.getByRole('link', { name: 'Make a folder' }).getAttribute('href')).toBe('/folders');
   });
 
   it('ticks the extension and PDF steps once a PDF is saved', () => {

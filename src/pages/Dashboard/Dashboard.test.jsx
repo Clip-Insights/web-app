@@ -129,6 +129,7 @@ describe('library on the dashboard', () => {
     const setup = await screen.findByRole('region', { name: /Get set up/ });
     expect(setup.textContent).toMatch(/0 of 3 done/);
     expect(within(setup).getByRole('button', { name: 'Upload a PDF' })).toBeTruthy();
+    expect(within(setup).getByRole('link', { name: 'Make a folder' }).getAttribute('href')).toBe('/folders');
     expect(screen.queryByRole('region', { name: 'Recently saved' })).toBeNull();
   });
 });

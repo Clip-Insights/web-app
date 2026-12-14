@@ -20,15 +20,16 @@ describe('account recovery', () => {
     await screen.findByRole('heading',{name:'Check your inbox.'});
     expect(requestPasswordReset).toHaveBeenLastCalledWith('learner@example.test');
   });
-  it('blocks mismatched passwords and offers a new link when the reset token expires', async () => {
+  it('checks the shared password rule and offers a new link when the reset token expires', async () => {
     updatePassword.mockRejectedValue(Object.assign(new Error('Reset token expired.'), {status:400}));
     show('/reset-password/user/token', <ResetPasswordNew/>, '/reset-password/:uid/:token');
-    fireEvent.change(screen.getByLabelText('New password'),{target:{value:'securepass1'}});
-    fireEvent.change(screen.getByLabelText('Confirm password'),{target:{value:'different1'}});
+    fireEvent.change(screen.getByLabelText('New password'),{target:{value:'12345678'}});
     fireEvent.click(screen.getByRole('button',{name:'Update password'}));
     expect(updatePassword).not.toHaveBeenCalled();
-    expect(screen.getByRole('alert').textContent).toMatch(/don’t match/);
-    fireEvent.change(screen.getByLabelText('Confirm password'),{target:{value:'securepass1'}});
+    expect(screen.getByRole('alert').textContent).toBe('Use at least 8 characters, including a letter and a number.');
+    expect(screen.getByLabelText('New password').getAttribute('aria-invalid')).toBe('true');
+    fireEvent.change(screen.getByLabelText('New password'),{target:{value:'securepass1'}});
+    expect(screen.queryByRole('alert')).toBeNull();
     fireEvent.click(screen.getByRole('button',{name:'Update password'}));
     expect(await screen.findByRole('link',{name:'Request a new reset link'})).toBeTruthy();
   });
@@ -36,7 +37,6 @@ describe('account recovery', () => {
     updatePassword.mockResolvedValue({});
     show('/reset-password/user/token',<ResetPasswordNew/>, '/reset-password/:uid/:token');
     fireEvent.change(screen.getByLabelText('New password'),{target:{value:'securepass1'}});
-    fireEvent.change(screen.getByLabelText('Confirm password'),{target:{value:'securepass1'}});
     fireEvent.click(screen.getByRole('button',{name:'Update password'}));
     await screen.findByRole('heading',{name:'You’re ready to sign in.'});
     expect(screen.getByRole('link',{name:'Back to sign in'}).getAttribute('href')).toBe('/login');

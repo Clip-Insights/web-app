@@ -8,9 +8,8 @@ import AuthField from "../../components/Auth/AuthField";
 import GoogleAuthButton from "../../components/Auth/GoogleAuthButton";
 import { getApiUrl } from "../../services/apiService";
 import { useAuth } from "../../context/useAuth";
+import { PASSWORD_HINT, isValidPassword } from "../../lib/password";
 
-// At least 8 characters with a digit, the rule this form has always checked.
-const PASSWORD_RULE = /^(?=.*\d).{8,}$/;
 
 const Signup = () => {
   const selection = readPlanSelection(useLocation().search);
@@ -35,7 +34,7 @@ const Signup = () => {
   const handleSignup = async (e) => {
     e.preventDefault();
     if (!email) return setErrors({ email: "Enter your email address." });
-    if (!PASSWORD_RULE.test(password)) return setErrors({ password: "Use at least 8 characters, including a number." });
+    if (!isValidPassword(password)) return setErrors({ password: PASSWORD_HINT });
     setErrors({});
     setLoading(true);
 
@@ -115,7 +114,7 @@ const Signup = () => {
       <form onSubmit={handleSignup} aria-label="Create account" noValidate>
         <fieldset disabled={loading} className="space-y-4">
           <AuthField ref={emailInput} label="Email address" id="email" type="email" autoComplete="email" placeholder="you@example.com" error={errors.email} value={email} onChange={(e) => { setEmail(e.target.value); if (errors.email) setErrors({}); }} />
-          <AuthField ref={passwordInput} label="Password" id="password" type="password" autoComplete="new-password" placeholder="Create a password" hint={errors.password ? undefined : "Use at least 8 characters, including a number."} error={errors.password} value={password} onChange={(e) => { setPassword(e.target.value); if (errors.password) setErrors({}); }} />
+          <AuthField ref={passwordInput} label="Password" id="password" type="password" autoComplete="new-password" placeholder="Create a password" hint={errors.password ? undefined : PASSWORD_HINT} error={errors.password} value={password} onChange={(e) => { setPassword(e.target.value); if (errors.password) setErrors({}); }} />
           <AuthField label="Name (optional)" id="name" required={false} autoComplete="name" placeholder="What should we call you?" value={name} onChange={(e) => setName(e.target.value)} />
           <AuthSubmit busy={loading}>{loading ? 'Creating account…' : 'Create free account'}</AuthSubmit>
         </fieldset>
