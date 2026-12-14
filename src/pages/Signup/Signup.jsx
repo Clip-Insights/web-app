@@ -1,15 +1,16 @@
 import { readPlanSelection, withPlanSelection, planDestination, clearPendingPlanSelection, rememberPlanSelection } from "../../utils/planSelection";
 import { useEffect, useRef, useState } from "react";
-import { handleError, handleSuccess } from "../../services/Utils";
 import { AuthDivider, AuthSubmit } from '../../components/Auth/AuthActions';
 import { Link, Navigate, useLocation, useNavigate } from "react-router";
 import AuthLayout from "../../components/Auth/AuthLayout";
+import Notice from "../../components/Feedback/Notice";
 import AuthField from "../../components/Auth/AuthField";
 import GoogleAuthButton from "../../components/Auth/GoogleAuthButton";
-import { getApiUrl } from "../../services/apiService";
+import { signUp, signUpWithGoogle } from "../../services/authService";
 import { useAuth } from "../../context/useAuth";
 import { PASSWORD_HINT, isValidPassword } from "../../lib/password";
 
+const GOOGLE_FAILED = "Google sign-up didn’t work. Try again, or sign up with your email.";
 
 const Signup = () => {
   const selection = readPlanSelection(useLocation().search);
@@ -39,35 +40,21 @@ const Signup = () => {
     setLoading(true);
 
     try {
-      const url = getApiUrl("account/signup/");
-      const response = await fetch(url, {
-        method: "POST",
-        // Name is optional; when it is left out the server uses the part of the
-        // email before the "@".
-        body: JSON.stringify({ email, password, ...(name.trim() && { name: name.trim() }) }),
-        headers: {
-          "Content-Type": "application/json",
-        },
-      });
-
-      const contentType = response.headers.get("content-type");
-      if (!contentType || !contentType.includes("application/json")) {
-        throw new Error("Server returned non-JSON response");
-      }
-
-      const data = await response.json();
-
-      if (response.ok) {
-        rememberPlanSelection(selection);
-        navigate(withPlanSelection("/signup-success", selection));
-      } else if (data.errors?.email?.[0]) {
-        setErrors({ email: /already exists/i.test(data.errors.email[0]) ? "An account with this email already exists. Sign in instead." : data.errors.email[0] });
-      } else {
-        handleError(data.message || "An unknown error occurred. Please try again.");
-      }
+      await signUp(email, password, name);
+      rememberPlanSelection(selection);
+      navigate(withPlanSelection("/signup-success", selection));
     } catch (error) {
-      console.error("Signup error:", error.message);
-      handleError("Server error. Please try again later.");
+      const { email: emailErrors, password: passwordErrors } = error.fieldErrors || {};
+      if (emailErrors?.[0]) {
+        setErrors({ email: /already exists/i.test(emailErrors[0]) ? "An account with this email already exists. Sign in instead." : emailErrors[0] });
+      } else if (passwordErrors?.[0]) {
+        setErrors({ password: passwordErrors[0] });
+      } else if (error.status) {
+        setErrors({ form: error.message });
+      } else {
+        console.error("Signup error:", error.message);
+        setErrors({ form: "We couldn’t reach Clip Insights. Check your connection and try again." });
+      }
     } finally {
       setLoading(false);
     }
@@ -75,33 +62,19 @@ const Signup = () => {
 
   const handleGoogleSignup = async (credentialResponse) => {
     try {
-      const url = getApiUrl("account/google-login/");
-      const response = await fetch(url, {
-        method: "POST",
-        body: JSON.stringify({ token: credentialResponse.credential }),
-        headers: {
-          "Content-Type": "application/json",
-        },
-      });
-
-      const data = await response.json();
-
-      if (response.ok) {
-        login({ access: data.token.access, refresh: data.token.refresh });
-        handleSuccess("Signed up with Google!");
-        clearPendingPlanSelection();
-        navigate(planDestination(selection));
-      } else {
-        handleError(data.error || "Google signup failed");
-      }
+      const data = await signUpWithGoogle(credentialResponse.credential);
+      login({ access: data.token.access, refresh: data.token.refresh });
+      clearPendingPlanSelection();
+      navigate(planDestination(selection));
     } catch (error) {
       console.error("Google signup error:", error.message);
-      handleError("Google signup failed. Please try again.");
+      setErrors({ form: error.status ? error.message : GOOGLE_FAILED });
     }
   };
 
   if (isAuthenticated) return <Navigate to={planDestination(selection)} replace />;
 
+  const clear = (key) => { if (errors[key] || errors.form) setErrors({}); };
   return (
     <AuthLayout headline="Turn the next video into notes you’ll keep.">
       <div className="mb-8">
@@ -109,12 +82,13 @@ const Signup = () => {
         <p className="mt-3 text-sm leading-6 text-muted-foreground">Keep your study PDFs in one place and get AI summaries of the videos you learn from. The Free plan includes 100&nbsp;MB of storage and 5 AI summaries a day.</p>
       </div>
       {selection && <p className="mb-6 rounded-lg border bg-background p-4 text-sm text-muted-foreground">Your selected plan and {selection.billing} billing will be kept while you sign in. You can review the total before payment.</p>}
-      <GoogleAuthButton text="signup_with" onSuccess={handleGoogleSignup} onError={() => handleError("Google signup failed")} />
+      {errors.form && <div className="mb-6"><Notice tone="error">{errors.form}</Notice></div>}
+      <GoogleAuthButton text="signup_with" onSuccess={handleGoogleSignup} onError={() => setErrors({ form: GOOGLE_FAILED })} />
       <AuthDivider>or sign up with email</AuthDivider>
       <form onSubmit={handleSignup} aria-label="Create account" noValidate>
         <fieldset disabled={loading} className="space-y-4">
-          <AuthField ref={emailInput} label="Email address" id="email" type="email" autoComplete="email" placeholder="you@example.com" error={errors.email} value={email} onChange={(e) => { setEmail(e.target.value); if (errors.email) setErrors({}); }} />
-          <AuthField ref={passwordInput} label="Password" id="password" type="password" autoComplete="new-password" placeholder="Create a password" hint={errors.password ? undefined : PASSWORD_HINT} error={errors.password} value={password} onChange={(e) => { setPassword(e.target.value); if (errors.password) setErrors({}); }} />
+          <AuthField ref={emailInput} label="Email address" id="email" type="email" autoComplete="email" placeholder="you@example.com" error={errors.email} value={email} onChange={(e) => { setEmail(e.target.value); clear('email'); }} />
+          <AuthField ref={passwordInput} label="Password" id="password" type="password" autoComplete="new-password" placeholder="Create a password" hint={errors.password ? undefined : PASSWORD_HINT} error={errors.password} value={password} onChange={(e) => { setPassword(e.target.value); clear('password'); }} />
           <AuthField label="Name (optional)" id="name" required={false} autoComplete="name" placeholder="What should we call you?" value={name} onChange={(e) => setName(e.target.value)} />
           <AuthSubmit busy={loading}>{loading ? 'Creating account…' : 'Create free account'}</AuthSubmit>
         </fieldset>

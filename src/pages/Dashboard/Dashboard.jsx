@@ -6,7 +6,7 @@ import { useAuth } from '../../context/useAuth';
 import { useAccountUsage } from '../../context/useAccountUsage';
 import useLibrary from '../../hooks/useLibrary';
 import useAsyncResource from '../../hooks/useAsyncResource';
-import { getApiUrl } from '../../services/apiService';
+import { fetchProfile } from '../../services/accountService';
 import { fetchPlans } from '../../services/planService';
 import UsageLedger from '../../components/Dashboard/UsageLedger';
 import RecentlySaved from '../../components/Dashboard/RecentlySaved';
@@ -26,10 +26,7 @@ const Dashboard = () => {
   const { authRequest } = useAuth();
   const account = useAccountUsage();
   const library = useLibrary();
-  const profile = useAsyncResource(useCallback(async () => {
-    const response = await authRequest({ method: 'get', url: getApiUrl('account/profile/') });
-    return response.data;
-  }, [authRequest]));
+  const profile = useAsyncResource(useCallback(() => fetchProfile(authRequest), [authRequest]));
   // The plan catalogue only adds the "next plan up" column, so a failure just hides it.
   const plans = useAsyncResource(fetchPlans);
   const uploadInput = useRef(null);
