@@ -98,6 +98,19 @@ describe('app shell', () => {
     expect((await within(nav).findByRole('link', { name: 'Maths 0' })).getAttribute('aria-current')).toBe('page');
   });
 
+  it('opens search from the header and with Ctrl+K, and closes it with Escape', async () => {
+    const user = userEvent.setup();
+    renderAt('/');
+    await user.click(screen.getByRole('button', { name: /Search files, folders, pages/ }));
+    expect(screen.getByRole('dialog', { name: 'Search' })).toBeTruthy();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Search' })).toBeNull());
+    await user.keyboard('{Control>}k{/Control}');
+    expect(screen.getByRole('dialog', { name: 'Search' })).toBeTruthy();
+    await user.keyboard('{Control>}k{/Control}');
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Search' })).toBeNull());
+  });
+
   it('offers sign out once, in the account menu', async () => {
     const user = userEvent.setup();
     renderAt('/');

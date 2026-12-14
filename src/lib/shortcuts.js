@@ -16,3 +16,7 @@ export const LIBRARY_SHORTCUTS = [
   [['Esc'], 'Clear the selection'],
   [['?'], 'Show these shortcuts'],
 ];
+
+const isMac = () => typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.userAgentData?.platform || navigator.platform || '');
+/** The keys that open search from anywhere in the workspace: ⌘K on a Mac, Ctrl K elsewhere. */
+export const searchKeys = () => (isMac() ? ['⌘', 'K'] : ['Ctrl', 'K']);
