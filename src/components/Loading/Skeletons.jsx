@@ -26,7 +26,7 @@ export function FolderOptionsSkeleton() {
 }
 
 export function PricingSkeleton() {
-  return <div role="status" aria-label="Loading plans" aria-busy="true" className="rounded-lg border border-border bg-card">
+  return <div role="status" aria-label="Loading plans" aria-busy="true" className="rounded-xl bg-card ring-1 ring-foreground/10">
     <div aria-hidden="true" className="grid grid-cols-[1.4fr_repeat(3,1fr)] gap-4 border-b border-border p-4">
       <Skeleton className="h-3 w-24" />{[0,1,2].map(column => <div key={column} className="space-y-2"><Skeleton className="h-3 w-12" /><Skeleton className="h-8 w-16" /><Skeleton className="h-9 w-full rounded-lg" /></div>)}
     </div>

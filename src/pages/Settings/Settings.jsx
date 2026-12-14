@@ -40,7 +40,7 @@ function Row({ label, children, loading = false }) {
 }
 Row.propTypes = { label: PropTypes.string.isRequired, children: PropTypes.node, loading: PropTypes.bool };
 
-const panel = 'rounded-lg border border-border bg-card text-sm';
+const panel = 'rounded-xl bg-card ring-1 ring-foreground/10 text-sm';
 
 function Unavailable({ what, onRetry }) {
   return (
@@ -164,7 +164,7 @@ export default function Settings() {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
+      <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Settings</h1>
       <p className="mt-1 text-sm text-muted-foreground">Your profile, password, plan and session.</p>
       <div className="mt-6">
         <div className="space-y-8">
