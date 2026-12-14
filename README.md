@@ -37,6 +37,24 @@ npm run dev
 
 Use `npm run build` to create the static application bundle.
 
+## Local checks
+
+Git hooks run these checks on your machine through [prek](https://prek.j178.dev). There is no cloud CI.
+
+```bash
+uv tool install prek   # once per machine
+prek install           # once per clone
+```
+
+| When | What runs |
+| --- | --- |
+| On commit | ESLint on staged files |
+| On push | Tests and production build |
+
+Every commit is also checked for private keys, merge conflict markers and files over 1 MB. To run everything by hand, use `prek run --all-files` and `prek run --all-files --stage pre-push`.
+
+Run `npm ci` first, since the hooks use the repo's own packages.
+
 ## Explore further
 
 [Detailed architecture](./ARCHITECTURE.md) · [Development and verification](./docs/DEVELOPMENT.md) · [Contributing](./AGENTS.md)
