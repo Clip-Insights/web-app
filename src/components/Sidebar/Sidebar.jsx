@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import PropTypes from 'prop-types';
 import { NavLink, useNavigate } from 'react-router';
-import { ArrowUpRight, CircleHelp, FileText, Folder, FolderPlus, LayoutDashboard, Library, LogOut, X } from 'lucide-react';
-import { useAuth } from '../../context/useAuth';
+import { ArrowUpRight, CircleHelp, FileText, Folder, FolderPlus, LayoutDashboard, Library, X } from 'lucide-react';
 import { useAccountUsage } from '../../context/useAccountUsage';
 import useLibrary from '../../hooks/useLibrary';
 import RenamePopup from '../Cards/RenamePopup';
@@ -37,7 +36,6 @@ const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true
 // column; on phones shadcn turns it into a slide-in sheet, which traps focus,
 // closes on Escape and returns focus to the menu button.
 export default function Sidebar() {
-  const { logout } = useAuth();
   const navigate = useNavigate();
   const { isMobile, setOpenMobile } = useSidebar();
   const library = useLibrary();
@@ -98,12 +96,6 @@ export default function Sidebar() {
                 <ArrowUpRight className="size-3.5!" aria-hidden="true" />
                 <span className="sr-only">(opens in a new tab)</span>
               </a>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-          <SidebarMenuItem>
-            <SidebarMenuButton className={itemClass} onClick={async () => { close(); await logout(); navigate('/login'); }}>
-              <LogOut aria-hidden="true" />
-              <span>Sign out</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>

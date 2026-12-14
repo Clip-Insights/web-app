@@ -1,5 +1,4 @@
 import { Link } from 'react-router';
-import PropTypes from 'prop-types';
 import { Menu } from 'lucide-react';
 import AccountMenu from './AccountMenu';
 import { Badge } from '@/components/ui/badge';
@@ -9,14 +8,13 @@ import { useSidebar } from '@/components/ui/sidebar';
 import { useAccountUsage } from '../../context/useAccountUsage';
 
 // Must render inside <SidebarProvider>; the menu button opens the sidebar on phones.
-export default function Header({ title }) {
+export default function Header() {
   const { toggleSidebar } = useSidebar();
   const plan = useAccountUsage()?.plan;
   return <header className="sticky top-0 z-40 border-b bg-card">
     <div className="flex min-h-16 items-center justify-between gap-4 px-4 sm:px-6 md:px-8">
       <div className="flex items-center gap-3">
         <Button variant="ghost" size="icon" aria-label="Open navigation" onClick={toggleSidebar} className="md:hidden"><Menu className="size-[21px]" /></Button>
-        <p className="text-sm font-medium text-muted-foreground">Workspace <span className="mx-3 text-border" aria-hidden="true">/</span><span className="text-foreground">{title}</span></p>
       </div>
       <div className="flex items-center gap-4">
         {plan?.status === 'loading'
@@ -27,4 +25,3 @@ export default function Header({ title }) {
     </div>
   </header>;
 }
-Header.propTypes = { title: PropTypes.string };
