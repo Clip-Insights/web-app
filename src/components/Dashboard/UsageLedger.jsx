@@ -58,7 +58,7 @@ export default function UsageLedger({ account, plans, nowMs }) {
       </div>
       <table role="table" className="w-full text-sm">
         <caption className="sr-only">What’s left of each allowance{next ? `, and what the ${next.name} plan gives` : ''}</caption>
-        <thead role="rowgroup" className="hidden text-left text-xs text-muted-foreground md:table-header-group">
+        <thead role="rowgroup" className="hidden bg-background/70 text-left text-xs text-muted-foreground md:table-header-group">
           <tr role="row" className="border-b">
             <th role="columnheader" scope="col" className="px-5 py-2 font-medium">Allowance</th>
             <th role="columnheader" scope="col" className="py-2 pr-6 font-medium">Left</th>

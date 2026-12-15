@@ -1,4 +1,5 @@
 import PropTypes from 'prop-types';
+import { Bulb } from '../Brand/Sketches';
 import { Link } from 'react-router';
 import { ArrowUpRight, Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -15,7 +16,7 @@ export default function SetupChecklist({ fileCount, folderCount, onUpload }) {
   const done = steps.filter(step => step.done).length;
   return (
     <section aria-labelledby="setup-title" className="max-w-2xl">
-      <h2 id="setup-title" className="mb-2 text-sm font-semibold">Get set up <span className="font-normal text-muted-foreground">· {done} of {steps.length} done</span></h2>
+      <h2 id="setup-title" className="mb-2 text-sm font-semibold">Get set up <span className="font-normal text-muted-foreground">· {done} of {steps.length} done</span><Bulb className="idea ml-2 inline-block w-7" /></h2>
       <ol className="overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10">
         {steps.map((step, index) => (
           <li key={step.key} className="flex gap-3 border-b px-4 py-3.5 last:border-0">

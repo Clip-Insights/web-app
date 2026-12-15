@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router';
 import { FolderInput, FolderPlus, Keyboard, Search, Trash2, Upload, X } from 'lucide-react';
+import { Plane, Stars } from '../../components/Brand/Sketches';
+import { Spinner } from '@/components/ui/spinner';
 import useLibrary from '../../hooks/useLibrary';
 import useFileSelection from '../../hooks/useFileSelection';
 import { useAccountUsage } from '../../context/useAccountUsage';
@@ -141,20 +143,27 @@ export default function Files() {
       className="mx-auto flex max-w-7xl flex-col"
       onDragOver={(event) => { if (event.dataTransfer.types.includes('Files')) { event.preventDefault(); setDropping(true); } }}
       onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setDropping(false); }}
-      onDrop={(event) => { if (event.dataTransfer.files.length) { event.preventDefault(); setDropping(false); uploadFiles(event.dataTransfer.files); } }}
+      onDrop={(event) => { setDropping(false); if (event.dataTransfer.files.length) { event.preventDefault(); uploadFiles(event.dataTransfer.files); } }}
     >
+      {dropping && (
+        <div role="status" className="enter pointer-events-none fixed inset-x-0 top-20 z-50 mx-auto flex w-fit max-w-[90vw] items-center gap-3 rounded-xl bg-card px-5 py-3 text-sm font-medium shadow-lg ring-1 ring-primary/30">
+          <Plane className="w-14 shrink-0" />
+          <span className="truncate">{folder ? `Drop PDFs into ${folder.name}` : "Drop PDFs to upload"}</span>
+        </div>
+      )}
       <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="truncate text-2xl font-semibold tracking-tight sm:text-3xl">{heading}</h1>
+          <h1 className="truncate text-2xl font-semibold tracking-tight sm:text-3xl">{heading}{view == null && <Stars className="twinkle ml-2 inline-block w-[.9em] align-top" />}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {library.status === 'ready' ? `${plural(inView, 'PDF')}${view == null ? ' in your library' : ''}` : 'Your saved PDFs, ready for another look.'}
             {plan?.max_file_size_mb ? ` · Up to ${plan.max_file_size_mb} MB per file on ${plan.name ?? 'your plan'}` : ''}
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={() => setDialog({ type: 'newFolder' })}><FolderPlus aria-hidden="true" />New folder</Button>
           <Button disabled={uploading > 0} aria-busy={uploading > 0} onClick={() => uploadInput.current?.click()} className="font-semibold">
-            <Upload aria-hidden="true" />{uploading ? 'Uploading…' : folder ? 'Upload here' : 'Upload PDF'}
+            {uploading ? <Spinner aria-hidden="true" /> : <Upload aria-hidden="true" />}
+            {uploading > 1 ? `Uploading · ${uploading} left` : uploading ? 'Uploading…' : folder ? 'Upload here' : 'Upload PDF'}
           </Button>
         </div>
       </div>
@@ -169,10 +178,10 @@ export default function Files() {
         : missingFolder ? <LibraryLoadError onRetry={library.retry} unavailable />
         : (
           <section ref={section} aria-label={heading} onKeyDown={onKeyDown} className={cn('relative rounded-xl', dropping && 'ring-3 ring-primary/40')}>
-            <div className="mb-3 flex min-h-11 flex-wrap items-center gap-2">
+            <div data-selecting={selection.selected.length > 0} className="mb-3 flex min-h-11 flex-wrap items-center gap-2">
               {selection.selected.length > 0 ? (
                 <>
-                  <span className="mr-1 text-sm font-medium">{selection.selected.length} selected</span>
+                  <span role="status" className="mr-1 text-sm font-medium">{selection.selected.length} selected</span>
                   <Button variant="outline" disabled={busy} onClick={() => { setMoveError(''); setDialog({ type: 'move', ids: selection.selected }); }}><FolderInput aria-hidden="true" />Move<Kbd className="hidden sm:inline-flex">M</Kbd></Button>
                   <Button variant="outline" disabled={busy} onClick={() => setDialog({ type: 'delete', ids: selection.selected })} className="text-destructive hover:bg-destructive/10 hover:text-destructive"><Trash2 aria-hidden="true" />Delete</Button>
                   <Button variant="ghost" disabled={busy} onClick={selection.clear}><X aria-hidden="true" />Clear<Kbd className="hidden sm:inline-flex">Esc</Kbd></Button>
@@ -196,7 +205,7 @@ export default function Files() {
 
             {inView === 0 ? (
               <div className="flex flex-col items-center rounded-xl border-2 border-dashed px-6 py-14 text-center">
-                <Upload className="size-6 text-muted-foreground" aria-hidden="true" />
+                <Plane className="w-24" />
                 <h2 className="mt-3 text-base font-semibold">{view == null ? 'Your library is empty' : view === UNFILED ? 'Every file is in a folder' : 'No files in this folder yet'}</h2>
                 <p className="mt-1 max-w-sm text-sm text-muted-foreground">{view === UNFILED ? 'Files you upload without choosing a folder appear here.' : 'Drop PDFs anywhere on this page, or choose a file to upload.'}</p>
                 {view !== UNFILED && <Button variant="outline" className="mt-4" onClick={() => uploadInput.current?.click()}>Choose a PDF</Button>}

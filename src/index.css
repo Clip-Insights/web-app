@@ -10,6 +10,7 @@
 @theme inline {
   --font-sans: Inter, ui-sans-serif, system-ui, sans-serif;
   --font-heading: var(--font-sans);
+  --font-hand: Caveat, cursive;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -69,5 +70,145 @@
   /* clip, not hidden: hidden would make #root a scroll container and break sticky headers. */
   #root {
     @apply w-full overflow-x-clip;
+  }
+}
+
+@font-face {
+  font-family: Newsreader;
+  src: url('./assets/fonts/newsreader-italic.woff2') format('woff2');
+  font-weight: 500;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: Caveat;
+  src: url('./assets/fonts/caveat-semibold.woff2') format('woff2');
+  font-weight: 600;
+  font-display: swap;
+}
+
+:root {
+  --primary: #4054ed;
+  --primary-hover: #3042d1;
+  --ring: var(--primary);
+  --sidebar-primary: var(--primary-hover);
+  --sidebar-accent: var(--secondary);
+  --sidebar-ring: var(--ring);
+  --muted-foreground: #585b68;
+  --foreground: #191b24;
+  --radius: .625rem;
+  --starlight: #ffdc86;
+  --highlight: #ffeb96;
+  --dots: radial-gradient(#929ec945 1px, transparent 1.2px) center / 20px 20px;
+}
+
+.ink {
+  font: italic 500 1.12em/.88 Newsreader, Georgia, serif;
+  letter-spacing: -.04em;
+}
+.lesson-backdrop {
+  background: radial-gradient(ellipse at 50% 60%, #dbe3ff, #edf1ff 57%, var(--card) 100%);
+}
+.lesson-backdrop::before, .workspace::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  inset: 0;
+  background: var(--dots);
+  mask-image: linear-gradient(transparent, black 45%, black 75%, transparent);
+}
+.saturn-slide { container-type: inline-size; }
+.highlight {
+  white-space: nowrap;
+  color: inherit;
+  background: linear-gradient(transparent 48%, var(--highlight) 48% 90%, transparent) left / 100% 100% no-repeat;
+}
+
+.workspace {
+  position: relative;
+  isolation: isolate;
+}
+.workspace::before {
+  z-index: -1;
+  height: 16rem;
+  opacity: .6;
+  mask-image: linear-gradient(black, transparent);
+}
+.workspace .rounded-xl.bg-card.ring-1 {
+  @apply shadow-sm;
+}
+.segments > span { border-radius: 2px; }
+.workspace h2.text-sm { @apply text-base tracking-tight; }
+.primary-action { border-radius: 999px; }
+/* Unlayered, so these would otherwise override the button's focus ring utilities. */
+.primary-action:not(:focus-visible) {
+  border-color: var(--primary-hover);
+  box-shadow: 0 4px 10px #2036c51a, inset 0 -2px 2px #1429be29;
+}
+[data-slot="sidebar-menu-button"] .lucide-folder { fill: currentColor; fill-opacity: .15; }
+
+/* Keep content usable from the first frame, including when motion is disabled. */
+@media (prefers-reduced-motion: no-preference) {
+  .workspace > :first-child, .enter, [data-slot="alert"], [data-selecting="true"] > * {
+    animation: arrive .27s cubic-bezier(.2,.75,.3,1);
+  }
+  .ink-line { animation: underline .48s .12s ease-out backwards; }
+  .paper-plane { animation: glide .82s .12s cubic-bezier(.17,.75,.2,1) backwards; }
+  .plane-trail { animation: underline .62s .12s ease-out backwards; }
+  .twinkle, .bulb-rays, [data-type="success"] .lucide-circle-check,
+  input:checked + span > .lucide-check {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: pop .36s cubic-bezier(.2,.9,.3,1.5) backwards;
+  }
+  .twinkle, .bulb-rays { animation-delay: .44s; }
+  .saturn-slide img { animation: settle 1.4s ease-out; }
+  .captured-note { animation: arrive .42s .38s cubic-bezier(.16,1,.3,1) backwards; }
+  .highlight { animation: highlight .48s .8s ease-out backwards; }
+  .measure {
+    transform-origin: left;
+    animation: measure .55s ease-out;
+    transition: width .4s ease-out;
+  }
+  .segments > span {
+    transition: background-color .2s;
+    animation: appear .25s calc(var(--step) * 16ms) backwards;
+  }
+  [data-recent], tr[aria-selected], [data-folder] { transition: background-color .15s; }
+  [data-slot="sidebar-menu-button"] svg, .primary-action svg:not([data-slot="spinner"]), .idea {
+    transition: translate .2s, rotate .25s;
+  }
+  [data-slot="sidebar-menu-button"]:is(:hover,:focus-visible) svg { translate: 2px 0; }
+  [data-slot="sidebar-menu-button"]:hover .lucide-folder { rotate: -8deg; }
+  .file-icon { transition: rotate .18s, translate .18s; }
+  :is([data-recent], tr[aria-selected]):is(:hover, :focus-within) .file-icon {
+    rotate: -6deg;
+    translate: 0 -2px;
+  }
+  .primary-action:not(:disabled):active { scale: .98; }
+  @media (hover: hover) {
+    .primary-action:not(:disabled):hover { translate: 0 -2px; }
+    .primary-action:hover .lucide-arrow-right { translate: 3px 0; }
+    .primary-action:hover .lucide-upload { translate: 0 -2px; }
+    .idea:hover { rotate: -12deg; }
+  }
+}
+@keyframes arrive { from { opacity: 0; translate: 0 9px; } }
+@keyframes underline { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+@keyframes glide {
+  from { opacity: 0; translate: -115px 90px; }
+  70% { translate: 5px -5px; }
+}
+@keyframes pop { from { opacity: 0; scale: .3; } }
+@keyframes settle { from { scale: 1.045; } }
+@keyframes highlight { from { background-size: 0 100%; } }
+@keyframes measure { from { transform: scaleX(0); } }
+@keyframes appear { from { opacity: .12; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
   }
 }

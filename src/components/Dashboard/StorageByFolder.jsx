@@ -35,7 +35,7 @@ export default function StorageByFolder({ library }) {
                   <span className="shrink-0 tabular-nums text-muted-foreground">{formatBytes(entry.size)} · {Math.max(1, Math.round(share * 100))}%</span>
                 </div>
                 <span aria-hidden="true" className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-muted">
-                  <span className="block h-full rounded-full" style={{ width: `${share * 100}%`, background: entry.tone }} />
+                  <span className="measure block h-full rounded-full" style={{ width: `${share * 100}%`, background: entry.tone }} />
                 </span>
               </li>
             );

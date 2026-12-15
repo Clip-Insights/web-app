@@ -44,11 +44,18 @@ function renderAt(path) {
   );
 }
 
+// The signed-in shell is its own chunk: wait for it to replace the loading screen.
+async function renderWorkspace(path) {
+  const view = renderAt(path);
+  await waitFor(() => expect(screen.queryByRole('status', { name: 'Opening your workspace' })).toBeNull());
+  return view;
+}
+
 describe('app shell', () => {
   beforeEach(() => { vi.clearAllMocks(); authRequest.mockImplementation(respond); });
 
   it('marks the current page in the workspace navigation and shows the plan', async () => {
-    renderAt('/files');
+    await renderWorkspace('/files');
     const nav = screen.getByRole('navigation', { name: 'Workspace navigation' });
     expect(within(nav).getByRole('link', { name: /^All files/ }).getAttribute('aria-current')).toBe('page');
     expect(within(nav).getByRole('link', { name: 'Dashboard' }).getAttribute('aria-current')).toBeNull();
@@ -57,7 +64,7 @@ describe('app shell', () => {
   });
 
   it('lists folders A to Z with counts from the files, and files not in a folder', async () => {
-    renderAt('/files/2');
+    await renderWorkspace('/files/2');
     const nav = screen.getByRole('navigation', { name: 'Workspace navigation' });
     await within(nav).findByRole('link', { name: 'Physics 2' });
     const folders = within(nav).getAllByRole('link').map(link => link.textContent).filter(text => /Physics|Biology|Not in/.test(text));
@@ -68,7 +75,7 @@ describe('app shell', () => {
   });
 
   it('keeps every allowance in view, with words for a used-up one', async () => {
-    renderAt('/');
+    await renderWorkspace('/');
     const allowances = await screen.findByRole('region', { name: 'Allowances' });
     await waitFor(() => expect(allowances.textContent).toMatch(/Storage.*97 MB free/));
     expect(allowances.textContent).toMatch(/SummariesUsed up\. Back/);
@@ -76,7 +83,7 @@ describe('app shell', () => {
   });
 
   it('moves files dropped on a sidebar folder', async () => {
-    renderAt('/files');
+    await renderWorkspace('/files');
     const nav = screen.getByRole('navigation', { name: 'Workspace navigation' });
     const target = (await within(nav).findByRole('link', { name: 'Biology 0' })).closest('li');
     const dataTransfer = { types: ['application/x-clip-files'], getData: () => JSON.stringify([12]) };
@@ -90,17 +97,18 @@ describe('app shell', () => {
   it('creates a folder from the sidebar and opens it', async () => {
     const user = userEvent.setup();
     authRequest.mockImplementation(async (config) => (config.method === 'post' ? { data: { id: 9, name: 'Maths', created_date: '2026-02-01' } } : respond(config)));
-    renderAt('/');
+    await renderWorkspace('/');
     await user.click(await screen.findByRole('button', { name: 'New folder' }));
     await user.type(screen.getByLabelText('Folder name'), 'Maths');
     await user.click(screen.getByRole('button', { name: 'Create folder' }));
     const nav = screen.getByRole('navigation', { name: 'Workspace navigation' });
-    expect((await within(nav).findByRole('link', { name: 'Maths 0' })).getAttribute('aria-current')).toBe('page');
+    // The folder appears in the list before the route transition completes.
+    expect(await within(nav).findByRole('link', { name: 'Maths 0', current: 'page' })).toBeTruthy();
   });
 
   it('opens search from the header and with Ctrl+K, and closes it with Escape', async () => {
     const user = userEvent.setup();
-    renderAt('/');
+    await renderWorkspace('/');
     await user.click(screen.getByRole('button', { name: /Search files, folders, pages/ }));
     expect(screen.getByRole('dialog', { name: 'Search' })).toBeTruthy();
     await user.keyboard('{Escape}');
@@ -113,7 +121,7 @@ describe('app shell', () => {
 
   it('offers sign out once, in the account menu', async () => {
     const user = userEvent.setup();
-    renderAt('/');
+    await renderWorkspace('/');
     // The sidebar footer used to repeat it; only the account menu should offer it now.
     expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Your account' }));
@@ -131,7 +139,7 @@ describe('app shell', () => {
 
     it('opens the navigation as a dialog and closes it after a link is chosen', async () => {
       const user = userEvent.setup();
-      renderAt('/');
+      await renderWorkspace('/');
       expect(screen.queryByRole('dialog')).toBeNull();
       await user.click(screen.getByRole('button', { name: 'Open navigation' }));
       const dialog = screen.getByRole('dialog', { name: 'Workspace' });

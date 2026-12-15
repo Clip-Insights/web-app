@@ -1,5 +1,7 @@
 import { readPlanSelection, withPlanSelection, planDestination, clearPendingPlanSelection } from "../../utils/planSelection";
 import { useEffect, useRef, useState } from "react";
+import Ink from '../../components/Brand/Ink';
+import { Stars } from '../../components/Brand/Sketches';
 import { AuthDivider, AuthSubmit } from '../../components/Auth/AuthActions';
 import { Link, Navigate, useLocation, useNavigate } from "react-router";
 import AuthLayout from "../../components/Auth/AuthLayout";
@@ -81,7 +83,7 @@ const Login = () => {
   return (
     <AuthLayout>
       <div className="mb-8">
-        <h1 className="text-3xl font-semibold tracking-tight">Welcome back.</h1>
+        <h1 className="text-4xl font-semibold tracking-[-.05em] sm:text-5xl">Welcome <Ink>back.</Ink><Stars className="twinkle ml-2 inline-block w-[.75em] align-top" /></h1>
         <p className="mt-3 text-sm leading-6 text-muted-foreground">{location.state?.reason === 'expired' ? 'You were signed out after a while away. Sign in to pick up where you left off.' : 'Your library is where you left it.'}</p>
       </div>
       {location.state?.passwordUpdated && <div className="mb-6"><Notice tone="success">Your password was updated. Sign in with your new password.</Notice></div>}

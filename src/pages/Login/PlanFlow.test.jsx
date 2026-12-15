@@ -16,7 +16,7 @@ vi.mock('../../components/Auth/AuthLayout',()=>({default:({children})=><div>{chi
 vi.mock('@react-oauth/google',()=>{
  function GoogleButton({onSuccess}) { return <button onClick={()=>onSuccess({credential:'test-google-token'})}>Continue with Google</button>; }
  GoogleButton.propTypes={onSuccess:PropTypes.func.isRequired};
- return {GoogleLogin:GoogleButton};
+ return {GoogleLogin:GoogleButton,GoogleOAuthProvider:({children})=>children};
 });
 
 function Destination(){const location=useLocation();return <h1>{location.pathname+location.search}</h1>;}

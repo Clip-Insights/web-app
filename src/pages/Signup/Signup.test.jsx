@@ -12,7 +12,7 @@ vi.mock('../../components/Auth/AuthLayout', () => ({ default: ({ children }) => 
 vi.mock('@react-oauth/google', () => {
   function GoogleButton({ text, onSuccess, onError }) { return <><button type="button" onClick={() => onSuccess({ credential: 'google-token' })}>Google: {text}</button><button type="button" onClick={onError}>Google widget fails</button></>; }
   GoogleButton.propTypes = { text: PropTypes.string, onSuccess: PropTypes.func, onError: PropTypes.func };
-  return { GoogleLogin: GoogleButton };
+  return { GoogleLogin: GoogleButton, GoogleOAuthProvider: ({ children }) => children };
 });
 
 const rejection = (message, status, fieldErrors = {}) => Object.assign(new Error(message), { status, fieldErrors });

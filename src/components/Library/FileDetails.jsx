@@ -12,7 +12,7 @@ export default function FileDetails({ file, folder, onClose, onRename, onMove, o
     ['Size', formatBytes(file.size)],
   ];
   return (
-    <aside aria-label="File details" className="sticky top-20 hidden w-80 shrink-0 self-start rounded-xl bg-card ring-1 ring-foreground/10 xl:block">
+    <aside aria-label="File details" className="enter sticky top-20 hidden w-80 shrink-0 self-start rounded-xl bg-card ring-1 ring-foreground/10 xl:block">
       <div className="flex h-11 items-center justify-between border-b pl-4 pr-1.5">
         <h2 className="text-xs font-medium text-muted-foreground">Details</h2>
         <Button variant="ghost" size="icon" aria-label="Close details" onClick={onClose}><X aria-hidden="true" /></Button>
