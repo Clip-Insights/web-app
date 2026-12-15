@@ -15,11 +15,11 @@
  * Light mode only for now; neither site has a dark mode yet.
  *
  * Contrast (WCAG 2.1), checked:
- *   foreground on background ......... 14.3:1   muted-foreground on background . 5.3:1
- *   primary-foreground on primary ..... 5.3:1    muted-foreground on muted ...... 5.0:1
+ *   foreground on background ......... 15.6:1   muted-foreground on background . 5.8:1
+ *   primary-foreground on primary ..... 5.3:1    muted-foreground on muted ...... 5.3:1
  *   secondary-foreground on secondary . 7.1:1    destructive-foreground on it ... 5.7:1
- *   success / warning / destructive as text on card .. 5.8 / 6.0 / 5.6:1, and on
- *   their own 10% tint (bg-success/10 ...) 5.0 / 5.2 / 4.8:1; white text on each >= 5.7:1
+ *   success / warning / destructive as text on card .. 5.9 / 6.0 / 5.7:1, and on
+ *   their own 10% tint (bg-success/10 ...) 5.1 / 5.2 / 4.9:1; white text on each >= 5.7:1
  *   input border matches `border` on purpose, so fields, buttons and cards share one line
  *   colour. Fields are identified by their label and the card fill; focus adds a 3px ring.
  *   sidebar-primary on sidebar-accent .. 4.8:1    (active link in the app sidebar)
@@ -30,11 +30,11 @@
   --radius: 0.5rem; /* the radius scale is derived from this: sm 4px, md 6px, lg 8px (buttons, inputs), xl 12px (cards), 2xl 16px */
 
   /* Surfaces and text */
-  --background: #f6f5f1;            /* warm canvas (page background) */
+  --background: #ffffff;            /* white canvas (page background) */
   --foreground: #202331;            /* ink (default text) */
-  --card: #fffefa;                  /* paper (cards, panels) */
+  --card: #ffffff;                  /* cards, panels: set apart by `border`, not by tint */
   --card-foreground: #202331;
-  --popover: #fffefa;               /* menus, dropdowns, tooltips */
+  --popover: #ffffff;               /* menus, dropdowns, tooltips */
   --popover-foreground: #202331;
 
   /* Brand */
@@ -45,9 +45,9 @@
   --secondary-foreground: #2d3cc1;
 
   /* Supporting */
-  --muted: #eeede7;                 /* subdued surfaces (insets, skeletons) */
+  --muted: #f3f4f8;                 /* subdued surfaces (insets, skeletons) */
   --muted-foreground: #626571;      /* secondary text, descriptions, placeholders */
-  --accent: #eeede7;                /* hover/selected background (menus, ghost buttons) */
+  --accent: #f1f3fb;                /* hover/selected background (menus, ghost buttons) */
   --accent-foreground: #202331;
   --destructive: #c42a2a;           /* errors, delete actions */
   --destructive-foreground: #ffffff;
@@ -57,8 +57,8 @@
   --warning-foreground: #ffffff;
 
   /* Lines and focus */
-  --border: #deded9;                /* dividers, card edges */
-  --input: #deded9;                 /* form control borders: the same line as buttons and cards (as in stock shadcn) */
+  --border: #e3e5ec;                /* dividers, card edges */
+  --input: #e3e5ec;                 /* form control borders: the same line as buttons and cards (as in stock shadcn) */
   --ring: #4255ff;                  /* focus outline */
 
   /* Charts: categorical order, assign in this order and never cycle.
@@ -71,13 +71,13 @@
   --chart-4: #f2a600;               /* yellow */
   --chart-5: #ee7fac;               /* magenta */
 
-  /* App sidebar: a card-white panel; hover and active items use the canvas colour */
-  --sidebar: #fffefa;
+  /* App sidebar: a near-white panel; hover and active items use the accent colour */
+  --sidebar: #fafbfd;
   --sidebar-foreground: #202331;
   --sidebar-primary: #4255ff;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #f6f5f1;
+  --sidebar-accent: #f1f3fb;
   --sidebar-accent-foreground: #202331;
-  --sidebar-border: #deded9;
+  --sidebar-border: #e3e5ec;
   --sidebar-ring: #4255ff;
 }

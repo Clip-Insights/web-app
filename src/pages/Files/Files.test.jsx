@@ -22,6 +22,38 @@ describe('library recovery and upload feedback',()=>{
   fireEvent.click(screen.getByRole('link',{name:'All folders'}));
   await screen.findByRole('heading',{name:'Folders destination'});
  });
+ it('names the upload destination during an external drag and clears it on leave',async()=>{
+  request.mockImplementation(async config=>({data:config.url.includes('folders/')?[{id:3,name:'Physics'}]:{files:[]}}));
+  show('/files/3');
+  const heading=await screen.findByRole('heading',{name:'Physics'});
+  fireEvent.dragOver(heading,{dataTransfer:{types:['application/x-clip-files']}});
+  expect(screen.queryByText(/Drop PDFs into/)).toBeNull();
+  fireEvent.dragOver(heading,{dataTransfer:{types:['Files']}});
+  expect(screen.getByRole('status').textContent).toBe('Drop PDFs into Physics');
+  fireEvent.dragLeave(heading);
+  expect(screen.queryByText(/Drop PDFs into/)).toBeNull();
+ });
+
+ it('reports the remaining batch and clears the busy state after the last upload',async()=>{
+  const pending=[];
+  request.mockImplementation(async config=>{
+   if(config.method!=='post') return {data:config.url.includes('folders/')?[]:{files:[]}};
+   return new Promise(resolve=>pending.push(()=>resolve({data:{file:{id:pending.length,name:config.data.get('file').name,path:'#'}}})));
+  });
+  const {container}=show('/files');
+  await screen.findByText('Your library is empty');
+  const files=['one.pdf','two.pdf'].map(name=>new File(['pdf'],name,{type:'application/pdf'}));
+  fireEvent.change(container.querySelector('input[type=file]'),{target:{files}});
+  await waitFor(()=>expect(pending).toHaveLength(1));
+  expect(screen.getByRole('button',{name:'Uploading · 2 left',busy:true}).disabled).toBe(true);
+  pending[0]();
+  await waitFor(()=>expect(pending).toHaveLength(2));
+  expect(screen.getByRole('button',{name:'Uploading…',busy:true}).disabled).toBe(true);
+  pending[1]();
+  expect((await screen.findByRole('button',{name:'Upload PDF',busy:false})).disabled).toBe(false);
+  expect(screen.getByRole('link',{name:/^two/})).toBeTruthy();
+ });
+
  it('rejects an oversized file before uploading using the server plan limit',async()=>{
   const {container}=show('/files');
   const file = new File(['pdf'],'notes.pdf',{type:'application/pdf'});

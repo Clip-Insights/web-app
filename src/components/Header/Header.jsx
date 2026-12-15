@@ -20,9 +20,9 @@ export default function Header({ onSearch }) {
         <Button variant="ghost" size="icon" aria-label="Open navigation" onClick={toggleSidebar} className="md:hidden"><Menu className="size-[21px]" /></Button>
         {onSearch && <>
           <Button variant="ghost" size="icon" aria-label="Search" onClick={onSearch} className="text-muted-foreground sm:hidden"><Search className="size-5" /></Button>
-          <Button variant="outline" onClick={onSearch} aria-keyshortcuts={searchKeys().join('+').replace('⌘', 'Meta').replace('Ctrl', 'Control')} className="hidden h-9 w-64 justify-start gap-2 px-3 font-normal text-muted-foreground sm:flex lg:w-80">
+          <Button variant="outline" onClick={onSearch} aria-keyshortcuts={searchKeys().join('+').replace('⌘', 'Meta').replace('Ctrl', 'Control')} className="hidden h-9 w-64 justify-start gap-2 rounded-full px-3 font-normal text-muted-foreground sm:flex lg:w-80">
             <Search aria-hidden="true" /><span className="flex-1 text-left">Search files, folders, pages</span>
-            <span aria-hidden="true" className="flex gap-0.5">{searchKeys().map(key => <Kbd key={key}>{key}</Kbd>)}</span>
+            <span aria-hidden="true" className="hidden gap-0.5 lg:flex">{searchKeys().map(key => <Kbd key={key}>{key}</Kbd>)}</span>
           </Button>
         </>}
       </div>

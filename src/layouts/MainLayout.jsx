@@ -1,23 +1,30 @@
-import { useState } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { Link, Outlet, useLocation } from 'react-router';
 import { useAuth } from '../context/useAuth';
 import { Button } from '@/components/ui/button';
-import Sidebar from '../components/Sidebar/Sidebar';
-import { SidebarProvider } from '@/components/ui/sidebar';
-import Header from '../components/Header/Header';
-import { AccountUsageProvider } from '../context/AccountUsageContext';
-import { LibraryProvider } from '../context/LibraryContext';
-import CommandPalette from '../components/CommandPalette/CommandPalette';
-import useCommandPaletteHotkey from '../components/CommandPalette/useCommandPaletteHotkey';
+import SessionLoading from '../components/Loading/SessionLoading';
+
+const loadWorkspace = () => import('./Workspace');
+const Workspace = lazy(loadWorkspace);
+// A returning visitor with a saved session (AuthContext's "refresh" key) will need the
+// workspace, so start downloading it now, alongside the page, rather than after it.
+if (localStorage.getItem('refresh')) loadWorkspace();
 
 function MainLayout() {
   const location = useLocation();
   const { isAuthenticated } = useAuth();
-  const [searchOpen, setSearchOpen] = useState(false);
 
   const hideSidebarRoutes = ['/login', '/signup', '/reset-password'];
   const shouldHideSidebar = hideSidebarRoutes.includes(location.pathname) || location.pathname.startsWith('/reset-password/');
-  useCommandPaletteHotkey(setSearchOpen, isAuthenticated && !shouldHideSidebar);
+
+  // Sign-in, sign-up and password pages fetch the workspace a little after they appear,
+  // once the browser is idle, so it is ready by the time the visitor signs in.
+  useEffect(() => {
+    if (!shouldHideSidebar) return undefined;
+    const idle = window.requestIdleCallback ?? window.setTimeout;
+    const timer = window.setTimeout(() => idle(loadWorkspace), 2000);
+    return () => window.clearTimeout(timer);
+  }, [shouldHideSidebar]);
 
   if (shouldHideSidebar) {
     return <main className="min-h-screen bg-background text-foreground"><Outlet /></main>;
@@ -35,30 +42,12 @@ function MainLayout() {
             <Button asChild size="sm"><Link to={`/signup${location.search}`}>Create account</Link></Button>
           </nav>
         </header>
-        <main className="p-4 sm:p-6 lg:px-8"><Outlet /></main>
+        <main className="workspace p-4 sm:p-6 lg:px-8"><Outlet /></main>
       </div>
     );
   }
 
-  // On desktop the sidebar is always shown, so `open` is fixed and shadcn's
-  // collapse shortcut (Ctrl/Cmd+B) does nothing; there would be no button to bring
-  // it back. On phones SidebarProvider manages the slide-in sheet by itself.
-  return (
-    <AccountUsageProvider>
-      <LibraryProvider>
-      <SidebarProvider open onOpenChange={() => {}} style={{ '--sidebar-width': '15rem' }} className="bg-background text-foreground">
-        <Sidebar />
-        <div className="flex min-w-0 flex-1 flex-col">
-          <Header onSearch={() => setSearchOpen(true)} />
-          <main className="flex-1 p-4 sm:p-6 lg:px-8">
-            <Outlet />
-          </main>
-        </div>
-      </SidebarProvider>
-      <CommandPalette open={searchOpen} onOpenChange={setSearchOpen} />
-      </LibraryProvider>
-    </AccountUsageProvider>
-  );
+  return <Suspense fallback={<SessionLoading />}><Workspace /></Suspense>;
 }
 
 export default MainLayout;

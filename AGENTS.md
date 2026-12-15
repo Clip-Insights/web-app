@@ -32,7 +32,7 @@ npm run preview  # preview the production build
 
 - `src/pages/*` — route screens (Dashboard, Files, Folders, Pricing, Settings, Login, Signup, ResetPassword, VerifyEmail, Static).
 - `src/components/*` — reusable UI grouped by area: Auth, Cards, Dashboard, Feedback, Header, Library, Loading, Sidebar, Usage; `ui/` holds the shadcn primitives.
-- `src/layouts/*` — page shells (e.g. `MainLayout.jsx`, which mounts the shared providers).
+- `src/layouts/*` — page shells. `MainLayout.jsx` picks the shell; the signed-in one (`Workspace.jsx`: sidebar, header, search and the shared providers) is a separate chunk, so public pages do not download it.
 - `src/context/*` — providers and their hooks (see below).
 - `src/hooks/*` — reusable hooks (e.g. `useLibrary`, `useAsyncResource`, `useFileSelection`).
 - `src/services/*` — the HTTP layer (`apiService.js`) and per-feature services (files, plans, billing, storage, accounts, Paddle).
@@ -44,7 +44,7 @@ npm run preview  # preview the production build
 - **`AccountUsageProvider`** (`src/context/AccountUsageContext.jsx`) — the signed-in account's plan, AI allowances and storage, fetched once. Read it with **`useAccountUsage`** (`src/context/useAccountUsage.js`).
 - **`LibraryProvider`** (`src/context/LibraryContext.jsx`) — the whole library (files and folders) loaded once so the sidebar and pages stay in sync. Read it with **`useLibrary`** (`src/hooks/useLibrary.js`, default export).
 
-Both are mounted in `MainLayout`. Use these hooks instead of fetching the same data again in a page.
+Both are mounted in `Workspace` (signed-in pages only). Use these hooks instead of fetching the same data again in a page. Google sign-in's provider lives in `GoogleAuthButton`, so only pages with that button load Google's script.
 
 ---
 

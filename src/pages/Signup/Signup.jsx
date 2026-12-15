@@ -1,5 +1,6 @@
 import { readPlanSelection, withPlanSelection, planDestination, clearPendingPlanSelection, rememberPlanSelection } from "../../utils/planSelection";
 import { useEffect, useRef, useState } from "react";
+import Ink from '../../components/Brand/Ink';
 import { AuthDivider, AuthSubmit } from '../../components/Auth/AuthActions';
 import { Link, Navigate, useLocation, useNavigate } from "react-router";
 import AuthLayout from "../../components/Auth/AuthLayout";
@@ -76,9 +77,9 @@ const Signup = () => {
 
   const clear = (key) => { if (errors[key] || errors.form) setErrors({}); };
   return (
-    <AuthLayout headline="Turn the next video into notes you’ll keep.">
+    <AuthLayout headline={<>Turn the next video into <Ink>notes you’ll keep.</Ink></>}>
       <div className="mb-8">
-        <h1 className="text-3xl font-semibold tracking-tight">Create your free account.</h1>
+        <h1 className="text-3xl font-semibold tracking-tight">Create your <Ink>free account.</Ink></h1>
         <p className="mt-3 text-sm leading-6 text-muted-foreground">Keep your study PDFs in one place and get AI summaries of the videos you learn from. The Free plan includes 100&nbsp;MB of storage and 5 AI summaries a day.</p>
       </div>
       {selection && <p className="mb-6 rounded-lg border bg-background p-4 text-sm text-muted-foreground">Your selected plan and {selection.billing} billing will be kept while you sign in. You can review the total before payment.</p>}

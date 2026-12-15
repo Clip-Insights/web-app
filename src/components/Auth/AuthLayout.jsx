@@ -5,17 +5,17 @@ import { ArrowUpRight } from 'lucide-react';
 
 /**
  * The "study shelf" frame for sign-in, sign-up and recovery: the form on paper,
- * and on wide screens an ink panel showing what people keep with Clip Insights.
+ * and on wide screens a lesson preview showing what people keep with Clip Insights.
  * Every screen in these flows uses it, so they read as one place.
  */
 export default function AuthLayout({ children, headline }) {
   return (
-    <div className="min-h-screen bg-card text-foreground lg:grid lg:grid-cols-[1fr_1.05fr]">
+    <div className="min-h-screen bg-background text-foreground lg:grid lg:grid-cols-[1fr_1.05fr]">
       <div className="flex min-h-screen flex-col px-6 py-8 sm:px-12 lg:px-16 lg:py-10 xl:px-24">
         <a href="https://clipinsights.org" aria-label="Clip Insights home" className="w-fit rounded-sm focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-8 focus-visible:outline-ring">
           <img src="/Logo/wordmark.svg" alt="Clip Insights" className="h-8 w-auto" />
         </a>
-        <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-12 lg:py-10">
+        <div className="enter mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-12 lg:py-10">
           {children}
         </div>
         <footer className="flex flex-wrap items-center justify-between gap-4 text-xs text-muted-foreground">
@@ -30,4 +30,4 @@ export default function AuthLayout({ children, headline }) {
   );
 }
 
-AuthLayout.propTypes = { children: PropTypes.node.isRequired, headline: PropTypes.string };
+AuthLayout.propTypes = { children: PropTypes.node.isRequired, headline: PropTypes.node };

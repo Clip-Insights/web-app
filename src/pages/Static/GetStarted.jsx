@@ -2,6 +2,8 @@ import PropTypes from 'prop-types';
 import { Link } from 'react-router';
 import { ArrowRight, ArrowUpRight, Check, Play } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import Ink from '../../components/Brand/Ink';
+import { SaturnSlide, CapturedNote } from '../../components/Brand/Lesson';
 import { Skeleton } from '../../components/Loading/Skeletons';
 import { useAuth } from '../../context/useAuth';
 import useLibrary from '../../hooks/useLibrary';
@@ -72,7 +74,7 @@ export default function GetStarted() {
           <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
             How it works{progressKnown && <> · {done === steps.length ? 'all done' : `${done} of ${steps.length} done`}</>}
           </p>
-          <h1 className="mt-2 text-4xl font-semibold leading-[1.1] tracking-tight text-balance sm:text-5xl">From a video you watched to notes you keep.</h1>
+          <h1 className="mt-2 text-4xl font-semibold leading-[1.1] tracking-tight text-balance sm:text-5xl">From a video you watched to <Ink>notes you keep.</Ink></h1>
           <p className="mt-4 max-w-md text-[15px] leading-7 text-muted-foreground">The extension sits beside the YouTube player. Everything you export lands here, in your library.</p>
           <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
             {!(progressKnown && steps[0].done) && (
@@ -83,9 +85,9 @@ export default function GetStarted() {
             </a>
           </div>
         </div>
-        <figure className="overflow-hidden rounded-xl bg-foreground shadow-xl">
-          <img src="/brand/learning-frame.svg" width="720" height="405" alt="A lesson frame showing gradient descent, as captured by the extension" className="block w-full" />
-          <figcaption className="flex gap-3 px-5 py-4 text-sm text-background"><span className="tabular-nums text-background/70">02:14</span>The gradient gives the direction; the learning rate sets the step.</figcaption>
+        <figure className="overflow-hidden rounded-xl bg-card shadow-xl ring-1 ring-foreground/10">
+          <SaturnSlide />
+          <figcaption><CapturedNote /></figcaption>
         </figure>
       </div>
 

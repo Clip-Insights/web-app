@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { FolderPlus } from 'lucide-react';
+import { Bulb } from '../../components/Brand/Sketches';
 import useLibrary from '../../hooks/useLibrary';
 import CardActions from '../../components/Cards/CardActions';
 import ConfirmDeleteDialog from '../../components/Cards/ConfirmDeleteDialog';
@@ -43,6 +44,7 @@ export default function Folders() {
         : library.status === 'error' || library.foldersError ? <LibraryLoadError onRetry={library.retry} />
         : folders.length === 0 ? (
           <div className="flex flex-col items-center rounded-xl border-2 border-dashed px-6 py-14 text-center">
+            <Bulb className="idea mb-4 w-16" />
             <h2 className="text-base font-semibold">No folders yet</h2>
             <p className="mt-1 max-w-sm text-sm text-muted-foreground">Make one for each course or topic, then move PDFs into it from your library.</p>
             <Button variant="outline" className="mt-4" onClick={() => setDialog({ type: 'new' })}>Create a folder</Button>
@@ -76,7 +78,7 @@ export default function Folders() {
                       <td className="hidden px-2 text-right tabular-nums sm:table-cell">{folder.items}</td>
                       <td className="hidden px-3 sm:table-cell">
                         <span className="flex items-center gap-2">
-                          <span aria-hidden="true" className="block h-1.5 flex-1 overflow-hidden rounded-full bg-muted"><span className="block h-full rounded-full bg-primary/70" style={{ width: `${share * 100}%` }} /></span>
+                          <span aria-hidden="true" className="block h-1.5 flex-1 overflow-hidden rounded-full bg-muted"><span className="measure block h-full rounded-full bg-primary/70" style={{ width: `${share * 100}%` }} /></span>
                           <span className="w-9 text-right text-xs tabular-nums text-muted-foreground">{Math.round(share * 100)}%</span>
                         </span>
                       </td>

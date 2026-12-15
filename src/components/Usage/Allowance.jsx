@@ -26,9 +26,9 @@ export function AllowanceMeter({ allowance, className }) {
   const fill = FILL[allowance.status];
   if (!allowance.unit && allowance.limit > 0 && allowance.limit <= MAX_SEGMENTS) {
     return (
-      <span aria-hidden="true" data-slot="allowance-meter" className={cn('flex h-2 gap-[2px]', className)}>
+      <span aria-hidden="true" data-slot="allowance-meter" className={cn('segments flex h-2 gap-[2px]', className)}>
         {Array.from({ length: allowance.limit }, (_, index) => (
-          <span key={index} className={cn('flex-1 first:rounded-l-full last:rounded-r-full', index < allowance.used ? fill : 'bg-muted')} />
+          <span key={index} style={{ '--step': index }} className={cn('flex-1 first:rounded-l-full last:rounded-r-full', index < allowance.used ? fill : 'bg-muted')} />
         ))}
       </span>
     );
@@ -36,7 +36,7 @@ export function AllowanceMeter({ allowance, className }) {
   const fraction = allowance.limit > 0 ? Math.min(1, allowance.used / allowance.limit) : 1;
   return (
     <span aria-hidden="true" data-slot="allowance-meter" className={cn('block h-2 overflow-hidden rounded-full bg-muted', className)}>
-      <span className={cn('block h-full rounded-full', fill)} style={{ width: `${fraction * 100}%` }} />
+      <span className={cn('measure block h-full rounded-full', fill)} style={{ width: `${fraction * 100}%` }} />
     </span>
   );
 }

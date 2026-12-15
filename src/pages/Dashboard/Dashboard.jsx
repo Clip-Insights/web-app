@@ -1,4 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
+import Ink from '../../components/Brand/Ink';
+import { Plane } from '../../components/Brand/Sketches';
+import { Spinner } from '@/components/ui/spinner';
 import { Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { Skeleton } from '../../components/Loading/Skeletons';
@@ -45,16 +48,17 @@ const Dashboard = () => {
   return (
     <div className="mx-auto max-w-6xl">
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+        <div className="relative min-w-0 max-sm:max-w-[calc(100%-4rem)] lg:max-w-[calc(100%-17rem)]">
+          <h1 className="text-2xl font-semibold tracking-[-.045em] wrap-anywhere sm:text-3xl lg:text-4xl">
             {greetingForNow()}
-            {profile.status === 'loading' ? <span className="ml-2 inline-block align-middle" role="status" aria-label="Loading your name"><Skeleton className="h-7 w-24" /></span> : name ? `, ${name.split(' ')[0]}` : ''}
+            {profile.status === 'loading' ? <span className="ml-2 inline-block align-middle" role="status" aria-label="Loading your name"><Skeleton className="h-7 w-24" /></span> : name ? <>, <Ink>{name.split(' ')[0]}</Ink></> : null}
           </h1>
-          <p className="mt-1 text-sm text-muted-foreground">{today}</p>
+          <Plane className="absolute top-0 left-full ml-2 w-14 sm:hidden lg:ml-4 lg:block lg:w-20" />
+          <p className="mt-2 text-sm text-muted-foreground">{today}</p>
           {profile.status === 'error' && <Button variant="link" onClick={profile.retry} className="mt-2 px-0 text-muted-foreground underline">Your profile couldn’t load. Try again</Button>}
         </div>
         <input ref={uploadInput} type="file" accept=".pdf,application/pdf" className="hidden" onChange={(event) => { upload(event.target.files?.[0]); event.target.value = ''; }} />
-        <Button onClick={() => uploadInput.current?.click()} disabled={uploading || library.status !== 'ready'}><Upload aria-hidden="true" />{uploading ? 'Uploading…' : 'Upload PDF'}</Button>
+        <Button onClick={() => uploadInput.current?.click()} aria-busy={uploading} disabled={uploading || library.status !== 'ready'}>{uploading ? <Spinner aria-hidden="true" /> : <Upload aria-hidden="true" />}{uploading ? 'Uploading…' : 'Upload PDF'}</Button>
       </div>
 
       <UsageLedger account={account} plans={plans.data} />
