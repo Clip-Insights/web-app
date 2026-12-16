@@ -5,6 +5,7 @@ import { ArrowUpRight, CircleHelp, FileText, Folder, FolderPlus, Folders, Layout
 import { useAccountUsage } from '../../context/useAccountUsage';
 import useLibrary from '../../hooks/useLibrary';
 import RenamePopup from '../Cards/RenamePopup';
+import BrandMark from '@/components/Brand/BrandMark';
 import { AllowanceLine } from '../Usage/Allowance';
 import { Button } from '@/components/ui/button';
 import {
@@ -47,8 +48,8 @@ export default function Sidebar() {
   return (
     <SidebarRoot label="Workspace" description="Move between the pages of your workspace." inert={!isMobile && state === 'collapsed'}>
       <SidebarHeader className="min-h-16 flex-row items-center justify-between px-6 py-0">
-        <a href="https://clipinsights.org" aria-label="Clip Insights home" className="rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
-          <img src="/Logo/wordmark.svg" alt="Clip Insights" className="w-40" />
+        <a href="https://clipinsights.org" className="rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+          <BrandMark label="Clip Insights home" />
         </a>
         {isMobile && (
           <Button variant="ghost" size="icon" aria-label="Close navigation" onClick={close} className="-mr-3 text-muted-foreground">

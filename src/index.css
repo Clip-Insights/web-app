@@ -87,27 +87,12 @@
   font-display: swap;
 }
 
-:root {
-  --primary: #4054ed;
-  --primary-hover: #3042d1;
-  --ring: var(--primary);
-  --sidebar-primary: var(--primary-hover);
-  --sidebar-accent: var(--secondary);
-  --sidebar-ring: var(--ring);
-  --muted-foreground: #585b68;
-  --foreground: #191b24;
-  --radius: .625rem;
-  --starlight: #ffdc86;
-  --highlight: #ffeb96;
-  --dots: radial-gradient(#929ec945 1px, transparent 1.2px) center / 20px 20px;
-}
-
 .ink {
   font: italic 500 1.12em/.88 Newsreader, Georgia, serif;
   letter-spacing: -.04em;
 }
 .lesson-backdrop {
-  background: radial-gradient(ellipse at 50% 60%, #dbe3ff, #edf1ff 57%, var(--card) 100%);
+  background: radial-gradient(ellipse at 50% 60%, var(--lesson-glow), var(--lesson-glow-soft) 57%, var(--card) 100%);
 }
 .lesson-backdrop::before, .workspace::before {
   content: "";
@@ -139,11 +124,12 @@
 }
 .segments > span { border-radius: 2px; }
 .workspace h2.text-sm { @apply text-base tracking-tight; }
-.primary-action { border-radius: 999px; }
 /* Unlayered, so these would otherwise override the button's focus ring utilities. */
 .primary-action:not(:focus-visible) {
   border-color: var(--primary-hover);
-  box-shadow: 0 4px 10px #2036c51a, inset 0 -2px 2px #1429be29;
+  box-shadow:
+    0 4px 10px color-mix(in srgb, var(--primary-hover) 10%, transparent),
+    inset 0 -2px 2px color-mix(in srgb, color-mix(in srgb, var(--primary-hover), var(--foreground) 35%) 16%, transparent);
 }
 [data-slot="sidebar-menu-button"] .lucide-folder { fill: currentColor; fill-opacity: .15; }
 .library-row:focus-visible {

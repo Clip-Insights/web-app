@@ -3,6 +3,7 @@ import { Link, Outlet, useLocation } from 'react-router';
 import { useAuth } from '../context/useAuth';
 import { Button } from '@/components/ui/button';
 import SessionLoading from '../components/Loading/SessionLoading';
+import BrandMark from '@/components/Brand/BrandMark';
 
 const loadWorkspace = () => import('./Workspace');
 const Workspace = lazy(loadWorkspace);
@@ -36,7 +37,7 @@ function MainLayout() {
     return (
       <div className="min-h-screen bg-background text-foreground">
         <header className="flex h-16 items-center justify-between gap-3 border-b border-border bg-card px-4 sm:px-6 lg:px-8">
-          <a href="https://clipinsights.org" aria-label="Clip Insights home" className="rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"><img src="/Logo/wordmark.svg" alt="Clip Insights" className="h-7 w-auto" /></a>
+          <a href="https://clipinsights.org" className="min-w-0 rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"><BrandMark label="Clip Insights home" compact /></a>
           <nav aria-label="Account" className="flex items-center gap-2">
             <Button asChild variant="ghost" size="sm"><Link to={`/login${location.search}`}>Sign in</Link></Button>
             <Button asChild size="sm"><Link to={`/signup${location.search}`}>Create account</Link></Button>

@@ -20,7 +20,7 @@ export default function AccountMenu() {
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label="Your account" className="rounded-full text-muted-foreground">
+        <Button variant="ghost" size="icon" aria-label="Your account" className="text-muted-foreground">
           <CircleUserRound className="size-[25px]" strokeWidth={1.3} aria-hidden="true" />
         </Button>
       </DropdownMenuTrigger>
