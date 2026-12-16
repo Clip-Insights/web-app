@@ -1,4 +1,5 @@
 import PropTypes from 'prop-types';
+import ExtensionCta from '../../components/Auth/ExtensionCta';
 import { Link } from 'react-router';
 import { ArrowRight, ArrowUpRight, Check, Play } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -8,34 +9,41 @@ import { Skeleton } from '../../components/Loading/Skeletons';
 import { useAuth } from '../../context/useAuth';
 import useLibrary from '../../hooks/useLibrary';
 import { cn } from '@/lib/utils';
-import { FOLDERS_PATH, STORE_URL, setupSteps } from '@/lib/onboarding';
+import { GUIDE_URL } from '@/lib/onboarding';
 
 const WALKTHROUGH_URL = 'https://youtu.be/qP1heQSfVUA';
 
-const external = (href, label) => (
-  <Button asChild size="sm" variant="outline">
-    <a href={href} target="_blank" rel="noopener noreferrer">{label}<ArrowUpRight aria-hidden="true" /><span className="sr-only">(opens in a new tab)</span></a>
-  </Button>
-);
-const internal = (to, label) => <Button asChild size="sm" variant="outline"><Link to={to}>{label}<ArrowRight aria-hidden="true" /></Link></Button>;
-
-/** The three shared steps, with this page's longer copy and actions. */
-function stepsFor({ signedIn, fileCount, folderCount }) {
-  const details = {
-    extension: {
-      text: 'It sits beside the YouTube player. Capture a frame and write a timestamped note without pausing your train of thought.',
-      action: external(STORE_URL, 'Get the extension'),
+/**
+ * The three steps to a kept PDF. Nothing syncs from the extension, so only a PDF in
+ * the library proves anything: it ticks all three.
+ */
+function stepsFor({ signedIn, fileCount }) {
+  const done = fileCount > 0;
+  return [
+    {
+      key: 'extension', title: 'Install the extension', done,
+      text: 'It adds a study panel beside the YouTube player, on a computer with Chrome.',
+      action: <ExtensionCta campaign="get-started-step" label="Get the extension" size="sm" explain={false} />,
     },
-    pdf: {
-      text: 'Export your frames, notes and AI insights as a PDF from the extension, then keep it in your library.',
-      action: signedIn ? internal('/files', 'Open your files') : internal('/signup', 'Create a free account'),
+    {
+      key: 'export', title: 'Capture and export a PDF while you watch', done,
+      text: 'Capture frames and write timestamped notes as the video plays. Then export them as a PDF from the study panel.',
+      action: (
+        <Button asChild size="sm" variant="outline">
+          <a href={GUIDE_URL} target="_blank" rel="noopener noreferrer">How to export a PDF<ArrowUpRight aria-hidden="true" /><span className="sr-only">(opens in a new tab)</span></a>
+        </Button>
+      ),
     },
-    folder: {
-      text: 'Keep a subject’s PDFs together, so the next study session starts where the last one ended.',
-      action: signedIn ? internal(FOLDERS_PATH, 'Make a folder') : null,
+    {
+      key: 'upload', title: 'Upload the PDF here to keep it', done, keepAction: true,
+      text: 'Nothing syncs by itself. Upload the exported PDF to your library and it stays in your account.',
+      action: (
+        <Button asChild size="sm">
+          <Link to={signedIn ? '/files' : '/signup'}>{signedIn ? 'Open your library' : 'Create a free account'}<ArrowRight aria-hidden="true" /></Link>
+        </Button>
+      ),
     },
-  };
-  return setupSteps({ fileCount, folderCount }).map(step => ({ ...step, ...details[step.key] }));
+  ];
 }
 
 function Journey({ steps, loading }) {
@@ -50,7 +58,7 @@ function Journey({ steps, loading }) {
             <span className="sr-only">Step {index + 1}: </span>{step.title}{step.done && <span className="sr-only"> (done)</span>}
           </h3>
           <p className="mt-2 flex-1 text-sm leading-6 text-muted-foreground">{step.text}</p>
-          {!loading && !step.done && step.action && <div className="mt-5">{step.action}</div>}
+          {!loading && (!step.done || step.keepAction) && <div className="mt-5">{step.action}</div>}
         </li>
       ))}
     </ol>
@@ -63,7 +71,7 @@ export default function GetStarted() {
   const library = useLibrary();
   const signedIn = Boolean(isAuthenticated && library);
   const loading = signedIn && library.status === 'loading';
-  const steps = stepsFor({ signedIn, fileCount: signedIn ? library.files.length : 0, folderCount: signedIn ? library.folders.length : 0 });
+  const steps = stepsFor({ signedIn, fileCount: signedIn ? library.files.length : 0 });
   const done = steps.filter(step => step.done).length;
   const progressKnown = signedIn && library.status === 'ready';
 
@@ -75,11 +83,9 @@ export default function GetStarted() {
             How it works{progressKnown && <> · {done === steps.length ? 'all done' : `${done} of ${steps.length} done`}</>}
           </p>
           <h1 className="mt-2 text-4xl font-semibold leading-[1.1] tracking-tight text-balance sm:text-5xl">From a video you watched to <Ink>notes you keep.</Ink></h1>
-          <p className="mt-4 max-w-md text-[15px] leading-7 text-muted-foreground">The extension sits beside the YouTube player. Everything you export lands here, in your library.</p>
+          <p className="mt-4 max-w-md text-[15px] leading-7 text-muted-foreground">Take notes beside the YouTube player, export them as a PDF, then upload the PDF here.</p>
           <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
-            {!(progressKnown && steps[0].done) && (
-              <Button asChild><a href={STORE_URL} target="_blank" rel="noopener noreferrer">Get the Chrome extension<ArrowUpRight aria-hidden="true" /><span className="sr-only">(opens in a new tab)</span></a></Button>
-            )}
+            {!(progressKnown && steps[0].done) && <ExtensionCta campaign="get-started" label="Get the Chrome extension" variant="default" />}
             <a href={WALKTHROUGH_URL} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1.5 rounded-sm text-sm font-medium text-primary outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50">
               <Play className="size-4" aria-hidden="true" />Watch the walkthrough<ArrowUpRight className="size-3.5" aria-hidden="true" /><span className="sr-only">(opens in a new tab)</span>
             </a>
@@ -96,7 +102,7 @@ export default function GetStarted() {
         <Journey steps={steps} loading={loading} />
       </section>
 
-      <p className="mt-8 max-w-3xl text-xs leading-5 text-muted-foreground">AI features need sign-in, an internet connection and captions on the video. Notes stay in your browser until you export them as a PDF and save it here.</p>
+      <p className="mt-8 max-w-3xl text-xs leading-5 text-muted-foreground">Notes in the extension stay in your browser for five days. Export a PDF to keep them. AI features need sign-in, an internet connection and captions on the video.</p>
     </div>
   );
 }

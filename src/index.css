@@ -217,7 +217,8 @@
   }
   .segments > span {
     transition: background-color .2s;
-    animation: appear .25s calc(var(--step) * 16ms) backwards;
+    /* Capped, so even a 30-segment meter is fully painted within 300ms. */
+    animation: appear .2s min(calc(var(--step) * 16ms), 100ms) backwards;
   }
   [data-recent], tr[aria-selected], [data-folder] { transition: background-color .15s; }
   [data-slot="sidebar-menu-button"] svg, .primary-action svg:not([data-slot="spinner"]), .idea {

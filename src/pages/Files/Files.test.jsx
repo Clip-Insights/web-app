@@ -42,7 +42,7 @@ describe('library recovery and upload feedback',()=>{
    return new Promise(resolve=>pending.push(()=>resolve({data:{file:{id:pending.length,name:config.data.get('file').name,path:'#'}}})));
   });
   const {container}=show('/files');
-  await screen.findByText('Your library is empty');
+  await screen.findByRole('heading',{name:'Your study PDFs will live here'});
   const files=['one.pdf','two.pdf'].map(name=>new File(['pdf'],name,{type:'application/pdf'}));
   fireEvent.change(container.querySelector('input[type=file]'),{target:{files}});
   await waitFor(()=>expect(pending).toHaveLength(1));
@@ -70,6 +70,41 @@ describe('library recovery and upload feedback',()=>{
   fireEvent.change(input,{target:{files:[new File(['pdf'],'notes.pdf',{type:'application/pdf'})]}});
   expect((await screen.findByRole('alert')).textContent).toMatch(/Storage is full/);
   expect(input.value).toBe('');
+ });
+});
+describe('empty library',()=>{
+ it('shows one focused empty state without the filter, folder navigation or table',async()=>{
+  request.mockImplementation(async config=>({data:config.url.includes('folders/')?[{id:3,name:'Physics'}]:{files:[]}}));
+  const {container}=show('/files');
+  await screen.findByRole('heading',{name:'Your study PDFs will live here'});
+  expect(screen.queryByLabelText('Filter files by name')).toBeNull();
+  expect(screen.queryByRole('navigation',{name:'Folders'})).toBeNull();
+  expect(screen.queryByRole('table')).toBeNull();
+  expect(screen.queryByRole('button',{name:'New folder'})).toBeNull();
+  expect(container.textContent).toMatch(/stay in your browser for only five days/);
+  expect(screen.getByRole('link',{name:/How to export a PDF/}).getAttribute('href')).toBe('https://clipinsights.org/guides/notes-and-pdf-export');
+ });
+ it('opens the file picker from the primary action',async()=>{
+  const {container}=show('/files');
+  const click=vi.spyOn(container.querySelector('input[type=file]'),'click');
+  fireEvent.click(await screen.findByRole('button',{name:'Upload a PDF'}));
+  expect(click).toHaveBeenCalledTimes(1);
+ });
+ it('offers the store on desktop and a link to send to a computer on touch',async()=>{
+  show('/files');
+  const link=await screen.findByRole('link',{name:/Get the extension/});
+  expect(link.getAttribute('href')).toContain('utm_campaign=empty-library');
+  expect(link.className).toContain('[@media(hover:none)_and_(pointer:coarse)]:hidden');
+  expect(screen.getByRole('button',{name:/Copy link|Share link/})).toBeTruthy();
+  expect(screen.getByText('You can also drop a PDF anywhere on this page.').className).toContain('[@media(hover:none)_and_(pointer:coarse)]:hidden');
+ });
+ it('accepts a dropped PDF',async()=>{
+  request.mockImplementation(async config=>config.method==='post'?{data:{file:{id:1,name:'dropped.pdf',path:'#'}}}:{data:config.url.includes('folders/')?[]:{files:[]}});
+  show('/files');
+  const heading=await screen.findByRole('heading',{name:'Your study PDFs will live here'});
+  fireEvent.drop(heading,{dataTransfer:{types:['Files'],files:[new File(['pdf'],'dropped.pdf',{type:'application/pdf'})]}});
+  expect(await screen.findByRole('link',{name:/^dropped/})).toBeTruthy();
+  expect(screen.queryByRole('heading',{name:'Your study PDFs will live here'})).toBeNull();
  });
 });
 describe('files that share a name',()=>{

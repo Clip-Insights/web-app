@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router';
 import { FolderInput, FolderPlus, Keyboard, Search, Trash2, Upload, X } from 'lucide-react';
 import { Plane, Stars } from '../../components/Brand/Sketches';
+import ExtensionCta from '../../components/Auth/ExtensionCta';
+import { GUIDE_URL } from '@/lib/onboarding';
 import { Spinner } from '@/components/ui/spinner';
 import useLibrary from '../../hooks/useLibrary';
 import useDocumentTitle from '../../hooks/useDocumentTitle';
@@ -74,6 +76,7 @@ export default function Files() {
   const missingFolder = library.status === 'ready' && view && view !== UNFILED && !folder && !library.foldersError;
   const heading = view == null ? 'All files' : view === UNFILED ? 'Not in a folder' : folder?.name ?? 'Folder';
   const inView = view == null ? library.files.length : view === UNFILED ? library.unfiledCount : folder?.items ?? 0;
+  const emptyLibrary = library.status === 'ready' && view == null && library.files.length === 0;
   const current = rows[Math.min(cursor, rows.length - 1)];
   const detailFile = library.files.find(file => sameId(file.id, detailId));
   const { clear: clearSelection } = selection;
@@ -137,6 +140,13 @@ export default function Files() {
     else if (key === 'Delete' || key === 'Backspace') { event.preventDefault(); setDialog({ type: 'delete', ids: targets(current) }); }
   };
 
+  const uploadButton = (label) => (
+    <Button disabled={uploading > 0} aria-busy={uploading > 0} onClick={() => uploadInput.current?.click()} className="font-semibold">
+      {uploading ? <Spinner aria-hidden="true" /> : <Upload aria-hidden="true" />}
+      {uploading > 1 ? `Uploading · ${uploading} left` : uploading ? 'Uploading…' : label}
+    </Button>
+  );
+
   const deleteIds = dialog?.type === 'delete' ? dialog.ids : [];
   const deleteOne = deleteIds.length === 1 ? library.files.find(file => sameId(file.id, deleteIds[0])) : null;
   const deleteFiles = deleteIds.map(id => library.files.find(file => sameId(file.id, id))).filter(Boolean);
@@ -162,24 +172,36 @@ export default function Files() {
             {plan?.max_file_size_mb ? ` · Up to ${plan.max_file_size_mb} MB per file on ${plan.name ?? 'your plan'}` : ''}
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="outline" onClick={() => setDialog({ type: 'newFolder' })}><FolderPlus aria-hidden="true" />New folder</Button>
-          <Button disabled={uploading > 0} aria-busy={uploading > 0} onClick={() => uploadInput.current?.click()} className="font-semibold">
-            {uploading ? <Spinner aria-hidden="true" /> : <Upload aria-hidden="true" />}
-            {uploading > 1 ? `Uploading · ${uploading} left` : uploading ? 'Uploading…' : folder ? 'Upload here' : 'Upload PDF'}
-          </Button>
-        </div>
+        {/* An empty library has one upload action, in its empty state. */}
+        {!emptyLibrary && (
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={() => setDialog({ type: 'newFolder' })}><FolderPlus aria-hidden="true" />New folder</Button>
+            {uploadButton(folder ? 'Upload here' : 'Upload PDF')}
+          </div>
+        )}
       </div>
       <input ref={uploadInput} type="file" multiple accept=".pdf,application/pdf" className="hidden" onChange={(event) => { uploadFiles(event.target.files); event.target.value = ''; }} />
 
-      {library.status === 'ready' && <FolderBar view={view} total={library.files.length} folders={library.folders} unfiledCount={library.unfiledCount} onDropToFolder={(folderId, ids) => moveFiles(ids, folderId)} />}
+      {library.status === 'ready' && !emptyLibrary && <FolderBar view={view} total={library.files.length} folders={library.folders} unfiledCount={library.unfiledCount} onDropToFolder={(folderId, ids) => moveFiles(ids, folderId)} />}
       {library.foldersError && <div className="mb-4"><Notice tone="error" action={<Button variant="link" onClick={library.retry} className="h-11 px-0">Try again</Button>}>Your folders couldn’t load. Files are shown without them.</Notice></div>}
       {uploadError && <div className="mb-4"><Notice tone="error" action={<Button variant="link" onClick={() => uploadInput.current?.click()} className="h-11 px-0">Choose a file</Button>}>{uploadError}</Notice></div>}
 
       {library.status === 'loading' ? <FileListSkeleton />
         : library.status === 'error' ? <LibraryLoadError onRetry={library.retry} />
         : missingFolder ? <LibraryLoadError onRetry={library.retry} unavailable />
-        : (
+        : emptyLibrary ? (
+          <section aria-labelledby="empty-library-title" className={cn('flex flex-col items-center rounded-xl border-2 border-dashed px-6 py-12 text-center sm:py-16', dropping && 'ring-3 ring-primary/40')}>
+            <Plane className="w-24" />
+            <h2 id="empty-library-title" className="mt-4 text-lg font-semibold tracking-tight">Your study PDFs will live here</h2>
+            <p className="mt-2 max-w-md text-sm leading-6 text-muted-foreground">Export a PDF from the extension’s study panel, then upload it here: notes in the extension stay in your browser for only five days.</p>
+            <div className="mt-6 flex flex-col items-center gap-3 [@media(hover:hover),(pointer:fine)]:sm:flex-row [@media(hover:hover),(pointer:fine)]:sm:items-start">
+              {uploadButton('Upload a PDF')}
+              <ExtensionCta campaign="empty-library" label="Get the extension" className="flex max-w-sm flex-col items-center" />
+            </div>
+            <p className="mt-3 text-xs text-muted-foreground [@media(hover:none)_and_(pointer:coarse)]:hidden">You can also drop a PDF anywhere on this page.</p>
+            <a href={GUIDE_URL} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex min-h-11 items-center rounded-sm text-sm font-medium text-primary outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50">How to export a PDF<span className="sr-only"> (opens in a new tab)</span></a>
+          </section>
+        ) : (
           <section ref={section} aria-label={heading} onKeyDown={onKeyDown} className={cn('relative rounded-xl', dropping && 'ring-3 ring-primary/40')}>
             <div data-selecting={selection.selected.length > 0} className="mb-3 flex min-h-11 flex-wrap items-center gap-2">
               {selection.selected.length > 0 ? (
@@ -210,7 +232,7 @@ export default function Files() {
               <div className="flex flex-col items-center rounded-xl border-2 border-dashed px-6 py-14 text-center">
                 <Plane className="w-24" />
                 <h2 className="mt-3 text-base font-semibold">{view == null ? 'Your library is empty' : view === UNFILED ? 'Every file is in a folder' : 'No files in this folder yet'}</h2>
-                <p className="mt-1 max-w-sm text-sm text-muted-foreground">{view === UNFILED ? 'Files you upload without choosing a folder appear here.' : 'Drop PDFs anywhere on this page, or choose a file to upload.'}</p>
+                <p className="mt-1 max-w-sm text-sm text-muted-foreground">{view === UNFILED ? 'Files you upload without choosing a folder appear here.' : <>Choose a PDF to upload.<span className="[@media(hover:none)_and_(pointer:coarse)]:hidden"> You can also drop one anywhere on this page.</span></>}</p>
                 {view !== UNFILED && <Button variant="outline" className="mt-4" onClick={() => uploadInput.current?.click()}>Choose a PDF</Button>}
               </div>
             ) : rows.length === 0 ? (
