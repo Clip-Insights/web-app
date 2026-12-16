@@ -1,0 +1,47 @@
+# Validation baseline
+
+## Revision and local checks
+
+Inspected `t3/saturn-white-redesign` at `10d98d92d4dcca8c249349c6a64b4c89eec73717`. Compared with `origin/main` at `2e2b064f2b43b65f7ec5f742c50712bee247dfb0`, `git rev-list --left-right --count origin/main...HEAD` is `1 0` and the trees are identical. The public repository was checked on 17 December 2026. GitHub reported a Free organization, `main` unprotected, no rulesets, Actions disabled, and no deployment records. Repository admins are `anaswaleedtahir` and `zubayr-ahmad`.
+
+The checkout uses `.nvmrc` for Node 22.24.0, `package.json` packageManager `npm@10.9.9`, and `.tool-versions` prek 0.6.1. Install with `npm ci`. No secret is needed for checks. For local app use, public Vite OAuth and API settings are documented in `docs/DEVELOPMENT.md`. Never put private credentials in browser variables.
+
+Use the following commands from the repository root.
+
+| Command | Purpose |
+| --- | --- |
+| `npm run lint` | ESLint |
+| `npm test` or `npx --no-install vitest run` | Vitest |
+| `npm run build` | Vite production bundle |
+| `npm run dev` / `npm run preview` | Local app / built app preview |
+
+Vitest uses `vitest.config.js` and `src/test/setup.js`. The 28 discovered `*.test.js` and `*.test.jsx` files are colocated under `src`. Main review paths include `src/context/AuthContext.test.jsx`, `src/services/authService.test.js`, `src/pages/Login/PlanFlow.test.jsx`, `src/pages/Signup/Signup.test.jsx`, `src/pages/Pricing/Pricing.test.jsx`, `src/services/paddle.test.js`, `src/services/fileService.test.js`, `src/pages/Files/Files.test.jsx`, `src/pages/Folders/Folders.test.jsx` and `src/context/AccountUsageContext.test.jsx`.
+
+`prek.toml` runs conflict-marker, private-key and 1 MB added-file checks plus staged JS/JSX ESLint at pre-commit. Pre-push runs `npm test` and `npm run build`. Install hooks with `prek install`. Run stages with `prek run --all-files` and `prek run --all-files --stage pre-push`. These local hooks are not hosted merge gates. Actions are disabled and `main` has no protection, so PRs currently have no enforced automated checks.
+
+## Measured baseline · 17 December 2026
+
+Linux x86-64, UTC, clean source export, `npm ci --no-audit --no-fund --prefer-offline`, synthetic build settings and no developer environment files. Set `VITE_API_URL=http://127.0.0.1:1` and use dummy public client identifiers for local verification. Never publish these artifacts. Times include command startup and depend on cache and machine load. Both prek stages were registered through Git configuration. On this checkout, `git hook list pre-commit` and `git hook list pre-push` show them even when the hooks directory contains only samples.
+
+A clean install took 3.96 s. ESLint passed in 1.81 s and the production build in 4.08 s. npm warned about the deprecated transitive dependency `whatwg-encoding@3.1.1`. Vite ignored module-level `use client` directives.
+
+The default suite passed 191 tests in 6.44 s on the first run. A repeat during concurrent verification passed 190 and failed one in 6.31 s. [MainLayout.test.jsx](../src/layouts/MainLayout.test.jsx#L50) timed out waiting for the lazy workspace loading state to disappear. Three subsequent runs of `npm test -- --maxWorkers=2` each passed all 191 tests across 28 files in 20.06–20.33 s with no skips. This is a diagnostic alternative. The default command remains unchanged. Investigate loading synchronization before requiring this check.
+
+GitHub Actions must be enabled by an authorized operator before the proposed workflow can run. GitHub returned no combined commit status on the inspected main tip. [Vercel supports Node 22.x](https://vercel.com/docs/functions/runtimes/node-js/node-js-versions) with managed patch updates. Confirm the actual project runtime in deployment logs.
+
+## Compatibility and review
+
+Keep legacy `/api/userspace/files/` and `/api/userspace/storage-info/` aliases alongside canonical `/api/files/files/` and `/api/files/storage-info/` until client adoption is measured. Auth errors can arrive as `{errors: {non_field_errors: [...]}}`, field-level `errors`, `{message}`, `{error}` or `{msg}`. Preserve status codes, field errors and nested verification-required 403 details. Auth refreshes on 401 and migrates legacy encrypted tokens. No client compatibility expiry has been set. Preserve delayed billing activation and retry states so an uncertain payment does not invite a duplicate charge.
+
+| Area | Proposed admin owner | Review paths |
+| --- | --- | --- |
+| Auth | `anaswaleedtahir` | `src/context/`, `src/services/authService.js`, login and signup tests |
+| Billing | `zubayr-ahmad` | `src/pages/Pricing/`, `src/services/billingService.js`, `src/services/paddle.js` and tests |
+| Files | `anaswaleedtahir` | `src/services/fileService.js`, `src/context/LibraryContext.jsx`, Files and Folders tests |
+| CI policy | `zubayr-ahmad` | `prek.toml`, package scripts and any proposed workflow or branch rules |
+
+The two admins are suggested reviewers. No owner policy was changed.
+
+## Deployment and recovery
+
+The app links to `app.clipinsights.org`. `vercel.json` configures SPA rewrites. GitHub returned no deployment records. Vercel project, production branch, deployed SHA, operator permissions and rollback access remain unverified. Proposed recovery is to restore the last known-good compatible deployment through the authorized host controls, then smoke-test sign-in, plan review and file access against the intended backend. Record the exact operator path and rehearsal result before relying on it.
