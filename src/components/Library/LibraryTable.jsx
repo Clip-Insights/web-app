@@ -4,17 +4,19 @@ import { ArrowDown, ArrowUp } from 'lucide-react';
 import FileTypeIcon from '../Cards/FileTypeIcon';
 import CardActions from '../Cards/CardActions';
 import SelectionCheckbox from '../Cards/SelectionCheckbox';
-import { DRAG_TYPE, SORTS, fileTitle, formatBytes, formatShortDate } from '@/lib/library';
+import { DRAG_TYPE, SORTS, fileTitle, formatBytes, formatShortDate, sameId } from '@/lib/library';
 import { cn } from '@/lib/utils';
 
+// Columns follow the table's own width, not the window's: the preview pane and the
+// sidebar both change how much room there is. What doesn't fit moves under the name.
 // Keys that move through the table. Modifiers and action keys alone don't reveal the cursor rail.
 const NAVIGATION_KEYS = new Set(['ArrowDown', 'ArrowUp', 'Home', 'End', 'Tab', 'j', 'k', 'J', 'K']);
 
 const COLUMNS = [
   { id: 'name', label: 'Name', sort: 'name' },
-  { id: 'folder', label: 'Folder', className: 'hidden w-44 md:table-cell' },
-  { id: 'date', label: 'Saved', sort: 'latest', className: 'hidden w-24 sm:table-cell' },
-  { id: 'size', label: 'Size', sort: 'size', className: 'hidden w-24 text-right sm:table-cell' },
+  { id: 'folder', label: 'Folder', className: 'hidden w-44 @2xl:table-cell' },
+  { id: 'date', label: 'Saved', sort: 'latest', className: 'hidden w-24 @md:table-cell' },
+  { id: 'size', label: 'Size', sort: 'size', className: 'hidden w-24 text-right @lg:table-cell' },
 ];
 
 // Typing a new title saves on Enter or when focus leaves; Escape keeps the old name.
@@ -53,7 +55,7 @@ RenameField.propTypes = { file: PropTypes.object.isRequired, onSubmit: PropTypes
  */
 export default function LibraryTable({
   label, showFolder = true, files, folderById, sort, onSort, selected, onToggle, onToggleAll, busy = false,
-  cursor, onCursor, focusCursor, editingId, onRenameSubmit, onRenameCancel, onOpenDetails, actionsFor, onDragStart,
+  cursor, onCursor, focusCursor, openId = null, editingId, onRenameSubmit, onRenameCancel, onOpen, actionsFor, onDragStart,
 }) {
   const rows = useRef([]);
   const pointerDown = useRef(false);
@@ -73,7 +75,7 @@ export default function LibraryTable({
   const allChecked = files.length > 0 && selected.length === files.length;
 
   return (
-    <div className="overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10">
+    <div className="@container overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10">
       <table
         aria-label={label}
         className="w-full table-fixed text-sm"
@@ -111,12 +113,15 @@ export default function LibraryTable({
             const folder = folderById(file.folder_id);
             const current = index === cursor;
             const showCursor = current && (keyboardActive || Boolean(focusCursor));
+            const open = sameId(file.id, openId);
             return (
               <tr
                 key={file.id}
                 ref={(element) => { rows.current[index] = element; }}
                 tabIndex={current ? 0 : -1}
                 aria-selected={checked}
+                aria-current={open || undefined}
+                data-file-id={file.id}
                 data-cursor={showCursor || undefined}
                 draggable={editingId !== file.id}
                 onDragStart={(event) => { event.dataTransfer.setData(DRAG_TYPE, JSON.stringify(onDragStart(file))); event.dataTransfer.effectAllowed = 'move'; }}
@@ -132,10 +137,10 @@ export default function LibraryTable({
                   // Clicks that only reach the row through portals (menus, dialogs) don't count.
                   if (!event.currentTarget.contains(event.target) || event.target.closest('a, button, input')) return;
                   onCursor(index);
-                  onOpenDetails(file);
+                  onOpen(file);
                 }}
                 onDoubleClick={(event) => { if (!event.target.closest('a, button, input')) actionsFor(file)[0].onClick(); }}
-                className={cn('library-row group h-14 border-b outline-none last:border-b-0 hover:bg-muted/40 focus-visible:bg-muted/60 focus-visible:shadow-[inset_2px_0_0_var(--primary)] sm:h-12', showCursor && 'shadow-[inset_2px_0_0_var(--primary)]', checked && 'bg-secondary/60 hover:bg-secondary/70')}
+                className={cn('library-row group h-14 border-b outline-none last:border-b-0 hover:bg-muted/40 focus-visible:bg-muted/60 focus-visible:shadow-[inset_2px_0_0_var(--primary)] sm:h-12', showCursor && 'shadow-[inset_2px_0_0_var(--primary)]', open && 'bg-muted/60', checked && 'bg-secondary/60 hover:bg-secondary/70')}
               >
                 <td className="p-0 pl-0.5"><SelectionCheckbox label={`Select ${file.name}`} checked={checked} disabled={busy} onClick={(event) => onToggle(file.id, event)} /></td>
                 <td className="min-w-0 px-2">
@@ -145,19 +150,19 @@ export default function LibraryTable({
                       <div className="file-row-body min-w-0">
                         <a href={file.path} target="_blank" rel="noopener noreferrer" title={file.name} className="file-row-link block truncate rounded-xs font-medium outline-none hover:text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring">{fileTitle(file.name)}</a>
                         {showFolder
-                          ? <p className="truncate text-xs text-muted-foreground md:hidden">{folder?.name ?? 'Not in a folder'}<span className="sm:hidden"> · {formatShortDate(file.created_date)} · {formatBytes(file.size)}</span></p>
-                          : <p className="truncate text-xs text-muted-foreground sm:hidden">{formatShortDate(file.created_date)} · {formatBytes(file.size)}</p>}
+                          ? <p className="truncate text-xs text-muted-foreground @2xl:hidden">{folder?.name ?? 'Not in a folder'}<span className="@md:hidden"> · {formatShortDate(file.created_date)}</span><span className="@lg:hidden"> · {formatBytes(file.size)}</span></p>
+                          : <p className="truncate text-xs text-muted-foreground @lg:hidden"><span className="@md:hidden">{formatShortDate(file.created_date)} · </span>{formatBytes(file.size)}</p>}
                       </div>
                     </div>
                   )}
                 </td>
                 {showFolder && (
-                  <td className="hidden truncate px-2 text-muted-foreground md:table-cell">
+                  <td className="hidden truncate px-2 text-muted-foreground @2xl:table-cell">
                     {folder ? <span className="flex min-w-0 items-center gap-1.5"><span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ background: folder.tone }} /><span className="truncate">{folder.name}</span></span> : '—'}
                   </td>
                 )}
-                <td className="hidden px-2 tabular-nums text-muted-foreground sm:table-cell">{formatShortDate(file.created_date)}</td>
-                <td className="hidden px-2 text-right tabular-nums text-muted-foreground sm:table-cell">{formatBytes(file.size)}</td>
+                <td className="hidden px-2 tabular-nums text-muted-foreground @md:table-cell">{formatShortDate(file.created_date)}</td>
+                <td className="hidden px-2 text-right tabular-nums text-muted-foreground @lg:table-cell">{formatBytes(file.size)}</td>
                 <td className="relative h-14 p-0 sm:h-12"><CardActions name={file.name} disabled={busy} actions={actionsFor(file)} /></td>
               </tr>
             );
@@ -182,10 +187,11 @@ LibraryTable.propTypes = {
   cursor: PropTypes.number.isRequired,
   onCursor: PropTypes.func.isRequired,
   focusCursor: PropTypes.bool,
+  openId: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
   editingId: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
   onRenameSubmit: PropTypes.func.isRequired,
   onRenameCancel: PropTypes.func.isRequired,
-  onOpenDetails: PropTypes.func.isRequired,
+  onOpen: PropTypes.func.isRequired,
   actionsFor: PropTypes.func.isRequired,
   onDragStart: PropTypes.func.isRequired,
 };

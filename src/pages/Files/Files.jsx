@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { useParams } from 'react-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
+import { toast } from 'sonner';
 import { FolderInput, FolderPlus, Keyboard, Search, Trash2, Upload, X } from 'lucide-react';
 import { Plane, Stars } from '../../components/Brand/Sketches';
 import ExtensionCta from '../../components/Auth/ExtensionCta';
@@ -8,6 +9,9 @@ import { Spinner } from '@/components/ui/spinner';
 import useLibrary from '../../hooks/useLibrary';
 import useDocumentTitle from '../../hooks/useDocumentTitle';
 import useFileSelection from '../../hooks/useFileSelection';
+import useMediaQuery from '../../hooks/useMediaQuery';
+import { downloadFile } from '../../services/fileService';
+import PreviewPane from '../../components/Library/PreviewPane';
 import { useAccountUsage } from '../../context/useAccountUsage';
 import FolderBar from '../../components/Library/FolderBar';
 import LibraryTable from '../../components/Library/LibraryTable';
@@ -24,13 +28,19 @@ import { Kbd } from '@/components/ui/kbd';
 import { UNFILED, fileTitle, isUnfiled, namedFiles, sameId, visibleFiles, withExtension } from '@/lib/library';
 import { cn } from '@/lib/utils';
 
-const WIDE = '(min-width: 1280px)'; // where the details panel is shown
+const SPLIT = '(min-width: 1024px)'; // wide enough for the table and a preview side by side
+const withoutFile = (params) => {
+  const next = new URLSearchParams(params);
+  next.delete('file');
+  return next;
+};
 const plural = (count, noun) => `${count} ${noun}${count === 1 ? '' : 's'}`;
 
 /**
  * The library: every PDF in one table, filtered by folder (/files/:folderId) or to
- * files not in a folder (/files/unfiled). Single-key shortcuts only act while focus
- * is inside the list, so they can't fire while typing anywhere else.
+ * files not in a folder (/files/unfiled). The open file is ?file=<id>, so a reload
+ * or Back keeps or closes it. Single-key shortcuts only act while focus is inside
+ * the list, so they can't fire while typing anywhere else.
  */
 export default function Files() {
   const { folder_id: param } = useParams();
@@ -43,7 +53,14 @@ export default function Files() {
   const selection = useFileSelection(rows);
   const [cursor, setCursor] = useState(0);
   const [focusCursor, setFocusCursor] = useState(false);
-  const [detailId, setDetailId] = useState(null);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const openId = searchParams.get('file');
+  const split = useMediaQuery(SPLIT);
+  const closing = useRef(false);
+  const lastOpenId = useRef(openId);
+  const [downloading, setDownloading] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [dialog, setDialog] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -78,24 +95,93 @@ export default function Files() {
   const inView = view == null ? library.files.length : view === UNFILED ? library.unfiledCount : folder?.items ?? 0;
   const emptyLibrary = library.status === 'ready' && view == null && library.files.length === 0;
   const current = rows[Math.min(cursor, rows.length - 1)];
-  const detailFile = library.files.find(file => sameId(file.id, detailId));
+  const openedFile = openId == null ? null : library.files.find(file => sameId(file.id, openId));
+  const paneOpen = split && Boolean(openedFile) && rows.length > 0;
   const { clear: clearSelection, setIds: setSelectedIds } = selection;
   // Files that moved are done with, wherever the move started; failed ones stay selected.
   useEffect(() => {
     if (library.lastMoved) setSelectedIds(ids => ids.filter(id => !library.lastMoved.some(moved => sameId(moved, id))));
   }, [library.lastMoved, setSelectedIds]);
 
-  // A different view starts fresh: no selection, filter or open details.
-  useEffect(() => { clearSelection(); setQuery(''); setCursor(0); setDetailId(null); }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A different view starts fresh: no selection or filter. The open file leaves with the URL.
+  useEffect(() => { clearSelection(); setQuery(''); setCursor(0); }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (cursor > 0 && cursor >= rows.length) setCursor(Math.max(0, rows.length - 1)); }, [rows.length, cursor]);
 
-  const targets = (file) => (selection.selected.length ? selection.selected : file ? [file.id] : []);
-  const openDetails = (file) => {
-    if (window.matchMedia?.(WIDE).matches) setDetailId(file.id);
-    else window.open(file.path, '_blank', 'noopener');
+  // The open file is also the current row, wherever it was opened from: a click,
+  // the dashboard, a reload or Forward.
+  useEffect(() => {
+    if (openId == null) return;
+    const index = rows.findIndex(file => sameId(file.id, openId));
+    if (index < 0) return;
+    setCursor(index);
+    section.current?.querySelectorAll('tbody tr')[index]?.scrollIntoView?.({ block: 'nearest' });
+  }, [openId, rows]);
+
+  // A link to a file that has been deleted (or never existed) just shows the list.
+  useEffect(() => {
+    if (library.status === 'ready' && openId != null && !openedFile) setSearchParams(withoutFile, { replace: true });
+  }, [library.status, openId, openedFile, setSearchParams]);
+
+  // Opening adds one history entry and switching files replaces it, so Back closes
+  // the preview however many files were looked at.
+  const openFile = (file) => {
+    if (sameId(file.id, openId)) return;
+    const params = new URLSearchParams(searchParams);
+    params.set('file', file.id);
+    setSearchParams(params, openId == null ? { state: { preview: true } } : { replace: true, state: location.state });
   };
+  const closeFile = useCallback(() => {
+    if (openId == null || closing.current) return;
+    closing.current = true;
+    if (location.state?.preview) navigate(-1);
+    else setSearchParams(withoutFile, { replace: true });
+  }, [openId, location.state, navigate, setSearchParams]);
+
+  // After closing, focus returns to the file's row. Back doesn't take focus from anything else.
+  useEffect(() => {
+    const was = lastOpenId.current;
+    lastOpenId.current = openId;
+    if (was == null || openId != null) return undefined;
+    const asked = closing.current;
+    closing.current = false;
+    const timer = setTimeout(() => {
+      const active = document.activeElement;
+      if (!asked && active && active !== document.body && active.isConnected) return;
+      const all = [...(section.current?.querySelectorAll('tbody tr') ?? [])];
+      (all.find(row => row.dataset.fileId === String(was)) ?? all.find(row => row.tabIndex === 0))?.focus();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [openId]);
+
+  // Esc closes the pane from anywhere outside a field, menu or dialog, including
+  // straight after a reload, when nothing is focused yet.
+  useEffect(() => {
+    if (!paneOpen || dialog || editingId != null) return undefined;
+    const onEscape = (event) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      if (event.target.closest?.('input:not([type=checkbox]), textarea, select, [role=menu], [role=dialog]')) return;
+      event.preventDefault();
+      closeFile();
+    };
+    document.addEventListener('keydown', onEscape);
+    return () => document.removeEventListener('keydown', onEscape);
+  }, [paneOpen, dialog, editingId, closeFile]);
+
+  const download = async (file) => {
+    setDownloading(true);
+    try { await downloadFile(file); }
+    catch {
+      toast.error('The file couldn’t be downloaded. You can open it and save it from there.', {
+        action: { label: 'Open in new tab', onClick: () => window.open(file.path, '_blank', 'noopener') },
+      });
+    } finally { setDownloading(false); }
+  };
+
+  const targets = (file) => (selection.selected.length ? selection.selected : file ? [file.id] : []);
   const actionsFor = (file) => [
     { label: 'Rename', onClick: () => setEditingId(file.id) },
+    // On touch the title link fills most of the row, so the menu is the sure way in.
+    { label: split ? 'Preview' : 'Details', onClick: () => openFile(file) },
     { label: 'Move to folder', onClick: () => { setMoveError(''); setDialog({ type: 'move', ids: [file.id] }); } },
     { label: 'Delete', destructive: true, onClick: () => setDialog({ type: 'delete', ids: [file.id] }) },
   ];
@@ -128,17 +214,24 @@ export default function Files() {
     if (dialog || editingId != null || event.metaKey || event.ctrlKey || event.altKey) return;
     if (!event.currentTarget.contains(event.target) || event.target.closest('input, textarea, select, [role=menu], [role=dialog]')) return;
     const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
-    const step = (delta) => { event.preventDefault(); setFocusCursor(true); setCursor(value => Math.min(rows.length - 1, Math.max(0, value + delta))); };
+    const step = (delta) => {
+      event.preventDefault();
+      setFocusCursor(true);
+      const next = Math.min(rows.length - 1, Math.max(0, cursor + delta));
+      setCursor(next);
+      if (openId != null && rows[next]) openFile(rows[next]);
+    };
     if (key === 'j' || key === 'ArrowDown') step(1);
     else if (key === 'k' || key === 'ArrowUp') step(-1);
     else if (key === '/') { event.preventDefault(); filterInput.current?.focus(); }
     else if (key === 'u') { event.preventDefault(); uploadInput.current?.click(); }
     else if (key === 'n') { event.preventDefault(); setDialog({ type: 'newFolder' }); }
     else if (key === '?') { event.preventDefault(); setDialog({ type: 'shortcuts' }); }
+    else if (key === 'Escape' && paneOpen) { event.preventDefault(); closeFile(); }
     else if (key === 'Escape' && selection.selected.length) { event.preventDefault(); selection.clear(); }
     else if (!current) return;
-    else if (key === 'x' || (key === ' ' && event.target.tagName === 'TR')) { event.preventDefault(); selection.select(current.id, { shiftKey: false }); }
-    else if (key === 'Enter' && event.target.tagName === 'TR') { event.preventDefault(); openDetails(current); }
+    else if (key === 'x') { event.preventDefault(); selection.select(current.id, { shiftKey: false }); }
+    else if ((key === 'Enter' || key === ' ') && event.target.tagName === 'TR') { event.preventDefault(); openFile(current); }
     else if (key === 'e') { event.preventDefault(); setEditingId(current.id); }
     else if (key === 'm') { event.preventDefault(); setMoveError(''); setDialog({ type: 'move', ids: targets(current) }); }
     else if (key === 'Delete' || key === 'Backspace') { event.preventDefault(); setDialog({ type: 'delete', ids: targets(current) }); }
@@ -157,7 +250,7 @@ export default function Files() {
 
   return (
     <div
-      className="mx-auto flex max-w-7xl flex-col"
+      className={cn('mx-auto flex flex-col', paneOpen ? 'max-w-[100rem]' : 'max-w-7xl')}
       onDragOver={(event) => { if (event.dataTransfer.types.includes('Files')) { event.preventDefault(); setDropping(true); } }}
       onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setDropping(false); }}
       onDrop={(event) => { setDropping(false); if (event.dataTransfer.files.length) { event.preventDefault(); uploadFiles(event.dataTransfer.files); } }}
@@ -250,32 +343,42 @@ export default function Files() {
                     label={heading} showFolder={view == null} files={rows} folderById={library.folderById} sort={sort} onSort={setSort}
                     selected={selection.selected} onToggle={selection.select} busy={busy}
                     onToggleAll={() => (selection.selected.length === rows.length ? selection.clear() : selection.setIds(rows.map(file => file.id)))}
-                    cursor={Math.min(cursor, rows.length - 1)} onCursor={(index) => { setFocusCursor(false); setCursor(index); }} focusCursor={focusCursor}
+                    cursor={Math.min(cursor, rows.length - 1)} onCursor={(index) => { setFocusCursor(false); setCursor(index); }} focusCursor={focusCursor} openId={openedFile?.id}
                     editingId={editingId} onRenameCancel={() => setEditingId(null)}
                     onRenameSubmit={async (file, value) => { await library.rename(file.id, withExtension(value, file.name)); setEditingId(null); }}
-                    onOpenDetails={(file) => { if (window.matchMedia?.(WIDE).matches) setDetailId(file.id); }}
+                    onOpen={openFile}
                     actionsFor={actionsFor}
                     onDragStart={(file) => (selection.selected.includes(file.id) ? selection.selected : [file.id])}
                   />
                   <p className="mt-3 hidden text-xs text-muted-foreground sm:block">
-                    <Kbd>J</Kbd> <Kbd>K</Kbd> move · <Kbd>X</Kbd> select · <Kbd>E</Kbd> rename · <Kbd>M</Kbd> move to folder <span className="hidden md:inline">· drag files onto a folder in the sidebar </span>· <Button variant="link" className="h-auto p-0 text-xs" onClick={() => setDialog({ type: 'shortcuts' })}><Keyboard aria-hidden="true" />All shortcuts</Button>
+                    <Kbd>J</Kbd> <Kbd>K</Kbd> move · <Kbd>Space</Kbd> preview · <Kbd>X</Kbd> select · <Kbd>E</Kbd> rename · <Kbd>M</Kbd> move to folder <span className="hidden md:inline">· drag files onto a folder in the sidebar </span>· <Button variant="link" className="h-auto p-0 text-xs" onClick={() => setDialog({ type: 'shortcuts' })}><Keyboard aria-hidden="true" />All shortcuts</Button>
                   </p>
                 </div>
-                {detailFile && (
-                  <FileDetails
-                    file={detailFile} folder={isUnfiled(detailFile) ? null : library.folderById(detailFile.folder_id)}
-                    onClose={() => setDetailId(null)}
-                    onRename={() => setEditingId(detailFile.id)}
-                    onMove={() => { setMoveError(''); setDialog({ type: 'move', ids: [detailFile.id] }); }}
-                    onDelete={() => setDialog({ type: 'delete', ids: [detailFile.id] })}
+                {openedFile && (split ? (
+                  <PreviewPane
+                    file={openedFile} folder={isUnfiled(openedFile) ? null : library.folderById(openedFile.folder_id)}
+                    downloading={downloading} onDownload={() => download(openedFile)} onClose={closeFile}
+                    onMove={() => { setMoveError(''); setDialog({ type: 'move', ids: [openedFile.id] }); }}
+                    onDelete={() => setDialog({ type: 'delete', ids: [openedFile.id] })}
                   />
-                )}
+                ) : (
+                  <FileDetails
+                    file={openedFile} folder={isUnfiled(openedFile) ? null : library.folderById(openedFile.folder_id)}
+                    onClose={closeFile}
+                    onRename={() => setDialog({ type: 'rename', id: openedFile.id })}
+                    onMove={() => { setMoveError(''); setDialog({ type: 'move', ids: [openedFile.id] }); }}
+                    onDelete={() => setDialog({ type: 'delete', ids: [openedFile.id] })}
+                  />
+                ))}
               </div>
             )}
           </section>
         )}
 
       {dialog?.type === 'shortcuts' && <ShortcutsDialog onClose={() => setDialog(null)} />}
+      {dialog?.type === 'rename' && openedFile && (
+        <RenamePopup fileName={fileTitle(openedFile.name)} onCancel={() => setDialog(null)} onRename={async (name) => { await library.rename(openedFile.id, withExtension(name, openedFile.name)); setDialog(null); }} />
+      )}
       {dialog?.type === 'newFolder' && <RenamePopup fileName="" title="New folder" label="Folder name" submitLabel="Create folder" busyLabel="Creating…" onCancel={() => setDialog(null)} onRename={async (name) => { await library.createFolder(name); setDialog(null); }} />}
       {dialog?.type === 'move' && (
         <MovePopup
@@ -293,7 +396,6 @@ export default function Files() {
           onConfirm={async () => {
             const result = await library.remove(deleteIds);
             selection.setIds(result.failedIds);
-            if (deleteIds.some(id => sameId(id, detailId))) setDetailId(null);
             setDialog(null);
           }}
           onCancel={() => setDialog(null)}

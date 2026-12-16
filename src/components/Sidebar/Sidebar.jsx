@@ -36,15 +36,16 @@ const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true
 // closes on Escape and returns focus to the menu button.
 export default function Sidebar() {
   const navigate = useNavigate();
-  const { isMobile, setOpenMobile } = useSidebar();
+  const { isMobile, setOpenMobile, state } = useSidebar();
   const library = useLibrary();
   const account = useAccountUsage();
   const [creating, setCreating] = useState(false);
   const close = () => setOpenMobile(false);
   const signedIn = library && library.status !== 'idle';
 
+  // A collapsed sidebar is only moved off screen, so `inert` takes it out of the tab order.
   return (
-    <SidebarRoot label="Workspace" description="Move between the pages of your workspace.">
+    <SidebarRoot label="Workspace" description="Move between the pages of your workspace." inert={!isMobile && state === 'collapsed'}>
       <SidebarHeader className="min-h-16 flex-row items-center justify-between px-6 py-0">
         <a href="https://clipinsights.org" aria-label="Clip Insights home" className="rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
           <img src="/Logo/wordmark.svg" alt="Clip Insights" className="w-40" />

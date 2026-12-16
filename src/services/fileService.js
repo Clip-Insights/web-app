@@ -28,3 +28,18 @@ export function validateUpload(file, plan) {
   if (file.size > limit * 1024 * 1024) return `This file exceeds your plan’s ${limit} MB per-file limit. Choose a smaller PDF.`;
   return null;
 }
+
+/**
+ * Saves a stored PDF to the device. Files live on another origin, where the
+ * `download` attribute of a link is ignored, so the bytes are fetched first.
+ */
+export async function downloadFile(file) {
+  const response = await fetch(file.path);
+  if (!response.ok) throw new Error(`Download failed (${response.status})`);
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = file.name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
+}

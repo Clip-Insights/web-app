@@ -135,6 +135,44 @@ describe('app shell', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Search' })).toBeNull());
   });
 
+  describe('desktop sidebar toggle', () => {
+    afterEach(() => { document.cookie = 'sidebar_state=; path=/; max-age=0'; });
+
+    it('collapses and expands the sidebar, and takes it out of the tab order while collapsed', async () => {
+      const user = userEvent.setup();
+      await renderWorkspace('/');
+      const toggle = screen.getByRole('button', { name: 'Collapse sidebar' });
+      expect(toggle.getAttribute('aria-expanded')).toBe('true');
+      const sidebar = screen.getByRole('complementary', { name: 'Workspace' });
+      expect(sidebar.dataset.state).toBe('expanded');
+      await user.click(toggle);
+      expect(toggle.getAttribute('aria-label')).toBe('Expand sidebar');
+      expect(toggle.getAttribute('aria-expanded')).toBe('false');
+      expect(sidebar.dataset.state).toBe('collapsed');
+      expect(sidebar.querySelector('[data-slot="sidebar-container"]').hasAttribute('inert')).toBe(true);
+      await user.click(toggle);
+      expect(toggle.getAttribute('aria-expanded')).toBe('true');
+      expect(sidebar.querySelector('[data-slot="sidebar-container"]').hasAttribute('inert')).toBe(false);
+    });
+
+    it('keeps the keyboard shortcut', async () => {
+      const user = userEvent.setup();
+      await renderWorkspace('/');
+      await user.keyboard('{Control>}b{/Control}');
+      expect(screen.getByRole('button', { name: 'Expand sidebar' }).getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it('remembers a collapsed sidebar in the shadcn cookie', async () => {
+      const user = userEvent.setup();
+      const view = await renderWorkspace('/');
+      await user.click(screen.getByRole('button', { name: 'Collapse sidebar' }));
+      expect(document.cookie).toContain('sidebar_state=false');
+      view.unmount();
+      await renderWorkspace('/');
+      expect(screen.getByRole('button', { name: 'Expand sidebar' }).getAttribute('aria-expanded')).toBe('false');
+    });
+  });
+
   it('offers sign out once, in the account menu', async () => {
     const user = userEvent.setup();
     await renderWorkspace('/');

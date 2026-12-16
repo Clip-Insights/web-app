@@ -1,7 +1,8 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router';
+import { toast } from 'sonner';
 import Files from './Files';
 import TitledRoutes from '../../layouts/TitledRoutes';
 import { LibraryProvider } from '../../context/LibraryContext';
@@ -9,9 +10,14 @@ import Sidebar from '../../components/Sidebar/Sidebar';
 import { SidebarProvider } from '@/components/ui/sidebar';
 import { fetchMyPlan } from '../../services/planService';
 const request = vi.fn();
+vi.mock('sonner',()=>({toast:{success:vi.fn(),error:vi.fn()}}));
 vi.mock('../../context/useAuth',()=>({useAuth:()=>({authRequest:request,isAuthenticated:true})}));
 vi.mock('../../services/planService',()=>({fetchMyPlan:vi.fn()}));
 const show = path => render(<MemoryRouter initialEntries={[path]}><LibraryProvider><Routes><Route element={<TitledRoutes/>}><Route path="/files/:folder_id?" element={<Files/>}/><Route path="/folders" element={<h1>Folders destination</h1>}/></Route></Routes></LibraryProvider></MemoryRouter>);
+// jsdom matches no media query, which is the narrow layout; this is the one with the preview pane.
+const realMatchMedia=window.matchMedia;
+const wide=()=>{window.matchMedia=query=>({...realMatchMedia(query),matches:query==='(min-width: 1024px)'});};
+afterEach(()=>{window.matchMedia=realMatchMedia;});
 beforeEach(()=>{
  vi.resetAllMocks();
  fetchMyPlan.mockResolvedValue({plan:{max_file_size_mb:5}});
@@ -272,6 +278,7 @@ describe('one library for files and folders',()=>{
  });
 
  it('shows the row cursor rail only during keyboard navigation, not on initial load or pointer clicks',async()=>{
+  wide();
   const user=userEvent.setup();
   show('/files');
   await screen.findByRole('heading',{level:1,name:'All files'});
@@ -363,5 +370,271 @@ describe('one library for files and folders',()=>{
   const dialog=screen.getByRole('dialog',{name:'Delete 3 files?'});
   expect(dialog.textContent).toMatch(/permanently deletes “Waves”, “Atoms” and 1 more from your account/);
   expect(document.activeElement).toBe(within(dialog).getByRole('button',{name:'Cancel'}));
+ });
+});
+
+describe('file preview',()=>{
+ const folders=[{id:7,name:'Physics',items:1,size:0},{id:8,name:'Chemistry',items:1,size:0}];
+ const files=[
+  {id:1,name:'Waves.pdf',path:'https://files.test/waves.pdf',size:3*1024*1024,created_date:'2026-03-03T00:00:00Z',folder_id:7},
+  {id:2,name:'Atoms.pdf',path:'https://files.test/atoms.pdf',size:1*1024*1024,created_date:'2026-03-02T00:00:00Z',folder_id:null},
+  {id:3,name:'Bonds.pdf',path:'https://files.test/bonds.pdf',size:2*1024*1024,created_date:'2026-03-01T00:00:00Z',folder_id:8},
+ ];
+ let router;
+ function Probe(){ router={location:useLocation(),navigate:useNavigate()}; return null; }
+ const open=(path='/files')=>render(<MemoryRouter initialEntries={[path]}><LibraryProvider><Routes><Route path="/files/:folder_id?" element={<><Files/><Probe/></>}/></Routes></LibraryProvider></MemoryRouter>);
+ const ready=()=>screen.findByRole('heading',{level:1,name:'All files'});
+ const rowFor=id=>document.querySelector(`tr[data-file-id="${id}"]`);
+ const frame=()=>document.querySelector('iframe');
+ const cell=id=>rowFor(id).querySelectorAll('td')[3];
+ const mutations=method=>request.mock.calls.map(([config])=>config).filter(config=>config.method===method);
+ beforeEach(()=>{router=null;request.mockImplementation(async config=>({data:config.url.includes('folders/')?folders:{files}}));});
+
+ describe('on a wide screen',()=>{
+  beforeEach(wide);
+
+  it('opens beside the table from a row click, with the file in the URL',async()=>{
+   const user=userEvent.setup();
+   open();
+   await ready();
+   expect(frame()).toBeNull();
+   await user.click(cell(2));
+   const pane=await screen.findByRole('complementary',{name:'Atoms'});
+   expect(within(pane).getByTitle('Preview of Atoms.pdf').getAttribute('src')).toBe('https://files.test/atoms.pdf#view=FitH');
+   expect(pane.textContent).toMatch(/Not in a folder.*Saved Mar 2, 2026.*1\.0 MB/);
+   expect(within(pane).getByRole('link',{name:'Open in new tab'}).getAttribute('href')).toBe('https://files.test/atoms.pdf');
+   expect(router.location.search).toBe('?file=2');
+   expect(rowFor(2).getAttribute('aria-current')).toBe('true');
+   expect(screen.getByRole('table')).toBeTruthy();
+  });
+
+  it('leaves the title link and the checkbox alone',async()=>{
+   const user=userEvent.setup();
+   open();
+   await ready();
+   const link=screen.getByRole('link',{name:'Atoms'});
+   expect(link.getAttribute('target')).toBe('_blank');
+   link.addEventListener('click',event=>event.preventDefault());
+   await user.click(link);
+   await user.click(screen.getByLabelText('Select Atoms.pdf'));
+   expect(frame()).toBeNull();
+   expect(router.location.search).toBe('');
+  });
+
+  it('closes from the close button and returns focus to the row',async()=>{
+   const user=userEvent.setup();
+   open();
+   await ready();
+   await user.click(cell(2));
+   await user.click(await screen.findByRole('button',{name:'Close preview'}));
+   await waitFor(()=>expect(frame()).toBeNull());
+   expect(router.location.search).toBe('');
+   await waitFor(()=>expect(document.activeElement).toBe(rowFor(2)));
+  });
+
+  it('closes on Escape, before it clears the selection',async()=>{
+   const user=userEvent.setup();
+   open();
+   await ready();
+   await user.click(screen.getByLabelText('Select Waves.pdf'));
+   await user.click(cell(2));
+   await screen.findByTitle('Preview of Atoms.pdf');
+   act(()=>rowFor(2).focus());
+   await user.keyboard('{Escape}');
+   await waitFor(()=>expect(frame()).toBeNull());
+   expect(screen.getByText('1 selected')).toBeTruthy();
+   await user.keyboard('{Escape}');
+   expect(screen.queryByText('1 selected')).toBeNull();
+  });
+
+  it.each(['{Enter}',' '])('opens the focused row with %j',async(key)=>{
+   const user=userEvent.setup();
+   open();
+   await ready();
+   act(()=>rowFor(1).focus());
+   await user.keyboard(key);
+   expect(await screen.findByTitle('Preview of Waves.pdf')).toBeTruthy();
+   expect(screen.queryByText('1 selected')).toBeNull();
+  });
+
+  it('follows the selection with arrows and j/k',async()=>{
+   const user=userEvent.setup();
+   open();
+   await ready();
+   act(()=>rowFor(1).focus());
+   await user.keyboard('{Enter}');
+   await screen.findByTitle('Preview of Waves.pdf');
+   await user.keyboard('{ArrowDown}');
+   expect((await screen.findByTitle('Preview of Atoms.pdf')).getAttribute('src')).toBe('https://files.test/atoms.pdf#view=FitH');
+   expect(document.activeElement).toBe(rowFor(2));
+   await user.keyboard('j');
+   expect((await screen.findByTitle('Preview of Bonds.pdf')).getAttribute('src')).toBe('https://files.test/bonds.pdf#view=FitH');
+   await user.keyboard('k');
+   await screen.findByTitle('Preview of Atoms.pdf');
+   await user.keyboard('{ArrowUp}');
+   await screen.findByTitle('Preview of Waves.pdf');
+   expect(document.querySelectorAll('iframe')).toHaveLength(1);
+  });
+
+  it('does not open anything when arrows move through a closed list',async()=>{
+   const user=userEvent.setup();
+   open();
+   await ready();
+   act(()=>rowFor(1).focus());
+   await user.keyboard('{ArrowDown}');
+   expect(frame()).toBeNull();
+  });
+
+  it('restores the file from ?file= and makes it the current row',async()=>{
+   open('/files?file=3');
+   expect(await screen.findByTitle('Preview of Bonds.pdf')).toBeTruthy();
+   await waitFor(()=>expect(rowFor(3).tabIndex).toBe(0));
+  });
+
+  it('closes a restored preview with Escape before anything is focused',async()=>{
+   const user=userEvent.setup();
+   open('/files?file=3');
+   await screen.findByTitle('Preview of Bonds.pdf');
+   await user.keyboard('{Escape}');
+   await waitFor(()=>expect(frame()).toBeNull());
+   expect(router.location.search).toBe('');
+  });
+
+  it('drops a ?file= that is not in the library',async()=>{
+   open('/files?file=999');
+   await ready();
+   await waitFor(()=>expect(router.location.search).toBe(''));
+   expect(frame()).toBeNull();
+  });
+
+  it('closes on Back after several files were looked at, and reopens on Forward',async()=>{
+   const user=userEvent.setup();
+   open();
+   await ready();
+   await user.click(cell(1));
+   await screen.findByTitle('Preview of Waves.pdf');
+   await user.click(cell(3));
+   await screen.findByTitle('Preview of Bonds.pdf');
+   await act(()=>router.navigate(-1));
+   await waitFor(()=>expect(frame()).toBeNull());
+   expect(router.location.pathname+router.location.search).toBe('/files');
+   await act(()=>router.navigate(1));
+   expect(await screen.findByTitle('Preview of Bonds.pdf')).toBeTruthy();
+  });
+
+  it('shows a skeleton until the frame loads',async()=>{
+   open('/files?file=1');
+   const iframe=await screen.findByTitle('Preview of Waves.pdf');
+   expect(screen.getByRole('status',{name:'Loading preview'})).toBeTruthy();
+   fireEvent.load(iframe);
+   expect(screen.queryByRole('status',{name:'Loading preview'})).toBeNull();
+   expect(screen.queryByText('Preview isn’t available here.')).toBeNull();
+  });
+
+  it('offers a new tab when the frame has not loaded after 8 seconds',async()=>{
+   vi.useFakeTimers({shouldAdvanceTime:true});
+   try {
+    open('/files?file=1');
+    await screen.findByTitle('Preview of Waves.pdf');
+    act(()=>vi.advanceTimersByTime(7000));
+    expect(screen.queryByText('Preview isn’t available here.')).toBeNull();
+    act(()=>vi.advanceTimersByTime(1100));
+    const message=screen.getByText('Preview isn’t available here.');
+    expect(within(message.parentElement).getByRole('link',{name:'Open in new tab'}).getAttribute('href')).toBe('https://files.test/waves.pdf');
+    fireEvent.load(screen.getByTitle('Preview of Waves.pdf'));
+    expect(screen.queryByText('Preview isn’t available here.')).toBeNull();
+   } finally { vi.useRealTimers(); }
+  });
+
+  it('moves the file from the pane',async()=>{
+   const user=userEvent.setup();
+   open('/files?file=2');
+   const pane=await screen.findByRole('complementary',{name:'Atoms'});
+   await user.click(within(pane).getByRole('button',{name:'Move to folder'}));
+   await user.click(within(await screen.findByRole('dialog',{name:'Move to folder'})).getByRole('button',{name:'Chemistry'}));
+   await waitFor(()=>expect(mutations('patch')).toEqual([expect.objectContaining({data:{file_id:2,folder_id:8}})]));
+  });
+
+  it('deletes the file from the pane after confirmation and closes the pane',async()=>{
+   const user=userEvent.setup();
+   open('/files?file=2');
+   const pane=await screen.findByRole('complementary',{name:'Atoms'});
+   await user.click(within(pane).getByRole('button',{name:'Delete'}));
+   expect(mutations('delete')).toEqual([]);
+   await user.click(within(screen.getByRole('dialog',{name:'Delete file?'})).getByRole('button',{name:'Delete file'}));
+   await waitFor(()=>expect(frame()).toBeNull());
+   expect(mutations('delete')).toEqual([expect.objectContaining({data:{file_id:2}})]);
+   await waitFor(()=>expect(router.location.search).toBe(''));
+  });
+
+  it('downloads the file under its own name',async()=>{
+   const user=userEvent.setup();
+   vi.stubGlobal('fetch',vi.fn().mockResolvedValue({ok:true,blob:async()=>new Blob(['pdf'])}));
+   URL.createObjectURL=vi.fn(()=>'blob:test'); URL.revokeObjectURL=vi.fn();
+   const click=vi.spyOn(HTMLAnchorElement.prototype,'click').mockImplementation(function(){ expect(this.download).toBe('Atoms.pdf'); });
+   try {
+    open('/files?file=2');
+    await user.click(await screen.findByRole('button',{name:'Download'}));
+    await waitFor(()=>expect(click).toHaveBeenCalledTimes(1));
+    expect(fetch).toHaveBeenCalledWith('https://files.test/atoms.pdf');
+   } finally { click.mockRestore(); vi.unstubAllGlobals(); delete URL.createObjectURL; delete URL.revokeObjectURL; }
+  });
+
+  it('says so when a download fails, and offers a new tab',async()=>{
+   const user=userEvent.setup();
+   vi.stubGlobal('fetch',vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
+   try {
+    open('/files?file=2');
+    await user.click(await screen.findByRole('button',{name:'Download'}));
+    await waitFor(()=>expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/couldn’t be downloaded/),expect.objectContaining({action:expect.objectContaining({label:'Open in new tab'})})));
+   } finally { vi.unstubAllGlobals(); }
+  });
+ });
+
+ describe('below lg',()=>{
+  it('opens the details sheet with Open PDF and no iframe',async()=>{
+   const user=userEvent.setup();
+   open();
+   await ready();
+   await user.click(cell(2));
+   const sheet=await screen.findByRole('dialog',{name:'Atoms'});
+   expect(within(sheet).getByRole('link',{name:/Open PDF/}).getAttribute('href')).toBe('https://files.test/atoms.pdf');
+   expect(frame()).toBeNull();
+   expect(router.location.search).toBe('?file=2');
+  });
+
+  it('opens the sheet from the row menu',async()=>{
+   const user=userEvent.setup();
+   open();
+   await ready();
+   await user.click(screen.getByRole('button',{name:'Actions for Waves.pdf'}));
+   await user.click(screen.getByRole('menuitem',{name:'Details'}));
+   expect(await screen.findByRole('dialog',{name:'Waves'})).toBeTruthy();
+   expect(frame()).toBeNull();
+  });
+
+  it('closes the sheet back to the row',async()=>{
+   const user=userEvent.setup();
+   open();
+   await ready();
+   act(()=>rowFor(3).focus());
+   await user.keyboard('{Enter}');
+   const sheet=await screen.findByRole('dialog',{name:'Bonds'});
+   await user.click(within(sheet).getByRole('button',{name:'Close details'}));
+   await waitFor(()=>expect(screen.queryByRole('dialog')).toBeNull());
+   expect(router.location.search).toBe('');
+   await waitFor(()=>expect(document.activeElement).toBe(rowFor(3)));
+  });
+
+  it('opens from ?file= too, and renames from the sheet',async()=>{
+   const user=userEvent.setup();
+   open('/files?file=2');
+   const sheet=await screen.findByRole('dialog',{name:'Atoms'});
+   await user.click(within(sheet).getByRole('button',{name:'Rename'}));
+   const input=await screen.findByLabelText('File name');
+   await user.clear(input);
+   await user.type(input,'Atomic structure{Enter}');
+   await waitFor(()=>expect(mutations('patch')).toEqual([expect.objectContaining({data:{file_id:2,new_name:'Atomic structure.pdf'}})]));
+  });
  });
 });

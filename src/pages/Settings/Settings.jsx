@@ -12,7 +12,7 @@ import { Input } from '@/components/ui/input';
 import { fetchProfile, requestPasswordReset, updateProfileName } from '../../services/accountService';
 import { formatStorage } from '../../services/planService';
 import { formatMegabytes } from '@/lib/allowance';
-import { LIBRARY_SHORTCUTS, searchKeys } from '@/lib/shortcuts';
+import { LIBRARY_SHORTCUTS, searchKeys, sidebarKeys } from '@/lib/shortcuts';
 
 const NOT_LOADED = { status: 'loading', data: null };
 
@@ -206,6 +206,10 @@ export default function Settings() {
               <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
                 <span>Search files, folders and pages from anywhere</span>
                 <span className="flex gap-1">{searchKeys().map(key => <Kbd key={key}>{key}</Kbd>)}</span>
+              </div>
+              <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
+                <span>Show or hide the sidebar</span>
+                <span className="flex gap-1">{sidebarKeys().map(key => <Kbd key={key}>{key}</Kbd>)}</span>
               </div>
               <p className="border-b border-border px-4 py-3 text-muted-foreground">The rest work in your file list. Press <Kbd>?</Kbd> there to see them any time.</p>
               <dl className="grid gap-x-8 px-4 py-2 sm:grid-cols-2">
