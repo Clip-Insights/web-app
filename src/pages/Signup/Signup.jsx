@@ -1,7 +1,7 @@
 import { readPlanSelection, withPlanSelection, planDestination, clearPendingPlanSelection, rememberPlanSelection } from "../../utils/planSelection";
 import { useEffect, useRef, useState } from "react";
 import Ink from '../../components/Brand/Ink';
-import { AuthDivider, AuthSubmit } from '../../components/Auth/AuthActions';
+import { AuthSubmit } from '../../components/Auth/AuthActions';
 import { Link, Navigate, useLocation, useNavigate } from "react-router";
 import AuthLayout from "../../components/Auth/AuthLayout";
 import Notice from "../../components/Feedback/Notice";
@@ -84,8 +84,7 @@ const Signup = () => {
       </div>
       {selection && <p className="mb-6 rounded-lg border bg-background p-4 text-sm text-muted-foreground">Your selected plan and {selection.billing} billing will be kept while you sign in. You can review the total before payment.</p>}
       {errors.form && <div className="mb-6"><Notice tone="error">{errors.form}</Notice></div>}
-      <GoogleAuthButton text="signup_with" onSuccess={handleGoogleSignup} onError={() => setErrors({ form: GOOGLE_FAILED })} />
-      <AuthDivider>or sign up with email</AuthDivider>
+      <GoogleAuthButton text="signup_with" divider="or sign up with email" onSuccess={handleGoogleSignup} onError={() => setErrors({ form: GOOGLE_FAILED })} />
       <form onSubmit={handleSignup} aria-label="Create account" noValidate>
         <fieldset disabled={loading} className="space-y-4">
           <AuthField ref={emailInput} label="Email address" id="email" type="email" autoComplete="email" placeholder="you@example.com" error={errors.email} value={email} onChange={(e) => { setEmail(e.target.value); clear('email'); }} />

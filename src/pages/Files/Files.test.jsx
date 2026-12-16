@@ -228,4 +228,15 @@ describe('one library for files and folders',()=>{
   await waitFor(()=>expect(names()).toEqual(['Bonds']));
   expect(screen.getByText('1 selected')).toBeTruthy();
  });
+
+ it('names the first two files in a bulk delete, counts the rest, and focuses Cancel',async()=>{
+  const user=userEvent.setup();
+  show('/files');
+  await screen.findByRole('heading',{level:1,name:'All files'});
+  await user.click(screen.getByLabelText('Select all files shown'));
+  await user.click(screen.getByRole('button',{name:'Delete'}));
+  const dialog=screen.getByRole('dialog',{name:'Delete 3 files?'});
+  expect(dialog.textContent).toMatch(/permanently deletes “Waves”, “Atoms” and 1 more from your account/);
+  expect(document.activeElement).toBe(within(dialog).getByRole('button',{name:'Cancel'}));
+ });
 });

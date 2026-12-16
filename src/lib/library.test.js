@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { UNFILED, fileTitle, filesInView, formatBytes, isUnfiled, visibleFiles, withExtension, withTones } from './library';
+import { UNFILED, fileTitle, filesInView, formatBytes, isUnfiled, namedFiles, visibleFiles, withExtension, withTones } from './library';
 
 const files = [
   { id: 1, name: 'Notes 10.pdf', folder_id: 2, size: 300, created_date: '2026-12-01' },
@@ -47,5 +47,14 @@ describe('labels', () => {
     expect(new Set(tones.slice(0, 5)).size).toBe(5);
     expect(tones[5]).toBe(tones[0]);
     expect(withTones(folders.slice(1)).find(folder => folder.id === 2).tone).toBe(tones[0]);
+  });
+
+  it('names the first two files and counts the rest', () => {
+    const named = (...names) => namedFiles(names.map(name => ({ name })));
+    expect(named('A.pdf')).toBe('“A”');
+    expect(named('A.pdf', 'B.pdf')).toBe('“A” and “B”');
+    expect(named('A.pdf', 'B.pdf', 'C.pdf')).toBe('“A”, “B” and 1 more');
+    expect(named('A.pdf', 'B.pdf', 'C.pdf', 'D.pdf', 'E.pdf')).toBe('“A”, “B” and 3 more');
+    expect(named()).toBe('');
   });
 });

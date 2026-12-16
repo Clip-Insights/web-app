@@ -68,10 +68,14 @@ export function useLibraryState({ enabled = true } = {}) {
     } finally { refreshing.current = false; }
   }, [enabled, status, load]);
 
+  // When only the files request failed, the folders still list but their counts and
+  // sizes are unknown (null), never zero.
+  const filesFailed = status === 'error';
   const folders = useMemo(() => withTones(rawFolders).map(folder => {
+    if (filesFailed) return { ...folder, items: null, size: null };
     const inside = files.filter(file => sameId(file.folder_id, folder.id));
     return { ...folder, items: inside.length, size: inside.reduce((sum, file) => sum + (Number(file.size) || 0), 0) };
-  }), [rawFolders, files]);
+  }), [rawFolders, files, filesFailed]);
 
   const folderById = useCallback((id) => folders.find(folder => sameId(folder.id, id)) ?? null, [folders]);
   const unfiledCount = useMemo(() => files.filter(isUnfiled).length, [files]);

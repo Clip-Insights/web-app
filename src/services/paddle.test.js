@@ -18,7 +18,7 @@ describe('checkout event lifecycle',()=>{
   const rejected=expect(first).rejects.toThrow('Failed to load Paddle.js');
   document.head.querySelector('script').onerror();await rejected;
   const second=loadPaddle('sandbox','test');
-  document.head.querySelectorAll('script')[1].onload();
+  expect(document.head.querySelectorAll('script')).toHaveLength(1);document.head.querySelector('script').onload();
   await expect(second).resolves.toBe(window.Paddle);
  });
 });

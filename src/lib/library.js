@@ -34,6 +34,13 @@ export function visibleFiles(files, { view = null, query = '', sort = 'latest' }
 /** A file's name without its .pdf extension, as people think of it. */
 export const fileTitle = (name = '') => name.replace(/\.pdf$/i, '');
 
+/** “A”, “B” and 3 more: what a bulk action will touch, named so nobody has to guess. */
+export function namedFiles(files, shown = 2) {
+  const titles = files.map(file => `“${fileTitle(file.name)}”`);
+  if (titles.length <= shown) return titles.length > 1 ? `${titles.slice(0, -1).join(', ')} and ${titles.at(-1)}` : titles[0] ?? '';
+  return `${titles.slice(0, shown).join(', ')} and ${titles.length - shown} more`;
+}
+
 /** Keeps the original extension when a file is renamed by its title. */
 export function withExtension(newTitle, originalName) {
   const match = /\.[a-z0-9]+$/i.exec(originalName);

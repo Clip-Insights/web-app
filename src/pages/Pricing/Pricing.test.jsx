@@ -15,7 +15,7 @@ const render = ui => rtlRender(<>{ui}<Toaster /></>);
 const auth = {isAuthenticated:false,authRequest:vi.fn()};
 vi.mock('../../services/planService', () => ({fetchPlans:vi.fn(),fetchMyPlan:vi.fn(),formatStorage:value=>`${value} MB`}));
 vi.mock('../../services/billingService', () => ({fetchBillingCatalog:vi.fn(),fetchSubscription:vi.fn(),createCheckout:vi.fn(),cancelSubscription:vi.fn()}));
-vi.mock('../../services/paddle', () => ({ openCheckout: vi.fn() }));
+vi.mock('../../services/paddle', () => ({ openCheckout: vi.fn(), isPaddleLoadError: error => error?.code === 'PADDLE_LOAD_FAILED' }));
 const plan = {slug:'pro',name:'Pro',description:'For regular learning.',monthly_price_usd:10,daily_summaries:25,daily_chat_messages:100,transcript_token_budget:16000,storage_limit_mb:1024,max_file_size_mb:25,max_note_chars:5000,max_notes_per_video:300,max_screenshots_per_video:100};
 beforeEach(() => { vi.resetAllMocks();account=loaded();window.innerWidth=1280;auth.isAuthenticated=true;fetchSubscription.mockResolvedValue(null);fetchPlans.mockResolvedValue([plan]);fetchBillingCatalog.mockResolvedValue([]); });
 
@@ -51,7 +51,7 @@ describe('pricing catalogue', () => {
   auth.isAuthenticated=true;
   fetchSubscription.mockResolvedValue(null);
   fetchBillingCatalog.mockResolvedValue([{plan_slug:'pro',annual_price_usd:90,paddle_price_id_annual:'pri_year'}]);
-  createCheckout.mockRejectedValue(new Error('Checkout unavailable. Please retry.'));
+  createCheckout.mockRejectedValue({message:'Request failed with status code 500',response:{data:{error:'Checkout unavailable. Please retry.'}}});
   render(<MemoryRouter initialEntries={['/pricing?plan=pro&billing=annual']}><Pricing/></MemoryRouter>);
   fireEvent.click(await screen.findByRole('button',{name:'Continue to checkout'}));
   expect(await screen.findByRole('alert')).toBeTruthy();
@@ -59,6 +59,31 @@ describe('pricing catalogue', () => {
   expect(screen.getByRole('button',{name:'Continue to checkout'}).disabled).toBe(false);
   expect(screen.getByRole('heading',{name:'Your Pro plan'})).toBeTruthy();
   expect(openCheckout).not.toHaveBeenCalled();
+ });
+ it('words a blocked checkout script for the learner and retries the same plan', async () => {
+  const log=vi.spyOn(console,'error').mockImplementation(()=>{});
+  fetchBillingCatalog.mockResolvedValue([{plan_slug:'pro',annual_price_usd:90,paddle_price_id_annual:'pri_year'}]);
+  createCheckout.mockResolvedValue({price_id:'pri_year'});
+  openCheckout.mockRejectedValueOnce(Object.assign(new Error('Failed to load Paddle.js'),{code:'PADDLE_LOAD_FAILED'})).mockResolvedValue();
+  render(<MemoryRouter initialEntries={['/pricing?plan=pro&billing=annual']}><Pricing/></MemoryRouter>);
+  fireEvent.click(await screen.findByRole('button',{name:'Continue to checkout'}));
+  const alert=await screen.findByRole('alert');
+  expect(alert.textContent).toMatch(/Checkout couldn’t load\. An ad blocker or a school or work network may be blocking our payment provider, Paddle\. Allow paddle\.com or try another network, then try again\./);
+  expect(alert.textContent).not.toMatch(/Paddle\.js/);
+  fireEvent.click(within(alert).getByRole('button',{name:'Try again'}));
+  await vi.waitFor(()=>expect(openCheckout).toHaveBeenCalledTimes(2));
+  expect(createCheckout).toHaveBeenLastCalledWith(auth.authRequest,'pro','annual');
+  await vi.waitFor(()=>expect(screen.queryByRole('alert')).toBeNull());
+  log.mockRestore();
+ });
+ it('never shows a raw library error when checkout fails to start', async () => {
+  const log=vi.spyOn(console,'error').mockImplementation(()=>{});
+  fetchBillingCatalog.mockResolvedValue([{plan_slug:'pro',annual_price_usd:90,paddle_price_id_annual:'pri_year'}]);
+  createCheckout.mockRejectedValue(new Error('Request failed with status code 500'));
+  render(<MemoryRouter initialEntries={['/pricing?plan=pro&billing=annual']}><Pricing/></MemoryRouter>);
+  fireEvent.click(await screen.findByRole('button',{name:'Continue to checkout'}));
+  expect((await screen.findByRole('alert')).textContent).toBe('Checkout couldn’t start. Please try again.');
+  log.mockRestore();
  });
  it('calculates savings from the catalogue and requires a price ID before checkout', async () => {
   fetchBillingCatalog.mockResolvedValue([{plan_slug:'pro',annual_price_usd:90,paddle_price_id_monthly:'pri_month'}]);

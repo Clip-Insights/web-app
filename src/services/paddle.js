@@ -3,6 +3,11 @@
 let paddlePromise = null;
 const eventHandlers = new Set();
 
+// The script is usually blocked by an ad blocker or a school or work network. The
+// message stays technical for logs; screens check `code` and word it for learners.
+export const PADDLE_LOAD_FAILED = 'PADDLE_LOAD_FAILED';
+export const isPaddleLoadError = (error) => error?.code === PADDLE_LOAD_FAILED;
+
 export const onPaddleEvent = (handler) => {
   eventHandlers.add(handler);
   return () => eventHandlers.delete(handler);
@@ -29,7 +34,10 @@ export const loadPaddle = (environment, clientToken) => {
         reject(error);
       }
     };
-    script.onerror = () => reject(new Error("Failed to load Paddle.js"));
+    script.onerror = () => {
+      script.remove();
+      reject(Object.assign(new Error("Failed to load Paddle.js"), { code: PADDLE_LOAD_FAILED }));
+    };
     document.head.appendChild(script);
   });
 

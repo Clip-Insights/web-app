@@ -18,7 +18,7 @@ import Notice from '../../components/Feedback/Notice';
 import { FileListSkeleton } from '../../components/Loading/Skeletons';
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
-import { UNFILED, fileTitle, isUnfiled, sameId, visibleFiles, withExtension } from '@/lib/library';
+import { UNFILED, fileTitle, isUnfiled, namedFiles, sameId, visibleFiles, withExtension } from '@/lib/library';
 import { cn } from '@/lib/utils';
 
 const WIDE = '(min-width: 1280px)'; // where the details panel is shown
@@ -137,6 +137,7 @@ export default function Files() {
 
   const deleteIds = dialog?.type === 'delete' ? dialog.ids : [];
   const deleteOne = deleteIds.length === 1 ? library.files.find(file => sameId(file.id, deleteIds[0])) : null;
+  const deleteFiles = deleteIds.map(id => library.files.find(file => sameId(file.id, id))).filter(Boolean);
 
   return (
     <div
@@ -259,7 +260,7 @@ export default function Files() {
       {dialog?.type === 'delete' && (
         <ConfirmDeleteDialog
           title={deleteOne ? 'Delete file?' : `Delete ${plural(deleteIds.length, 'file')}?`}
-          description={<span className="wrap-break-word">{deleteOne ? <>This permanently deletes “{fileTitle(deleteOne.name)}” from your account.</> : 'This permanently deletes the selected files from your account.'}</span>}
+          description={<span className="wrap-break-word">{deleteOne ? <>This permanently deletes “{fileTitle(deleteOne.name)}” from your account.</> : <>This permanently deletes {namedFiles(deleteFiles) || 'the selected files'} from your account.</>}</span>}
           confirmLabel={deleteOne ? 'Delete file' : 'Delete files'}
           onConfirm={async () => {
             const result = await library.remove(deleteIds);

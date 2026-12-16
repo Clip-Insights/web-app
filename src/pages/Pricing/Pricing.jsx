@@ -18,7 +18,7 @@ import {
   fetchBillingCatalog,
   fetchSubscription,
 } from '../../services/billingService';
-import { openCheckout } from '../../services/paddle';
+import { isPaddleLoadError, openCheckout } from '../../services/paddle';
 import { Button } from '@/components/ui/button';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 
@@ -33,6 +33,8 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
  * subscription webhook lands.
  */
 
+const CHECKOUT_BLOCKED = 'Checkout couldn’t load. An ad blocker or a school or work network may be blocking our payment provider, Paddle. Allow paddle.com or try another network, then try again.';
+const CHECKOUT_FAILED = 'Checkout couldn’t start. Please try again.';
 const PAID_CTA_NOTE = 'Checkout is on its way — paid plans open soon.';
 
 // Limits grouped the way people think about them. `usage` marks rows that can
@@ -221,6 +223,8 @@ function PlansAndBilling() {
   const [busyPlan, setBusyPlan] = useState(null);
   const [error, setError] = useState(false);
   const [checkoutError, setCheckoutError] = useState('');
+  // Set when Paddle's script was blocked, so the notice can offer to try that plan again.
+  const [retryPlan, setRetryPlan] = useState(null);
   const [catalogLoading, setCatalogLoading] = useState(true);
   const [subscriptionLoading, setSubscriptionLoading] = useState(true);
   const [subscriptionError, setSubscriptionError] = useState(false);
@@ -297,7 +301,7 @@ function PlansAndBilling() {
   const handleUpgrade = async (plan) => {
     if (busyPlan || cancelBusy || activation.pending) return;
     setBusyPlan(plan.slug);
-    setCheckoutError('');
+    setCheckoutError(''); setRetryPlan(null);
     try {
       const config = await createCheckout(authRequest, plan.slug, cycle);
       await openCheckout(config, {
@@ -307,7 +311,11 @@ function PlansAndBilling() {
         onError: () => setCheckoutError('Checkout couldn’t complete. Check your payment status before trying again, or contact support if you were charged.'),
       });
     } catch (e) {
-      setCheckoutError(e.response?.data?.error || e.response?.data?.detail || e.message || 'Could not start checkout. Please try again.');
+      // Only the backend's own message is worded for learners; a library or axios
+      // message ("Request failed with status code 500") never is.
+      console.error('Checkout failed:', e.message);
+      if (isPaddleLoadError(e)) { setCheckoutError(CHECKOUT_BLOCKED); setRetryPlan(plan); }
+      else setCheckoutError(e.response?.data?.error || e.response?.data?.detail || CHECKOUT_FAILED);
     } finally {
       setBusyPlan(null);
     }
@@ -386,7 +394,7 @@ function PlansAndBilling() {
         </div>
       )}
 
-      {checkoutError && <div className="mb-6"><Notice tone="error">{checkoutError}</Notice></div>}
+      {checkoutError && <div className="mb-6"><Notice tone="error" action={retryPlan && <Button variant="outline" onClick={() => handleUpgrade(retryPlan)} disabled={Boolean(busyPlan)}>Try again</Button>}>{checkoutError}</Notice></div>}
       {activation.status !== 'idle' && <div className="mb-6"><Notice tone={activation.status === 'confirmed' ? 'success' : activation.status === 'error' ? 'error' : 'info'} action={['delayed', 'error'].includes(activation.status) && <div className="flex flex-wrap gap-4"><Button variant="link" onClick={activation.retry} className="h-11 px-0">Check plan status</Button><a href="https://clipinsights.org/contact" className="inline-flex min-h-11 items-center rounded-sm text-muted-foreground underline underline-offset-4">Contact support</a></div>}>{activation.status === 'checking' ? 'Payment received. We’re waiting for your plan to activate. You don’t need to pay again.' : activation.status === 'confirmed' ? 'Your plan is active. Your updated allowances are ready to use.' : activation.status === 'error' ? 'We couldn’t check your plan status. Check your connection and try again before making another payment.' : 'Your payment is taking a little longer to confirm. Check your plan status again in a moment, or contact support. Please don’t pay again.'}</Notice></div>}
       {!plans && !error && <PricingSkeleton />}
       {(billingError || accountError) && !error && <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-card p-4 text-sm text-muted-foreground ring-1 ring-foreground/10"><p>Some billing details couldn’t be loaded. Please retry before choosing a plan.</p><Button variant="outline" onClick={retryBilling}>Retry billing</Button></div>}
