@@ -79,7 +79,11 @@ export default function Files() {
   const emptyLibrary = library.status === 'ready' && view == null && library.files.length === 0;
   const current = rows[Math.min(cursor, rows.length - 1)];
   const detailFile = library.files.find(file => sameId(file.id, detailId));
-  const { clear: clearSelection } = selection;
+  const { clear: clearSelection, setIds: setSelectedIds } = selection;
+  // Files that moved are done with, wherever the move started; failed ones stay selected.
+  useEffect(() => {
+    if (library.lastMoved) setSelectedIds(ids => ids.filter(id => !library.lastMoved.some(moved => sameId(moved, id))));
+  }, [library.lastMoved, setSelectedIds]);
 
   // A different view starts fresh: no selection, filter or open details.
   useEffect(() => { clearSelection(); setQuery(''); setCursor(0); setDetailId(null); }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -182,7 +186,7 @@ export default function Files() {
       </div>
       <input ref={uploadInput} type="file" multiple accept=".pdf,application/pdf" className="hidden" onChange={(event) => { uploadFiles(event.target.files); event.target.value = ''; }} />
 
-      {library.status === 'ready' && !emptyLibrary && <FolderBar view={view} total={library.files.length} folders={library.folders} unfiledCount={library.unfiledCount} onDropToFolder={(folderId, ids) => moveFiles(ids, folderId)} />}
+      {library.status === 'ready' && !emptyLibrary && <FolderBar view={view} total={library.files.length} folders={library.folders} unfiledCount={library.unfiledCount} />}
       {library.foldersError && <div className="mb-4"><Notice tone="error" action={<Button variant="link" onClick={library.retry} className="h-11 px-0">Try again</Button>}>Your folders couldn’t load. Files are shown without them.</Notice></div>}
       {uploadError && <div className="mb-4"><Notice tone="error" action={<Button variant="link" onClick={() => uploadInput.current?.click()} className="h-11 px-0">Choose a file</Button>}>{uploadError}</Notice></div>}
 
@@ -243,7 +247,7 @@ export default function Files() {
               <div className="flex items-start gap-5">
                 <div className="min-w-0 flex-1">
                   <LibraryTable
-                    label={heading} files={rows} folderById={library.folderById} sort={sort} onSort={setSort}
+                    label={heading} showFolder={view == null} files={rows} folderById={library.folderById} sort={sort} onSort={setSort}
                     selected={selection.selected} onToggle={selection.select} busy={busy}
                     onToggleAll={() => (selection.selected.length === rows.length ? selection.clear() : selection.setIds(rows.map(file => file.id)))}
                     cursor={Math.min(cursor, rows.length - 1)} onCursor={(index) => { setFocusCursor(false); setCursor(index); }} focusCursor={focusCursor}
@@ -254,7 +258,7 @@ export default function Files() {
                     onDragStart={(file) => (selection.selected.includes(file.id) ? selection.selected : [file.id])}
                   />
                   <p className="mt-3 hidden text-xs text-muted-foreground sm:block">
-                    <Kbd>J</Kbd> <Kbd>K</Kbd> move · <Kbd>X</Kbd> select · <Kbd>E</Kbd> rename · <Kbd>M</Kbd> move to folder · drag files onto a folder above · <Button variant="link" className="h-auto p-0 text-xs" onClick={() => setDialog({ type: 'shortcuts' })}><Keyboard aria-hidden="true" />All shortcuts</Button>
+                    <Kbd>J</Kbd> <Kbd>K</Kbd> move · <Kbd>X</Kbd> select · <Kbd>E</Kbd> rename · <Kbd>M</Kbd> move to folder <span className="hidden md:inline">· drag files onto a folder in the sidebar </span>· <Button variant="link" className="h-auto p-0 text-xs" onClick={() => setDialog({ type: 'shortcuts' })}><Keyboard aria-hidden="true" />All shortcuts</Button>
                   </p>
                 </div>
                 {detailFile && (

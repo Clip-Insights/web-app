@@ -121,5 +121,18 @@ describe('folders table', () => {
     expect(second.getAttribute('href')).toBe('/files/4');
     expect(first.closest('tr').textContent).toMatch(/75%/);
     expect(second.closest('tr').textContent).toMatch(/25%/);
+    expect(screen.queryByRole('link', { name: 'Not in a folder' })).toBeNull();
+  });
+
+  it('counts files that are not in a folder, in their own row and in every share', async () => {
+    const loose = { id: 99, name: 'Loose.pdf', path: '#', size: 4 * 1024 * 1024, created_date: '2024-02-01', folder_id: null };
+    request.mockImplementation(async config => (config.url.includes('folders/') ? reply(config) : { data: { files: [...files(), loose] } }));
+    await show();
+    const [first, second] = folderLinks('Chemistry');
+    expect(first.closest('tr').textContent).toMatch(/38%/);
+    expect(second.closest('tr').textContent).toMatch(/13%/);
+    const unfiled = screen.getByRole('link', { name: 'Not in a folder' });
+    expect(unfiled.getAttribute('href')).toBe('/files/unfiled');
+    expect(unfiled.closest('tr').textContent).toMatch(/50%/);
   });
 });

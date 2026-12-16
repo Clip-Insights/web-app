@@ -153,9 +153,8 @@
 
 /* Expand compact controls to >= 44x44 CSS px on phones and touch screens without inflating desktop density. */
 @media (width < 48rem), (pointer: coarse) {
-  .sidebar-folder-heading {
+  .sidebar-folders-link {
     height: 2.75rem;
-    padding-right: 3rem;
   }
   .sidebar-new-folder {
     top: 0.5rem;

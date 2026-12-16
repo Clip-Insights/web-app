@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
+import PropTypes from 'prop-types';
 import { Link } from 'react-router';
 import { FolderPlus } from 'lucide-react';
 import { Bulb } from '../../components/Brand/Sketches';
@@ -9,9 +10,19 @@ import RenamePopup from '../../components/Cards/RenamePopup';
 import LibraryLoadError from '../../components/Cards/LibraryLoadError';
 import { FileListSkeleton } from '../../components/Loading/Skeletons';
 import { Button } from '@/components/ui/button';
-import { formatBytes } from '@/lib/library';
+import { UNFILED, formatBytes, sharePercent, storageBreakdown } from '@/lib/library';
 
 const plural = (count, noun) => `${count} ${noun}${count === 1 ? '' : 's'}`;
+
+function Share({ size, total }) {
+  return (
+    <span className="flex items-center gap-2">
+      <span aria-hidden="true" className="block h-1.5 flex-1 overflow-hidden rounded-full bg-muted"><span className="measure block h-full rounded-full bg-primary/70" style={{ width: `${total > 0 ? (size / total) * 100 : 0}%` }} /></span>
+      <span className="w-9 text-right text-xs tabular-nums text-muted-foreground">{sharePercent(size, total)}%</span>
+    </span>
+  );
+}
+Share.propTypes = { size: PropTypes.number.isRequired, total: PropTypes.number.isRequired };
 
 /** Folders as a table: what's in each, and how much of the library's space it takes. */
 export default function Folders() {
@@ -20,7 +31,7 @@ export default function Folders() {
   const table = useRef(null);
   // Newest first, as folders were listed before.
   const folders = useMemo(() => [...library.folders].sort((a, b) => new Date(b.created_date) - new Date(a.created_date)), [library.folders]);
-  const totalSize = folders.reduce((sum, folder) => sum + folder.size, 0);
+  const { unfiled, total } = storageBreakdown(folders, library.files);
 
   // The dialog opens from a menu item that is gone by the time it closes, so send
   // keyboard users back to that row's "…" button.
@@ -64,7 +75,6 @@ export default function Folders() {
               </thead>
               <tbody>
                 {folders.map(folder => {
-                  const share = totalSize > 0 ? folder.size / totalSize : 0;
                   return (
                     <tr key={folder.id} data-folder={folder.id} className="h-14 border-b last:border-b-0 hover:bg-muted/40">
                       <td className="pl-4 sm:pl-5">
@@ -76,12 +86,7 @@ export default function Folders() {
                         <p className="mt-0.5 pl-5 text-xs tabular-nums text-muted-foreground sm:hidden">{plural(folder.items, 'file')} · {formatBytes(folder.size)}</p>
                       </td>
                       <td className="hidden px-2 text-right tabular-nums sm:table-cell">{folder.items}</td>
-                      <td className="hidden px-3 sm:table-cell">
-                        <span className="flex items-center gap-2">
-                          <span aria-hidden="true" className="block h-1.5 flex-1 overflow-hidden rounded-full bg-muted"><span className="measure block h-full rounded-full bg-primary/70" style={{ width: `${share * 100}%` }} /></span>
-                          <span className="w-9 text-right text-xs tabular-nums text-muted-foreground">{Math.round(share * 100)}%</span>
-                        </span>
-                      </td>
+                      <td className="hidden px-3 sm:table-cell"><Share size={folder.size} total={total} /></td>
                       <td className="hidden px-2 text-right tabular-nums text-muted-foreground sm:table-cell">{formatBytes(folder.size)}</td>
                       <td className="relative h-14 p-0">
                         <CardActions name={folder.name} actions={[
@@ -92,6 +97,21 @@ export default function Folders() {
                     </tr>
                   );
                 })}
+                {unfiled.items > 0 && (
+                  <tr className="h-14 border-t hover:bg-muted/40">
+                    <td className="pl-4 sm:pl-5">
+                      <Link to={`/files/${UNFILED}`} className="flex min-w-0 items-center gap-2.5 rounded-sm font-medium outline-none hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50">
+                        <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full bg-muted-foreground" />
+                        <span className="truncate">Not in a folder</span>
+                      </Link>
+                      <p className="mt-0.5 pl-5 text-xs tabular-nums text-muted-foreground sm:hidden">{plural(unfiled.items, 'file')} · {formatBytes(unfiled.size)}</p>
+                    </td>
+                    <td className="hidden px-2 text-right tabular-nums sm:table-cell">{unfiled.items}</td>
+                    <td className="hidden px-3 sm:table-cell"><Share size={unfiled.size} total={total} /></td>
+                    <td className="hidden px-2 text-right tabular-nums text-muted-foreground sm:table-cell">{formatBytes(unfiled.size)}</td>
+                    <td />
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>

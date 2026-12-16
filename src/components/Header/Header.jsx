@@ -27,9 +27,10 @@ export default function Header({ onSearch }) {
         </>}
       </div>
       <div className="flex items-center gap-4">
+        {/* Phones only: from md up the sidebar already shows the plan and its usage. */}
         {plan?.status === 'loading'
-          ? <div role="status" aria-label="Loading current plan"><Skeleton aria-hidden="true" className="h-8 w-20" /></div>
-          : plan?.data && <Badge asChild variant="outline" className="h-8 px-3 text-muted-foreground hover:border-primary hover:text-primary"><Link to="/pricing">{plan.data.name} plan</Link></Badge>}
+          ? <div role="status" aria-label="Loading current plan" className="md:hidden"><Skeleton aria-hidden="true" className="h-8 w-20" /></div>
+          : plan?.data && <Badge asChild variant="outline" className="h-8 px-3 text-muted-foreground hover:border-primary hover:text-primary md:hidden"><Link to="/pricing">{plan.data.name} plan</Link></Badge>}
         <AccountMenu />
       </div>
     </div>

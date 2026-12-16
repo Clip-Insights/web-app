@@ -1,7 +1,7 @@
 import PropTypes from 'prop-types';
 import { Link } from 'react-router';
 import { Skeleton } from '../Loading/Skeletons';
-import { UNFILED, formatBytes, isUnfiled } from '@/lib/library';
+import { UNFILED, formatBytes, sharePercent, storageBreakdown } from '@/lib/library';
 
 const SHOWN = 5;
 
@@ -13,12 +13,11 @@ export default function StorageByFolder({ library }) {
   if (library.status === 'loading') {
     return <Panel><div role="status" aria-label="Loading storage by folder" className="space-y-4">{[0, 1, 2].map(row => <Skeleton key={row} className="h-6 w-full" />)}</div></Panel>;
   }
-  const unfiled = library.files.filter(isUnfiled).reduce((sum, file) => sum + (Number(file.size) || 0), 0);
+  const { unfiled, total } = storageBreakdown(library.folders, library.files);
   const entries = [
     ...library.folders.map(folder => ({ key: folder.id, name: folder.name, size: folder.size, tone: folder.tone, to: `/files/${folder.id}` })),
-    ...(unfiled > 0 ? [{ key: UNFILED, name: 'Not in a folder', size: unfiled, tone: 'var(--muted-foreground)', to: `/files/${UNFILED}` }] : []),
+    ...(unfiled.size > 0 ? [{ key: UNFILED, name: 'Not in a folder', size: unfiled.size, tone: 'var(--muted-foreground)', to: `/files/${UNFILED}` }] : []),
   ].filter(entry => entry.size > 0).sort((a, b) => b.size - a.size);
-  const total = entries.reduce((sum, entry) => sum + entry.size, 0);
   const shown = entries.slice(0, SHOWN);
   const rest = entries.slice(SHOWN);
 
@@ -32,7 +31,7 @@ export default function StorageByFolder({ library }) {
               <li key={entry.key}>
                 <div className="flex items-baseline justify-between gap-3 text-xs">
                   <Link to={entry.to} className="min-w-0 truncate rounded-sm font-medium outline-none hover:text-primary hover:underline focus-visible:ring-3 focus-visible:ring-ring/50">{entry.name}</Link>
-                  <span className="shrink-0 tabular-nums text-muted-foreground">{formatBytes(entry.size)} · {Math.max(1, Math.round(share * 100))}%</span>
+                  <span className="shrink-0 tabular-nums text-muted-foreground">{formatBytes(entry.size)} · {sharePercent(entry.size, total)}%</span>
                 </div>
                 <span aria-hidden="true" className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-muted">
                   <span className="measure block h-full rounded-full" style={{ width: `${share * 100}%`, background: entry.tone }} />

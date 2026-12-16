@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import PropTypes from 'prop-types';
 import { NavLink, useNavigate } from 'react-router';
-import { ArrowUpRight, CircleHelp, FileText, Folder, FolderPlus, LayoutDashboard, Library, X } from 'lucide-react';
+import { ArrowUpRight, CircleHelp, FileText, Folder, FolderPlus, Folders, LayoutDashboard, Library, X } from 'lucide-react';
 import { useAccountUsage } from '../../context/useAccountUsage';
 import useLibrary from '../../hooks/useLibrary';
 import RenamePopup from '../Cards/RenamePopup';
@@ -14,7 +14,6 @@ import {
   SidebarGroup,
   SidebarGroupAction,
   SidebarGroupContent,
-  SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
@@ -70,10 +69,10 @@ export default function Sidebar() {
 
           {signedIn && (
             <SidebarGroup className="px-3 py-2">
-              <SidebarGroupLabel asChild className="sidebar-folder-heading h-8 px-3 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-                <NavLink to="/folders" end onClick={close} className="outline-none hover:text-foreground aria-[current=page]:text-sidebar-primary">Folders</NavLink>
-              </SidebarGroupLabel>
-              <SidebarGroupAction aria-label="New folder" title="New folder" onClick={() => setCreating(true)} className="sidebar-new-folder top-3 right-4 size-6">
+              <SidebarMenu className="mb-0.5">
+                <Item to="/folders" end icon={Folders} label="Folders" onNavigate={close} className="sidebar-folders-link pr-12" />
+              </SidebarMenu>
+              <SidebarGroupAction aria-label="New folder" title="New folder" onClick={() => setCreating(true)} className="sidebar-new-folder top-3.5 right-4 size-6">
                 <FolderPlus aria-hidden="true" />
               </SidebarGroupAction>
               <SidebarGroupContent>
@@ -110,11 +109,11 @@ export default function Sidebar() {
   );
 }
 
-function Item({ to, end, icon: Icon, label, extra, onNavigate }) {
+function Item({ to, end, icon: Icon, label, extra, onNavigate, className }) {
   return (
     <SidebarMenuItem>
       {/* NavLink marks the current page with aria-current="page"; style from that. */}
-      <SidebarMenuButton asChild className={cn(itemClass, current)}>
+      <SidebarMenuButton asChild className={cn(itemClass, current, className)}>
         <NavLink to={to} end={end} onClick={onNavigate}>
           <Icon strokeWidth={1.6} aria-hidden="true" />
           <span className="truncate">{label}</span>
@@ -188,6 +187,6 @@ function Allowances({ account, onNavigate }) {
 }
 
 const iconType = PropTypes.elementType;
-Item.propTypes = { to: PropTypes.string.isRequired, end: PropTypes.bool, icon: iconType.isRequired, label: PropTypes.string.isRequired, extra: PropTypes.node, onNavigate: PropTypes.func };
+Item.propTypes = { to: PropTypes.string.isRequired, end: PropTypes.bool, icon: iconType.isRequired, label: PropTypes.string.isRequired, extra: PropTypes.node, onNavigate: PropTypes.func, className: PropTypes.string };
 FolderList.propTypes = { library: PropTypes.object.isRequired, onNavigate: PropTypes.func };
 Allowances.propTypes = { account: PropTypes.object, onNavigate: PropTypes.func };

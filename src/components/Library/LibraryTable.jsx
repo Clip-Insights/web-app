@@ -52,7 +52,7 @@ RenameField.propTypes = { file: PropTypes.object.isRequired, onSubmit: PropTypes
  * the tab order); keyboard shortcuts act on it. Rows can be dragged onto a folder.
  */
 export default function LibraryTable({
-  label, files, folderById, sort, onSort, selected, onToggle, onToggleAll, busy = false,
+  label, showFolder = true, files, folderById, sort, onSort, selected, onToggle, onToggleAll, busy = false,
   cursor, onCursor, focusCursor, editingId, onRenameSubmit, onRenameCancel, onOpenDetails, actionsFor, onDragStart,
 }) {
   const rows = useRef([]);
@@ -89,7 +89,7 @@ export default function LibraryTable({
         <thead className="border-b text-xs text-muted-foreground">
           <tr className="h-10">
             <th scope="col" className="w-12 p-0 pl-0.5"><SelectionCheckbox label="Select all files shown" checked={allChecked} mixed={selected.length > 0 && !allChecked} disabled={busy} onChange={onToggleAll} /></th>
-            {COLUMNS.map(column => {
+            {COLUMNS.filter(column => showFolder || column.id !== 'folder').map(column => {
               const active = column.sort && sort === column.sort;
               return (
                 <th key={column.id} scope="col" aria-sort={active ? SORTS[column.sort].direction : undefined} className={cn('px-2 text-left font-medium', column.className)}>
@@ -144,14 +144,18 @@ export default function LibraryTable({
                       <FileTypeIcon name={file.name} size="sm" />
                       <div className="file-row-body min-w-0">
                         <a href={file.path} target="_blank" rel="noopener noreferrer" title={file.name} className="file-row-link block truncate rounded-xs font-medium outline-none hover:text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring">{fileTitle(file.name)}</a>
-                        <p className="truncate text-xs text-muted-foreground md:hidden">{folder?.name ?? 'Not in a folder'}<span className="sm:hidden"> · {formatShortDate(file.created_date)} · {formatBytes(file.size)}</span></p>
+                        {showFolder
+                          ? <p className="truncate text-xs text-muted-foreground md:hidden">{folder?.name ?? 'Not in a folder'}<span className="sm:hidden"> · {formatShortDate(file.created_date)} · {formatBytes(file.size)}</span></p>
+                          : <p className="truncate text-xs text-muted-foreground sm:hidden">{formatShortDate(file.created_date)} · {formatBytes(file.size)}</p>}
                       </div>
                     </div>
                   )}
                 </td>
-                <td className="hidden truncate px-2 text-muted-foreground md:table-cell">
-                  {folder ? <span className="flex min-w-0 items-center gap-1.5"><span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ background: folder.tone }} /><span className="truncate">{folder.name}</span></span> : '—'}
-                </td>
+                {showFolder && (
+                  <td className="hidden truncate px-2 text-muted-foreground md:table-cell">
+                    {folder ? <span className="flex min-w-0 items-center gap-1.5"><span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ background: folder.tone }} /><span className="truncate">{folder.name}</span></span> : '—'}
+                  </td>
+                )}
                 <td className="hidden px-2 tabular-nums text-muted-foreground sm:table-cell">{formatShortDate(file.created_date)}</td>
                 <td className="hidden px-2 text-right tabular-nums text-muted-foreground sm:table-cell">{formatBytes(file.size)}</td>
                 <td className="relative h-14 p-0 sm:h-12"><CardActions name={file.name} disabled={busy} actions={actionsFor(file)} /></td>
@@ -166,6 +170,7 @@ export default function LibraryTable({
 
 LibraryTable.propTypes = {
   label: PropTypes.string.isRequired,
+  showFolder: PropTypes.bool,
   files: PropTypes.array.isRequired,
   folderById: PropTypes.func.isRequired,
   sort: PropTypes.oneOf(Object.keys(SORTS)).isRequired,

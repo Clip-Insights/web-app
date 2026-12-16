@@ -5,6 +5,8 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import Files from './Files';
 import TitledRoutes from '../../layouts/TitledRoutes';
 import { LibraryProvider } from '../../context/LibraryContext';
+import Sidebar from '../../components/Sidebar/Sidebar';
+import { SidebarProvider } from '@/components/ui/sidebar';
 import { fetchMyPlan } from '../../services/planService';
 const request = vi.fn();
 vi.mock('../../context/useAuth',()=>({useAuth:()=>({authRequest:request,isAuthenticated:true})}));
@@ -185,18 +187,25 @@ describe('one library for files and folders',()=>{
  const names=()=>screen.getAllByRole('row').slice(1).map(row=>row.querySelector('a').textContent);
  beforeEach(()=>{request.mockImplementation(async config=>({data:config.url.includes('folders/')?folders:{files}}));});
 
+ const openPicker=async(user,current)=>{
+  await user.click(screen.getByRole('button',{name:`Folder: ${current}`}));
+  return screen.findByRole('dialog',{name:'Choose a folder'});
+ };
  it('filters to a folder or to files not in a folder, counting from the files themselves',async()=>{
+  const user=userEvent.setup();
   const {unmount}=show('/files/7');
   await screen.findByRole('heading',{level:1,name:'Physics'});
   expect(names()).toEqual(['Waves']);
-  const nav=screen.getByRole('navigation',{name:'Folders'});
-  expect(within(nav).getByRole('link',{name:/Physics/}).getAttribute('aria-current')).toBe('page');
-  expect(within(nav).getByRole('link',{name:/Physics/}).textContent).toMatch(/Physics1$/);
+  let picker=await openPicker(user,'Physics');
+  expect(within(picker).getByRole('link',{name:/Physics/}).getAttribute('aria-current')).toBe('page');
+  expect(within(picker).getByRole('link',{name:/Physics/}).textContent).toMatch(/Physics1$/);
   expect(document.title).toBe('Physics | Clip Insights');
-  await userEvent.setup().click(within(nav).getByRole('link',{name:/Chemistry/}));
+  await user.click(within(picker).getByRole('link',{name:/Chemistry/}));
   await screen.findByRole('heading',{level:1,name:'Chemistry'});
+  await waitFor(()=>expect(screen.queryByRole('dialog')).toBeNull());
   expect(document.title).toBe('Chemistry | Clip Insights');
-  await userEvent.setup().click(within(nav).getByRole('link',{name:/All files/}));
+  picker=await openPicker(user,'Chemistry');
+  await user.click(within(picker).getByRole('link',{name:/All files/}));
   await screen.findByRole('heading',{level:1,name:'All files'});
   expect(document.title).toBe('Files | Clip Insights');
   unmount();
@@ -204,6 +213,62 @@ describe('one library for files and folders',()=>{
   await screen.findByRole('heading',{level:1,name:'Not in a folder'});
   expect(names()).toEqual(['Atoms']);
   expect(document.title).toBe('Not in a folder | Clip Insights');
+ });
+
+ it('lists All files, the folders A to Z with counts, unfiled files and folder management in the picker',async()=>{
+  const user=userEvent.setup();
+  show('/files');
+  await screen.findByRole('heading',{level:1,name:'All files'});
+  const picker=await openPicker(user,'All files');
+  const links=within(picker).getAllByRole('link');
+  expect(links.map(link=>link.textContent)).toEqual(['All files3','Chemistry1','Physics1','Not in a folder1','Manage folders']);
+  expect(links.map(link=>link.getAttribute('href'))).toEqual(['/files','/files/8','/files/7','/files/unfiled','/folders']);
+  expect(links.filter(link=>link.hasAttribute('aria-current'))).toEqual([links[0]]);
+ });
+
+ it('returns focus to the picker button when the picker is dismissed',async()=>{
+  const user=userEvent.setup();
+  show('/files');
+  await screen.findByRole('heading',{level:1,name:'All files'});
+  const button=screen.getByRole('button',{name:'Folder: All files'});
+  await user.click(button);
+  await screen.findByRole('dialog',{name:'Choose a folder'});
+  await user.keyboard('{Escape}');
+  await waitFor(()=>expect(screen.queryByRole('dialog')).toBeNull());
+  await waitFor(()=>expect(document.activeElement).toBe(button));
+ });
+
+ it('keeps the folder switcher to phones and points dragging at the sidebar',async()=>{
+  show('/files');
+  await screen.findByRole('heading',{level:1,name:'All files'});
+  expect(screen.getByRole('navigation',{name:'Folders'}).className).toContain('md:hidden');
+  expect(screen.queryByRole('link',{name:/^Chemistry/})).toBeNull();
+  expect(screen.getByText(/drag files onto a folder in the sidebar/)).toBeTruthy();
+ });
+
+ it('moves selected files dropped on a sidebar folder and deselects them',async()=>{
+  const user=userEvent.setup();
+  render(<MemoryRouter initialEntries={['/files']}><LibraryProvider><SidebarProvider open onOpenChange={()=>{}}><Sidebar/><Routes><Route path="/files" element={<Files/>}/></Routes></SidebarProvider></LibraryProvider></MemoryRouter>);
+  await screen.findByRole('heading',{level:1,name:'All files'});
+  await user.click(screen.getByLabelText('Select Atoms.pdf'));
+  expect(screen.getByText('1 selected')).toBeTruthy();
+  const data={};
+  const dataTransfer={types:['application/x-clip-files'],setData:(type,value)=>{data[type]=value;},getData:type=>data[type]};
+  fireEvent.dragStart(screen.getByLabelText('Select Atoms.pdf').closest('tr'),{dataTransfer});
+  fireEvent.drop(within(screen.getByRole('complementary')).getByRole('link',{name:/Chemistry/}),{dataTransfer});
+  await waitFor(()=>expect(mutations('patch')).toEqual([expect.objectContaining({data:{file_id:2,folder_id:8}})]));
+  await waitFor(()=>expect(screen.queryByText('1 selected')).toBeNull());
+ });
+
+ it('hides the Folder column inside a folder',async()=>{
+  const {unmount}=show('/files');
+  await screen.findByRole('heading',{level:1,name:'All files'});
+  expect(screen.getByRole('columnheader',{name:'Folder'})).toBeTruthy();
+  unmount();
+  show('/files/7');
+  await screen.findByRole('heading',{level:1,name:'Physics'});
+  expect(screen.queryByRole('columnheader',{name:'Folder'})).toBeNull();
+  expect(within(screen.getByRole('table')).queryByText(/Physics/)).toBeNull();
  });
 
  it('shows the row cursor rail only during keyboard navigation, not on initial load or pointer clicks',async()=>{

@@ -35,6 +35,9 @@ export function useLibraryState({ enabled = true } = {}) {
   const [status, setStatus] = useState(enabled ? 'loading' : 'idle');
   const [foldersError, setFoldersError] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  // The ids of the last completed move. Moves can start outside the file list (a drop
+  // on a sidebar folder), and the list uses this to deselect what has moved.
+  const [lastMoved, setLastMoved] = useState(null);
 
   const load = useCallback(() => Promise.allSettled([
     authRequest({ method: 'get', url: getApiUrl('userspace/files/') }),
@@ -95,6 +98,7 @@ export function useLibraryState({ enabled = true } = {}) {
   const move = useCallback(async (ids, folderId) => {
     const result = await applyFileOperation(authRequest, ids, 'move', folderId);
     const moved = new Set(result.successfulIds.map(String));
+    if (moved.size) setLastMoved(result.successfulIds);
     setFiles(previous => previous.map(file => (moved.has(String(file.id)) ? { ...file, folder_id: folderId } : file)));
     const destination = folderById(folderId)?.name ?? 'the folder';
     if (result.failedIds.length) {
@@ -164,7 +168,7 @@ export function useLibraryState({ enabled = true } = {}) {
 
   const retry = useCallback(() => setAttempt(value => value + 1), []);
   return useMemo(() => ({
-    status, files, folders, foldersError, unfiledCount, folderById,
+    status, files, folders, foldersError, unfiledCount, folderById, lastMoved,
     retry, refresh, rename, move, remove, upload, createFolder, renameFolder, deleteFolder,
-  }), [status, files, folders, foldersError, unfiledCount, folderById, retry, refresh, rename, move, remove, upload, createFolder, renameFolder, deleteFolder]);
+  }), [status, files, folders, foldersError, unfiledCount, folderById, lastMoved, retry, refresh, rename, move, remove, upload, createFolder, renameFolder, deleteFolder]);
 }

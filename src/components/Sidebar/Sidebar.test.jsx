@@ -37,3 +37,14 @@ describe('sidebar folder list', () => {
     expect(screen.getByRole('link', { name: /Chemistry/ }).textContent).toBe('Chemistry0');
   });
 });
+
+describe('sidebar folders item', () => {
+  it('is a navigation item with an icon, marked as current on /folders', () => {
+    render(<MemoryRouter initialEntries={['/folders']}><SidebarProvider open onOpenChange={() => {}}><Sidebar /></SidebarProvider></MemoryRouter>);
+    const link = screen.getByRole('link', { name: 'Folders' });
+    expect(link.getAttribute('href')).toBe('/folders');
+    expect(link.getAttribute('aria-current')).toBe('page');
+    expect(link.querySelector('svg')).toBeTruthy();
+    expect(link.compareDocumentPosition(screen.getByRole('link', { name: /Physics/ })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});
