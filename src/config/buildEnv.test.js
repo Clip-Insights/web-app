@@ -40,3 +40,4 @@ describe('validateBuildEnv', () => {
     expect(check(undefined, 'test')).not.toThrow();
   });
 });
+it('C2 red probe', () => { expect(1).toBe(2); });
