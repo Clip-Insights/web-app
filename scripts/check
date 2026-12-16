@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# Repository-specific checks behind ./scripts/verify. Writes only to a temp directory.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+# vite_build <project dir> <out dir> [VAR=value ...]: a production build that sees only
+# the variables given here, not the caller's environment.
+vite_build() {
+  local dir=$1 out=$2
+  shift 2
+  (cd "$dir" && env -i PATH="$PATH" HOME="${HOME:-/tmp}" TMPDIR="${TMPDIR:-/tmp}" TZ=UTC CI=1 "$@" \
+    node_modules/.bin/vite build --outDir "$out" --emptyOutDir)
+}
+
+# expect_rejected <expected message> [VAR=value ...]: the build must fail, and for this reason.
+expect_rejected() {
+  local message=$1 output
+  shift
+  if output=$(vite_build "$tmp/no-dotenv" "$tmp/rejected" "$@" 2>&1); then
+    echo "Production build accepted ${*:-an unset VITE_API_URL}" >&2
+    exit 1
+  fi
+  if [[ $output != *"$message"* ]]; then
+    printf 'Production build with %s failed, but not with "%s":\n%s\n' "${*:-VITE_API_URL unset}" "$message" "$output" >&2
+    exit 1
+  fi
+  echo "Rejected as expected: $message"
+}
+
+case "${1:-}" in
+  fast)
+    npm run lint
+    ;;
+  test)
+    # Half the cores: as fast as the default here, without oversubscribing a busy machine.
+    npm test -- --maxWorkers=50%
+    ;;
+  build)
+    tmp=$(mktemp -d "${TMPDIR:-/tmp}/clipinsights-build.XXXXXX")
+    trap 'rm -rf "$tmp"' EXIT
+    vite_build . "$tmp/dist" \
+      VITE_API_URL=https://api.validation.invalid \
+      VITE_GOOGLE_CLIENT_ID=validation.apps.googleusercontent.com
+
+    # Vite fills unset variables from dotenv files, and .env.production is tracked,
+    # so the negative cases run in a copy of the project that has none.
+    mkdir "$tmp/no-dotenv"
+    cp -R index.html package.json postcss.config.js vite.config.js public src "$tmp/no-dotenv/"
+    ln -s "$PWD/node_modules" "$tmp/no-dotenv/node_modules"
+    expect_rejected 'VITE_API_URL is not set'
+    expect_rejected 'VITE_API_URL is not a valid URL' VITE_API_URL=not-a-url
+    expect_rejected 'VITE_API_URL must be a bare origin' VITE_API_URL=https://api.validation.invalid/api
+    expect_rejected 'VITE_API_URL is a test or localhost origin' VITE_API_URL=http://localhost:8000
+    ;;
+  *)
+    echo 'Usage: ./scripts/check fast|test|build' >&2
+    exit 2
+    ;;
+esac
