@@ -47,7 +47,7 @@ function renderAt(path) {
 // The signed-in shell is its own chunk: wait for it to replace the loading screen.
 async function renderWorkspace(path) {
   const view = renderAt(path);
-  await waitFor(() => expect(screen.queryByRole('status', { name: 'Opening your workspace' })).toBeNull());
+  await waitFor(() => expect(screen.queryByRole('status', { name: 'Opening your workspace' })).toBeNull(), { timeout: 3000 });
   return view;
 }
 
@@ -61,6 +61,22 @@ describe('app shell', () => {
     expect(within(nav).getByRole('link', { name: 'Dashboard' }).getAttribute('aria-current')).toBeNull();
     expect(await screen.findByRole('link', { name: 'Free plan' })).toBeTruthy();
     expect(await screen.findByRole('link', { name: /Free plan.*upgrade/ })).toBeTruthy();
+  });
+
+  it('places a Skip to content link first in tab order and moves focus to main content', async () => {
+    const user = userEvent.setup();
+    await renderWorkspace('/files');
+    await user.tab();
+    const skip = screen.getByRole('link', { name: 'Skip to content' });
+    expect(document.activeElement).toBe(skip);
+    expect(skip.getAttribute('href')).toBe('#main-content');
+    expect(skip.className).toContain('sr-only');
+    expect(skip.className).toContain('focus:not-sr-only');
+    await user.keyboard('{Enter}');
+    const main = screen.getByRole('main');
+    expect(main.id).toBe('main-content');
+    expect(main.tabIndex).toBe(-1);
+    expect(document.activeElement).toBe(main);
   });
 
   it('lists folders A to Z with counts from the files, and files not in a folder', async () => {

@@ -4,6 +4,7 @@ import { FolderInput, FolderPlus, Keyboard, Search, Trash2, Upload, X } from 'lu
 import { Plane, Stars } from '../../components/Brand/Sketches';
 import { Spinner } from '@/components/ui/spinner';
 import useLibrary from '../../hooks/useLibrary';
+import useDocumentTitle from '../../hooks/useDocumentTitle';
 import useFileSelection from '../../hooks/useFileSelection';
 import { useAccountUsage } from '../../context/useAccountUsage';
 import FolderBar from '../../components/Library/FolderBar';
@@ -69,6 +70,7 @@ export default function Files() {
   }, [dialog]);
 
   const folder = view && view !== UNFILED ? library.folderById(view) : null;
+  useDocumentTitle(view === UNFILED ? 'Not in a folder' : folder?.name);
   const missingFolder = library.status === 'ready' && view && view !== UNFILED && !folder && !library.foldersError;
   const heading = view == null ? 'All files' : view === UNFILED ? 'Not in a folder' : folder?.name ?? 'Folder';
   const inView = view == null ? library.files.length : view === UNFILED ? library.unfiledCount : folder?.items ?? 0;

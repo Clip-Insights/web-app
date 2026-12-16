@@ -40,7 +40,7 @@ describe('sign-up form', () => {
     const { unmount } = show('/signup?plan=pro&billing=annual');
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Create your account for Pro.');
     expect(screen.getByText(/You’ll pick up Pro with annual billing right after this step and see the total before you pay\. Nothing is charged until you confirm\./)).toBeTruthy();
-    expect(screen.getByText(/Your selected plan and annual billing will be kept while you create your account\./)).toBeTruthy();
+    expect(screen.queryByText(/will be kept while/)).toBeNull();
     expect(screen.queryByText(/The Free plan includes/)).toBeNull();
     expect(screen.getByRole('button', { name: 'Create account and continue' })).toBeTruthy();
     unmount();

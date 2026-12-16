@@ -20,7 +20,7 @@ export default function AuthLayout({ children, headline }) {
         </div>
         <footer className="flex flex-wrap items-center justify-between gap-4 text-xs text-muted-foreground">
           <span>Capture. Understand. Keep.</span>
-          <a href="https://clipinsights.org/contact" className="inline-flex min-h-6 items-center gap-1 rounded-sm hover:text-foreground focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring">
+          <a href="https://clipinsights.org/contact" className="auth-inline-link inline-flex min-h-6 items-center gap-1 rounded-sm hover:text-foreground focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring">
             Need a hand? <ArrowUpRight size={14} aria-hidden="true" />
           </a>
         </footer>

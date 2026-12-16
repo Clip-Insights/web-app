@@ -3,12 +3,13 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import Files from './Files';
+import TitledRoutes from '../../layouts/TitledRoutes';
 import { LibraryProvider } from '../../context/LibraryContext';
 import { fetchMyPlan } from '../../services/planService';
 const request = vi.fn();
 vi.mock('../../context/useAuth',()=>({useAuth:()=>({authRequest:request,isAuthenticated:true})}));
 vi.mock('../../services/planService',()=>({fetchMyPlan:vi.fn()}));
-const show = path => render(<MemoryRouter initialEntries={[path]}><LibraryProvider><Routes><Route path="/files/:folder_id?" element={<Files/>}/><Route path="/folders" element={<h1>Folders destination</h1>}/></Routes></LibraryProvider></MemoryRouter>);
+const show = path => render(<MemoryRouter initialEntries={[path]}><LibraryProvider><Routes><Route element={<TitledRoutes/>}><Route path="/files/:folder_id?" element={<Files/>}/><Route path="/folders" element={<h1>Folders destination</h1>}/></Route></Routes></LibraryProvider></MemoryRouter>);
 beforeEach(()=>{
  vi.resetAllMocks();
  fetchMyPlan.mockResolvedValue({plan:{max_file_size_mb:5}});
@@ -156,10 +157,34 @@ describe('one library for files and folders',()=>{
   const nav=screen.getByRole('navigation',{name:'Folders'});
   expect(within(nav).getByRole('link',{name:/Physics/}).getAttribute('aria-current')).toBe('page');
   expect(within(nav).getByRole('link',{name:/Physics/}).textContent).toMatch(/Physics1$/);
+  expect(document.title).toBe('Physics | Clip Insights');
+  await userEvent.setup().click(within(nav).getByRole('link',{name:/Chemistry/}));
+  await screen.findByRole('heading',{level:1,name:'Chemistry'});
+  expect(document.title).toBe('Chemistry | Clip Insights');
+  await userEvent.setup().click(within(nav).getByRole('link',{name:/All files/}));
+  await screen.findByRole('heading',{level:1,name:'All files'});
+  expect(document.title).toBe('Files | Clip Insights');
   unmount();
   show('/files/unfiled');
   await screen.findByRole('heading',{level:1,name:'Not in a folder'});
   expect(names()).toEqual(['Atoms']);
+  expect(document.title).toBe('Not in a folder | Clip Insights');
+ });
+
+ it('shows the row cursor rail only during keyboard navigation, not on initial load or pointer clicks',async()=>{
+  const user=userEvent.setup();
+  show('/files');
+  await screen.findByRole('heading',{level:1,name:'All files'});
+  const rows=()=>screen.getAllByRole('row').slice(1);
+  expect(rows()[0].getAttribute('data-cursor')).toBeNull();
+  await user.click(rows()[1]);
+  expect(rows()[1].getAttribute('data-cursor')).toBeNull();
+  rows()[0].focus();
+  await user.keyboard('{ArrowDown}');
+  expect(document.activeElement).toBe(rows()[1]);
+  expect(rows()[1].getAttribute('data-cursor')).toBe('true');
+  fireEvent.pointerDown(rows()[0]);
+  expect(rows()[1].getAttribute('data-cursor')).toBeNull();
  });
 
  it('sorts by a column header and reports the order',async()=>{

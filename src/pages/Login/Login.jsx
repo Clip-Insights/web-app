@@ -100,13 +100,13 @@ const Login = () => {
           <div className="space-y-2">
             <AuthField ref={passwordInput} label="Password" id="password" type="password" autoComplete="current-password" placeholder="Enter your password" error={errors.password} value={password} onChange={(e) => { setPassword(e.target.value); clear('password'); }} />
             <div className="flex justify-end">
-              <Link to="/reset-password" className={`text-sm text-muted-foreground hover:text-primary ${linkClass}`}>Forgot password?</Link>
+              <Link to="/reset-password" className={`auth-inline-link text-sm text-muted-foreground hover:text-primary ${linkClass}`}>Forgot password?</Link>
             </div>
           </div>
           <AuthSubmit busy={loading}>{loading ? 'Signing in…' : 'Sign in'}</AuthSubmit>
         </fieldset>
       </form>
-      <p className="mt-8 text-center text-sm text-muted-foreground">New to Clip Insights? <Link to={withPlanSelection("/signup", selection)} className={`font-semibold text-primary ${linkClass}`}>Create a free account</Link></p>
+      <p className="mt-8 text-center text-sm text-muted-foreground">New to Clip Insights? <Link to={withPlanSelection("/signup", selection)} className={`auth-inline-link font-semibold text-primary ${linkClass}`}>Create a free account</Link></p>
     </AuthLayout>
   );
 };

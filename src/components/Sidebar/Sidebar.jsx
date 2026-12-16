@@ -70,10 +70,10 @@ export default function Sidebar() {
 
           {signedIn && (
             <SidebarGroup className="px-3 py-2">
-              <SidebarGroupLabel asChild className="h-8 px-3 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+              <SidebarGroupLabel asChild className="sidebar-folder-heading h-8 px-3 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
                 <NavLink to="/folders" end onClick={close} className="outline-none hover:text-foreground aria-[current=page]:text-sidebar-primary">Folders</NavLink>
               </SidebarGroupLabel>
-              <SidebarGroupAction aria-label="New folder" title="New folder" onClick={() => setCreating(true)} className="top-3.5 right-4 size-7 md:size-6">
+              <SidebarGroupAction aria-label="New folder" title="New folder" onClick={() => setCreating(true)} className="sidebar-new-folder top-3 right-4 size-6">
                 <FolderPlus aria-hidden="true" />
               </SidebarGroupAction>
               <SidebarGroupContent>

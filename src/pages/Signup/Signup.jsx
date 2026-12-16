@@ -88,7 +88,6 @@ const Signup = () => {
             : <>Keep your study PDFs in one place and get AI summaries of the videos you learn from. The Free plan includes 100&nbsp;MB of storage and 5 AI summaries a day.</>}
         </p>
       </div>
-      {paid && <p className="mb-6 rounded-lg border bg-background p-4 text-sm text-muted-foreground">Your selected plan and {paid.billing} billing will be kept while you create your account. You can review the total before payment.</p>}
       {errors.form && <div className="mb-6"><Notice tone="error">{errors.form}</Notice></div>}
       <GoogleAuthButton text="signup_with" divider="or sign up with email" onSuccess={handleGoogleSignup} onError={() => setErrors({ form: GOOGLE_FAILED })} />
       <form onSubmit={handleSignup} aria-label="Create account" noValidate>
@@ -100,7 +99,7 @@ const Signup = () => {
         </fieldset>
       </form>
       <p className="mt-4 text-xs leading-5 text-muted-foreground">By creating an account, you agree to our <a href="https://clipinsights.org/terms" className="rounded-sm underline underline-offset-2 hover:text-foreground focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring">Terms</a> and <a href="https://clipinsights.org/privacy" className="rounded-sm underline underline-offset-2 hover:text-foreground focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring">Privacy Policy</a>.</p>
-      <p className="mt-6 text-center text-sm text-muted-foreground">Already have an account? <Link to={withPlanSelection("/login", selection)} className="rounded-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring">Sign in</Link></p>
+      <p className="mt-6 text-center text-sm text-muted-foreground">Already have an account? <Link to={withPlanSelection("/login", selection)} className="auth-inline-link rounded-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring">Sign in</Link></p>
     </AuthLayout>
   );
 };

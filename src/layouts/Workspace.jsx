@@ -21,10 +21,24 @@ export default function Workspace() {
     <AccountUsageProvider>
       <LibraryProvider>
       <SidebarProvider open onOpenChange={() => {}} style={{ '--sidebar-width': '15rem' }} className="bg-background text-foreground">
+        <a
+          href="#main-content"
+          onClick={(event) => {
+            const target = document.getElementById('main-content');
+            if (target) {
+              event.preventDefault();
+              target.focus();
+              target.scrollIntoView?.({ block: 'start' });
+            }
+          }}
+          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:inline-flex focus:min-h-11 focus:items-center focus:rounded-lg focus:border focus:border-border focus:bg-card focus:px-4 focus:text-sm focus:font-semibold focus:text-foreground focus:shadow-lg focus:outline-solid focus:outline-2 focus:outline-offset-2 focus:outline-ring"
+        >
+          Skip to content
+        </a>
         <Sidebar />
         <div className="flex min-w-0 flex-1 flex-col">
           <Header onSearch={() => setSearchOpen(true)} />
-          <main className="workspace flex-1 p-4 sm:p-6 lg:px-8">
+          <main id="main-content" tabIndex={-1} className="workspace scroll-mt-20 flex-1 p-4 outline-none sm:p-6 lg:px-8">
             <Outlet />
           </main>
         </div>

@@ -7,6 +7,9 @@ import SelectionCheckbox from '../Cards/SelectionCheckbox';
 import { DRAG_TYPE, SORTS, fileTitle, formatBytes, formatShortDate } from '@/lib/library';
 import { cn } from '@/lib/utils';
 
+// Keys that move through the table. Modifiers and action keys alone don't reveal the cursor rail.
+const NAVIGATION_KEYS = new Set(['ArrowDown', 'ArrowUp', 'Home', 'End', 'Tab', 'j', 'k', 'J', 'K']);
+
 const COLUMNS = [
   { id: 'name', label: 'Name', sort: 'name' },
   { id: 'folder', label: 'Folder', className: 'hidden w-44 md:table-cell' },
@@ -53,14 +56,36 @@ export default function LibraryTable({
   cursor, onCursor, focusCursor, editingId, onRenameSubmit, onRenameCancel, onOpenDetails, actionsFor, onDragStart,
 }) {
   const rows = useRef([]);
+  const pointerDown = useRef(false);
+  const [keyboardActive, setKeyboardActive] = useState(false);
   useEffect(() => {
-    if (focusCursor) rows.current[cursor]?.focus();
+    if (focusCursor) {
+      setKeyboardActive(true);
+      rows.current[cursor]?.focus();
+    }
   }, [cursor, focusCursor]);
+  useEffect(() => {
+    if (!keyboardActive) return undefined;
+    const clearKeyboard = () => setKeyboardActive(false);
+    window.addEventListener('pointerdown', clearKeyboard, true);
+    return () => window.removeEventListener('pointerdown', clearKeyboard, true);
+  }, [keyboardActive]);
   const allChecked = files.length > 0 && selected.length === files.length;
 
   return (
     <div className="overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10">
-      <table aria-label={label} className="w-full table-fixed text-sm">
+      <table
+        aria-label={label}
+        className="w-full table-fixed text-sm"
+        onPointerDown={() => {
+          pointerDown.current = true;
+          setKeyboardActive(false);
+          setTimeout(() => { pointerDown.current = false; }, 0);
+        }}
+        onKeyDown={(event) => {
+          if (NAVIGATION_KEYS.has(event.key) && !event.metaKey && !event.ctrlKey && !event.altKey) setKeyboardActive(true);
+        }}
+      >
         <thead className="border-b text-xs text-muted-foreground">
           <tr className="h-10">
             <th scope="col" className="w-12 p-0 pl-0.5"><SelectionCheckbox label="Select all files shown" checked={allChecked} mixed={selected.length > 0 && !allChecked} disabled={busy} onChange={onToggleAll} /></th>
@@ -85,16 +110,24 @@ export default function LibraryTable({
             const checked = selected.includes(file.id);
             const folder = folderById(file.folder_id);
             const current = index === cursor;
+            const showCursor = current && (keyboardActive || Boolean(focusCursor));
             return (
               <tr
                 key={file.id}
                 ref={(element) => { rows.current[index] = element; }}
                 tabIndex={current ? 0 : -1}
                 aria-selected={checked}
-                data-cursor={current || undefined}
+                data-cursor={showCursor || undefined}
                 draggable={editingId !== file.id}
                 onDragStart={(event) => { event.dataTransfer.setData(DRAG_TYPE, JSON.stringify(onDragStart(file))); event.dataTransfer.effectAllowed = 'move'; }}
-                onFocus={(event) => { if (event.target === event.currentTarget) onCursor(index); }}
+                onFocus={(event) => {
+                  const fromPointer = pointerDown.current;
+                  pointerDown.current = false;
+                  if (event.target === event.currentTarget) {
+                    if (!fromPointer && event.currentTarget.matches?.(':focus-visible') !== false) setKeyboardActive(true);
+                    onCursor(index);
+                  }
+                }}
                 onClick={(event) => {
                   // Clicks that only reach the row through portals (menus, dialogs) don't count.
                   if (!event.currentTarget.contains(event.target) || event.target.closest('a, button, input')) return;
@@ -102,15 +135,15 @@ export default function LibraryTable({
                   onOpenDetails(file);
                 }}
                 onDoubleClick={(event) => { if (!event.target.closest('a, button, input')) actionsFor(file)[0].onClick(); }}
-                className={cn('group h-14 border-b outline-none last:border-b-0 hover:bg-muted/40 focus-visible:bg-muted/60 sm:h-12', current && 'shadow-[inset_2px_0_0_var(--primary)]', checked && 'bg-secondary/60 hover:bg-secondary/70')}
+                className={cn('library-row group h-14 border-b outline-none last:border-b-0 hover:bg-muted/40 focus-visible:bg-muted/60 focus-visible:shadow-[inset_2px_0_0_var(--primary)] sm:h-12', showCursor && 'shadow-[inset_2px_0_0_var(--primary)]', checked && 'bg-secondary/60 hover:bg-secondary/70')}
               >
                 <td className="p-0 pl-0.5"><SelectionCheckbox label={`Select ${file.name}`} checked={checked} disabled={busy} onClick={(event) => onToggle(file.id, event)} /></td>
                 <td className="min-w-0 px-2">
                   {editingId === file.id ? <RenameField file={file} onSubmit={(value) => onRenameSubmit(file, value)} onCancel={onRenameCancel} /> : (
                     <div className="flex min-w-0 items-center gap-3">
                       <FileTypeIcon name={file.name} size="sm" />
-                      <div className="min-w-0">
-                        <a href={file.path} target="_blank" rel="noopener noreferrer" title={file.name} className="block truncate font-medium hover:text-primary hover:underline">{fileTitle(file.name)}</a>
+                      <div className="file-row-body min-w-0">
+                        <a href={file.path} target="_blank" rel="noopener noreferrer" title={file.name} className="file-row-link block truncate rounded-xs font-medium outline-none hover:text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring">{fileTitle(file.name)}</a>
                         <p className="truncate text-xs text-muted-foreground md:hidden">{folder?.name ?? 'Not in a folder'}<span className="sm:hidden"> · {formatShortDate(file.created_date)} · {formatBytes(file.size)}</span></p>
                       </div>
                     </div>
