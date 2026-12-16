@@ -48,7 +48,7 @@ function Frame({ file }) {
       {/* Kept mounted after the timeout: a slow PDF that does arrive still replaces the message. */}
       <iframe
         title={`Preview of ${file.name}`}
-        src={`${file.path}#view=FitH`}
+        src={`${file.path}#view=FitH&navpanes=0`}
         onLoad={() => setState('ready')}
         tabIndex={ready ? 0 : -1}
         className={cn('absolute inset-0 size-full', !ready && 'pointer-events-none opacity-0')}

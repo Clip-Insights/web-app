@@ -162,6 +162,17 @@ describe('app shell', () => {
       expect(screen.getByRole('button', { name: 'Expand sidebar' }).getAttribute('aria-expanded')).toBe('false');
     });
 
+    it('leaves Ctrl+B alone while the learner is typing', async () => {
+      const user = userEvent.setup();
+      await renderWorkspace('/');
+      const field = document.createElement('input');
+      document.body.appendChild(field);
+      field.focus();
+      await user.keyboard('{Control>}b{/Control}');
+      expect(screen.getByRole('button', { name: 'Collapse sidebar' }).getAttribute('aria-expanded')).toBe('true');
+      field.remove();
+    });
+
     it('remembers a collapsed sidebar in the shadcn cookie', async () => {
       const user = userEvent.setup();
       const view = await renderWorkspace('/');

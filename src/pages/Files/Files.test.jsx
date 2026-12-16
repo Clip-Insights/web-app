@@ -400,7 +400,7 @@ describe('file preview',()=>{
    expect(frame()).toBeNull();
    await user.click(cell(2));
    const pane=await screen.findByRole('complementary',{name:'Atoms'});
-   expect(within(pane).getByTitle('Preview of Atoms.pdf').getAttribute('src')).toBe('https://files.test/atoms.pdf#view=FitH');
+   expect(within(pane).getByTitle('Preview of Atoms.pdf').getAttribute('src')).toBe('https://files.test/atoms.pdf#view=FitH&navpanes=0');
    expect(pane.textContent).toMatch(/Not in a folder.*Saved Mar 2, 2026.*1\.0 MB/);
    expect(within(pane).getByRole('link',{name:'Open in new tab'}).getAttribute('href')).toBe('https://files.test/atoms.pdf');
    expect(router.location.search).toBe('?file=2');
@@ -465,10 +465,10 @@ describe('file preview',()=>{
    await user.keyboard('{Enter}');
    await screen.findByTitle('Preview of Waves.pdf');
    await user.keyboard('{ArrowDown}');
-   expect((await screen.findByTitle('Preview of Atoms.pdf')).getAttribute('src')).toBe('https://files.test/atoms.pdf#view=FitH');
+   expect((await screen.findByTitle('Preview of Atoms.pdf')).getAttribute('src')).toBe('https://files.test/atoms.pdf#view=FitH&navpanes=0');
    expect(document.activeElement).toBe(rowFor(2));
    await user.keyboard('j');
-   expect((await screen.findByTitle('Preview of Bonds.pdf')).getAttribute('src')).toBe('https://files.test/bonds.pdf#view=FitH');
+   expect((await screen.findByTitle('Preview of Bonds.pdf')).getAttribute('src')).toBe('https://files.test/bonds.pdf#view=FitH&navpanes=0');
    await user.keyboard('k');
    await screen.findByTitle('Preview of Atoms.pdf');
    await user.keyboard('{ArrowUp}');
