@@ -11,12 +11,13 @@ import useLibrary from '../../hooks/useLibrary';
 import useAsyncResource from '../../hooks/useAsyncResource';
 import { fetchProfile } from '../../services/accountService';
 import { fetchPlans } from '../../services/planService';
-import UsageLedger from '../../components/Dashboard/UsageLedger';
+import UsageStrip from '../../components/Dashboard/UsageStrip';
 import RecentlySaved from '../../components/Dashboard/RecentlySaved';
 import StorageByFolder from '../../components/Dashboard/StorageByFolder';
 import SetupChecklist from '../../components/Dashboard/SetupChecklist';
 import ResourceError from '../../components/Feedback/ResourceError';
 import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 
 const greetingForNow = () => {
   const hour = new Date().getHours();
@@ -61,19 +62,20 @@ const Dashboard = () => {
         <Button onClick={() => uploadInput.current?.click()} aria-busy={uploading} disabled={uploading || library.status !== 'ready'}>{uploading ? <Spinner aria-hidden="true" /> : <Upload aria-hidden="true" />}{uploading ? 'Uploading…' : 'Upload PDF'}</Button>
       </div>
 
-      <UsageLedger account={account} plans={plans.data} />
-
-      <div className="mt-8">
-        {library.status === 'error' ? <ResourceError title="Your files couldn’t load" onRetry={library.retry} />
-          : library.status === 'ready' && library.files.length === 0 ? (
-            <SetupChecklist fileCount={0} folderCount={library.folders.length} onUpload={() => uploadInput.current?.click()} />
-          ) : (
-            <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
-              <RecentlySaved library={library} />
-              <StorageByFolder library={library} />
-            </div>
-          )}
-      </div>
+      {/* A new account gets its next step and nothing else; quotas mean nothing yet. */}
+      {library.status === 'ready' && library.files.length === 0 ? (
+        <SetupChecklist uploading={uploading} onUpload={() => uploadInput.current?.click()} />
+      ) : (
+        <div className={cn('grid gap-8', library.status !== 'error' && 'lg:grid-cols-[minmax(0,1fr)_240px] xl:grid-cols-[minmax(0,1fr)_260px] xl:gap-10')}>
+          <div className="min-w-0 space-y-6">
+            {library.status === 'error'
+              ? <ResourceError title="Your files couldn’t load" onRetry={library.retry} />
+              : <RecentlySaved library={library} />}
+            <UsageStrip account={account} plans={plans.data} />
+          </div>
+          {library.status !== 'error' && <StorageByFolder library={library} />}
+        </div>
+      )}
     </div>
   );
 };

@@ -7,7 +7,7 @@ import SignupSuccess from './SignupSuccess';
 vi.mock('../../components/Auth/AuthLayout', () => ({ default: ({ children }) => <div>{children}</div> }));
 
 const show = (search = '') => render(<MemoryRouter initialEntries={[`/signup-success${search}`]}><SignupSuccess /></MemoryRouter>);
-const STORE = 'https://chromewebstore.google.com/detail/ccgechmifoecebnimnccgahnoklklilj';
+const STORE = 'https://chromewebstore.google.com/detail/clip-insights/ccgechmifoecebnimnccgahnoklklilj';
 
 beforeEach(() => { Object.defineProperty(navigator, 'share', { value: undefined, configurable: true }); });
 afterEach(() => vi.unstubAllGlobals());

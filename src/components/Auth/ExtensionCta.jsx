@@ -2,9 +2,9 @@ import { useState } from 'react';
 import PropTypes from 'prop-types';
 import { Check, Chrome, Copy, ExternalLink } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { STORE_URL } from '@/lib/onboarding';
 import { cn } from '@/lib/utils';
 
-const STORE_URL = 'https://chromewebstore.google.com/detail/ccgechmifoecebnimnccgahnoklklilj';
 const storeLink = campaign => `${STORE_URL}?utm_source=app.clipinsights.org&utm_medium=app&utm_campaign=${campaign}`;
 
 /**

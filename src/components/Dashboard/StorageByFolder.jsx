@@ -33,7 +33,7 @@ export default function StorageByFolder({ library }) {
                   <Link to={entry.to} className="min-w-0 truncate rounded-sm font-medium outline-none hover:text-primary hover:underline focus-visible:ring-3 focus-visible:ring-ring/50">{entry.name}</Link>
                   <span className="shrink-0 tabular-nums text-muted-foreground">{formatBytes(entry.size)} · {sharePercent(entry.size, total)}%</span>
                 </div>
-                <span aria-hidden="true" className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-muted">
+                <span aria-hidden="true" className="mt-1.5 block h-1 overflow-hidden rounded-full bg-muted">
                   <span className="measure block h-full rounded-full" style={{ width: `${share * 100}%`, background: entry.tone }} />
                 </span>
               </li>
@@ -54,8 +54,8 @@ export default function StorageByFolder({ library }) {
 function Panel({ children }) {
   return (
     <section aria-labelledby="space-title">
-      <h2 id="space-title" className="mb-2 text-sm font-semibold">Where your storage goes</h2>
-      <div className="rounded-xl bg-card p-4 ring-1 ring-foreground/10">{children}</div>
+      <h2 id="space-title" className="mb-2 flex min-h-11 items-center text-xs font-medium text-muted-foreground md:min-h-8">Where your storage goes</h2>
+      <div className="border-t pt-4">{children}</div>
     </section>
   );
 }
