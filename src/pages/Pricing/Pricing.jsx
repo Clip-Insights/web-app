@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useSearchParams } from 'react-router';
 import { readPlanSelection, withPlanSelection } from '../../utils/planSelection';
 import { annualSavingsPercent, planSavingsPercent } from '../../lib/pricing';
+import { formatTokens, formatVideoLength } from '../../lib/videoLength';
 import { toast } from 'sonner';
 import Notice from '../../components/Feedback/Notice';
 import ConfirmDeleteDialog from '../../components/Cards/ConfirmDeleteDialog';
@@ -44,7 +45,9 @@ const GROUPS = [
   ['AI help, per rolling 24 hours', [
     { label: 'Summaries + key points', value: plan => plan.daily_summaries, usage: 'summary' },
     { label: 'Chat messages', value: plan => plan.daily_chat_messages, usage: 'chat' },
-    { label: 'Video context per request', value: plan => plan.transcript_token_budget ? `${(plan.transcript_token_budget / 1000).toFixed(0)}k tokens` : 0 },
+    { label: 'Video length for AI help', value: plan => plan.transcript_token_budget
+      ? <>{formatVideoLength(plan.transcript_token_budget)}<span className="block text-xs font-normal text-muted-foreground">{formatTokens(plan.transcript_token_budget)}</span></>
+      : formatVideoLength(0) },
   ]],
   ['Library', [
     { label: 'Cloud storage for PDFs', value: plan => plan.storage_limit_mb ? formatStorage(plan.storage_limit_mb) : 0 },
@@ -56,7 +59,13 @@ const GROUPS = [
     { label: 'Screenshots per video', value: plan => plan.max_screenshots_per_video.toLocaleString() },
   ]],
 ];
-const ALL_ROWS = GROUPS.flatMap(([, rows]) => rows);
+// A card shows every limit. Only the extension's capture limits get a subheading,
+// because "per video" and "note length" need that context once the table is gone.
+const CAPTURE_GROUP = 'Capture in the extension';
+const CARD_GROUPS = [
+  [null, GROUPS.filter(([group]) => group !== CAPTURE_GROUP).flatMap(([, rows]) => rows)],
+  GROUPS.find(([group]) => group === CAPTURE_GROUP),
+];
 
 function priceFor(plan, purchase, cycle) {
   const isPaid = Number(plan.monthly_price_usd) > 0;
@@ -177,7 +186,7 @@ ComparisonTable.propTypes = {
 };
 
 /** Phones, and the review step: one plan per card, so nothing scrolls sideways. */
-function PlanCard({ plan, cycle, catalog, current, usage, rows, action, large = false }) {
+function PlanCard({ plan, cycle, catalog, current, usage, action, large = false }) {
   return (
     <div className={`rounded-xl p-5 ring-1 ring-foreground/10 ${current ? 'bg-secondary/50' : 'bg-card'} ${plan.slug === 'pro' ? 'shadow-[inset_0_2px_0_var(--primary)]' : ''}`}>
       <div className="flex items-start justify-between gap-3">
@@ -187,14 +196,19 @@ function PlanCard({ plan, cycle, catalog, current, usage, rows, action, large = 
         </div>
         <div className="shrink-0 text-right"><PriceTag plan={plan} purchase={catalog[plan.slug]} cycle={cycle} large={large} /></div>
       </div>
-      <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-xs">
-        {rows.map(row => (
-          <div key={row.label}>
-            <dt className="text-muted-foreground">{row.label}</dt>
-            <dd className="mt-0.5 text-sm font-medium tabular-nums">{shownValue(row.value(plan))}{row.usage && current && leftNow(usage, row.usage) && <span className="block text-xs font-normal text-muted-foreground">{leftNow(usage, row.usage)}</span>}</dd>
-          </div>
-        ))}
-      </dl>
+      {CARD_GROUPS.map(([group, rows]) => (
+        <div key={group ?? 'account'} className={group ? 'mt-4 border-t border-border pt-3' : 'mt-4'}>
+          {group && <h3 className="mb-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{group}</h3>}
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-xs">
+            {rows.map(row => (
+              <div key={row.label}>
+                <dt className="text-muted-foreground">{row.label}</dt>
+                <dd className="mt-0.5 text-sm font-medium tabular-nums">{shownValue(row.value(plan))}{row.usage && current && leftNow(usage, row.usage) && <span className="block text-xs font-normal text-muted-foreground">{leftNow(usage, row.usage)}</span>}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      ))}
       <div className="mt-5">{action(plan)}</div>
     </div>
   );
@@ -202,7 +216,7 @@ function PlanCard({ plan, cycle, catalog, current, usage, rows, action, large = 
 PlanCard.propTypes = {
   plan: PropTypes.shape({ slug: PropTypes.string, name: PropTypes.string, description: PropTypes.string }).isRequired,
   cycle: PropTypes.string.isRequired, catalog: PropTypes.object.isRequired, current: PropTypes.bool, usage: PropTypes.object,
-  rows: PropTypes.array.isRequired, action: PropTypes.func.isRequired, large: PropTypes.bool,
+  action: PropTypes.func.isRequired, large: PropTypes.bool,
 };
 
 function PlansAndBilling() {
@@ -405,11 +419,11 @@ function PlansAndBilling() {
         <>
           {selectedPlan ? (
             <div className="mx-auto w-full max-w-xl">
-              <PlanCard plan={selectedPlan} cycle={cycle} catalog={catalog} current={currentSlug === selectedPlan.slug} usage={usage} rows={ALL_ROWS} action={action} large />
+              <PlanCard plan={selectedPlan} cycle={cycle} catalog={catalog} current={currentSlug === selectedPlan.slug} usage={usage} action={action} large />
             </div>
           ) : isMobile ? (
             <div className="space-y-3">
-              {purchasable.map(plan => <PlanCard key={plan.slug} plan={plan} cycle={cycle} catalog={catalog} current={currentSlug === plan.slug} usage={usage} rows={ALL_ROWS.slice(0, 5)} action={action} />)}
+              {purchasable.map(plan => <PlanCard key={plan.slug} plan={plan} cycle={cycle} catalog={catalog} current={currentSlug === plan.slug} usage={usage} action={action} />)}
             </div>
           ) : (
             <ComparisonTable plans={purchasable} cycle={cycle} catalog={catalog} currentSlug={currentSlug} usage={usage} action={action} />

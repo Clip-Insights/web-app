@@ -276,6 +276,17 @@ describe('pricing catalogue', () => {
   expect(await screen.findByRole('button',{name:'Upgrade to Pro'})).toBeTruthy();
   expect(screen.queryByRole('table')).toBeNull();
  });
+ it.each([['a phone',375],['a desktop',1280]])('shows every limit on %s, with video length in plain language', async (_, width) => {
+  window.innerWidth=width;
+  render(<MemoryRouter><Pricing/></MemoryRouter>);
+  expect(await screen.findByText('For regular learning.')).toBeTruthy();
+  for (const label of ['Summaries + key points','Chat messages','Video length for AI help','Cloud storage for PDFs','Largest single file','Note length','Notes per video','Screenshots per video','Capture in the extension']) {
+   expect(screen.getByText(label)).toBeTruthy();
+  }
+  expect(screen.getByText('Videos up to about 1 h 20 min')).toBeTruthy();
+  expect(screen.getByText('16,000 tokens')).toBeTruthy();
+  expect(screen.queryByText(/16k tokens/)).toBeNull();
+ });
  it('shows a recoverable error rather than invented prices when plans fail', async () => {
   fetchPlans.mockRejectedValue(new Error('offline'));
   const log=vi.spyOn(console,'error').mockImplementation(()=>{});
