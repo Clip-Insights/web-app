@@ -89,10 +89,30 @@ describe('pricing catalogue', () => {
   fetchBillingCatalog.mockResolvedValue([{plan_slug:'pro',annual_price_usd:90,paddle_price_id_monthly:'pri_month'}]);
   render(<MemoryRouter><Pricing /></MemoryRouter>);
   expect(await screen.findByRole('button',{name:'Upgrade to Pro'})).toBeTruthy();
-  fireEvent.click(screen.getByRole('radio',{name:'Annual billing'}));
+  fireEvent.click(screen.getByRole('radio',{name:/^Annual billing/}));
   expect(screen.getByText(/Save 25%/)).toBeTruthy();
   expect(screen.getByRole('button',{name:'Coming soon'}).disabled).toBe(true);
   expect(screen.queryByText(/2 months free/)).toBeNull();
+ });
+ it('badges the annual option with the best saving across purchasable plans', async () => {
+  fetchPlans.mockResolvedValue([plan,{...plan,slug:'premium',name:'Premium',monthly_price_usd:12}]);
+  fetchBillingCatalog.mockResolvedValue([{plan_slug:'pro',annual_price_usd:48,paddle_price_id_annual:'pri_a'},{plan_slug:'premium',annual_price_usd:100,paddle_price_id_annual:'pri_b'}]);
+  render(<MemoryRouter><Pricing /></MemoryRouter>);
+  const annual=await screen.findByRole('radio',{name:'Annual billing, save up to 60%'});
+  expect(annual.textContent).toMatch(/Save up to 60%/);
+  expect(screen.getByRole('radio',{name:'Monthly billing'}).textContent).not.toMatch(/Save/);
+ });
+ it('hides the badge when the catalogue has no annual saving', async () => {
+  fetchBillingCatalog.mockResolvedValue([{plan_slug:'pro',annual_price_usd:120,paddle_price_id_annual:'pri_a'}]);
+  render(<MemoryRouter><Pricing /></MemoryRouter>);
+  expect((await screen.findByRole('radio',{name:'Annual billing'})).textContent).toBe('Annual');
+ });
+ it('does not repeat the review panel in a second line on a chosen plan', async () => {
+  fetchBillingCatalog.mockResolvedValue([{plan_slug:'pro',annual_price_usd:90,paddle_price_id_annual:'pri_year'}]);
+  render(<MemoryRouter initialEntries={['/pricing?plan=pro&billing=annual']}><Pricing/></MemoryRouter>);
+  await screen.findByRole('button',{name:'Continue to checkout'});
+  expect(screen.queryByText('Your selection is ready to review below.')).toBeNull();
+  expect(screen.getByRole('link',{name:'Compare all plans'})).toBeTruthy();
  });
  it('keeps purchase actions unavailable until billing metadata finishes loading', async () => {
   let finish;
@@ -130,7 +150,7 @@ describe('pricing catalogue', () => {
    account.plan.refresh=vi.fn(() => new Promise(resolve => {settle = resolve;}));
    fetchBillingCatalog.mockResolvedValue([{plan_slug:'pro',annual_price_usd:90,paddle_price_id_monthly:'pri_month'}]);
    render(<MemoryRouter><Pricing/></MemoryRouter>);
-   expect(await screen.findByRole('radio',{name:'Annual billing'})).toBeTruthy();
+   expect(await screen.findByRole('radio',{name:/^Annual billing/})).toBeTruthy();
    expect(account.plan.refresh).toHaveBeenCalledTimes(1);
    expect(screen.queryByRole('button',{name:'Upgrade to Pro'})).toBeNull();
    await act(async () => settle(true));

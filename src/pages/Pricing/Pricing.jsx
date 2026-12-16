@@ -3,6 +3,7 @@ import PropTypes from 'prop-types';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useSearchParams } from 'react-router';
 import { readPlanSelection, withPlanSelection } from '../../utils/planSelection';
+import { annualSavingsPercent, planSavingsPercent } from '../../lib/pricing';
 import { toast } from 'sonner';
 import Notice from '../../components/Feedback/Notice';
 import ConfirmDeleteDialog from '../../components/Cards/ConfirmDeleteDialog';
@@ -64,7 +65,7 @@ function priceFor(plan, purchase, cycle) {
   const showAnnual = Boolean(cycle === 'annual' && isPaid && annual);
   // Paid plans are purchasable only once the backend has synced them to Paddle.
   const purchasable = isPaid && Boolean(cycle === 'annual' ? purchase?.paddle_price_id_annual : purchase?.paddle_price_id_monthly);
-  const savings = annual > 0 && monthly > 0 ? Math.max(0, Math.round((1 - annual / (monthly * 12)) * 100)) : 0;
+  const savings = planSavingsPercent(monthly, annual);
   return { isPaid, annual, showAnnual, purchasable, savings, shown: showAnnual ? annual / 12 : monthly };
 }
 
@@ -338,6 +339,7 @@ function PlansAndBilling() {
   const selectedPlan = plans?.find(plan => plan.slug === selection?.plan && plan.slug !== 'guest');
   const purchasable = selectedPlan ? [selectedPlan] : plans?.filter((p) => p.slug !== 'guest') ?? [];
   const hasPurchases = Object.keys(catalog).length > 0;
+  const savings = annualSavingsPercent(purchasable, catalog);
   const currentPlan = plans?.find(p => p.slug === currentSlug);
   const action = (plan) => (
     <PlanAction
@@ -375,16 +377,16 @@ function PlansAndBilling() {
           // empty value it sends when the active option is clicked again.
           <ToggleGroup type="single" spacing={1} aria-label="Billing period" value={cycle} onValueChange={(value) => { if (value) setCycle(value); }} className="shrink-0 rounded-lg border bg-card p-0.5">
             {['monthly', 'annual'].map((option) => (
-              <ToggleGroupItem key={option} value={option} className="h-9 rounded-md px-4 text-sm font-medium text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-foreground data-[state=on]:text-background">
+              <ToggleGroupItem key={option} value={option} aria-label={option === 'annual' ? `Annual billing${savings ? `, save up to ${savings}%` : ''}` : 'Monthly billing'} className="group h-9 gap-2 rounded-md px-4 text-sm font-medium text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-foreground data-[state=on]:text-background">
                 {option === 'monthly' ? 'Monthly' : 'Annual'}
-                {option === 'annual' && <span className="sr-only">billing</span>}
+                {option === 'annual' && savings && <span aria-hidden="true" className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary group-data-[state=on]:bg-background/20 group-data-[state=on]:text-background">Save up to {savings}%</span>}
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
         )}
       </div>
 
-      {selectedPlan && <div className="mb-6 flex flex-wrap items-center justify-between gap-4 text-sm"><p className="text-muted-foreground">Your selection is ready to review below.</p><Link className="text-muted-foreground underline underline-offset-4" to={`/pricing?billing=${cycle}`}>Compare all plans</Link></div>}
+      {selectedPlan && <div className="mb-6 flex justify-end text-sm"><Link className="text-muted-foreground underline underline-offset-4" to={`/pricing?billing=${cycle}`}>Compare all plans</Link></div>}
       {selection && plans && !selectedPlan && <p role="status" className="mb-6 text-sm text-muted-foreground">That plan is no longer available. Choose from the current plans below.</p>}
 
       {error && (

@@ -8,6 +8,16 @@ export function readPlanSelection(search) {
   return { plan, billing: params.get('billing') === 'annual' ? 'annual' : 'monthly' };
 }
 
+// Names of the paid plans a visitor can choose on the marketing site. Copy only
+// names a plan from this list, so an unknown slug never produces a made-up name.
+const PAID_PLAN_NAMES = { pro: 'Pro', premium: 'Premium' };
+
+/** The selection with its display name, or null unless it is a known paid plan. */
+export function paidPlanSelection(selection) {
+  if (!selection || !Object.hasOwn(PAID_PLAN_NAMES, selection.plan)) return null;
+  return { ...selection, name: PAID_PLAN_NAMES[selection.plan] };
+}
+
 export function withPlanSelection(path, selection) {
   if (!selection) return path;
   return `${path}?${new URLSearchParams(selection)}`;

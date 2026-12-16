@@ -1,4 +1,4 @@
-import { readPlanSelection, withPlanSelection, planDestination, clearPendingPlanSelection, rememberPlanSelection } from "../../utils/planSelection";
+import { paidPlanSelection, readPlanSelection, withPlanSelection, planDestination, clearPendingPlanSelection, rememberPlanSelection } from "../../utils/planSelection";
 import { useEffect, useRef, useState } from "react";
 import Ink from '../../components/Brand/Ink';
 import { AuthSubmit } from '../../components/Auth/AuthActions';
@@ -15,6 +15,8 @@ const GOOGLE_FAILED = "Google sign-up didn’t work. Try again, or sign up with 
 
 const Signup = () => {
   const selection = readPlanSelection(useLocation().search);
+  // Only a known paid plan changes the copy; anything else reads as ordinary Free sign-up.
+  const paid = paidPlanSelection(selection);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
@@ -79,10 +81,14 @@ const Signup = () => {
   return (
     <AuthLayout headline={<>Turn the next video into <Ink>notes you’ll keep.</Ink></>}>
       <div className="mb-8">
-        <h1 className="text-3xl font-semibold tracking-tight">Create your <Ink>free account.</Ink></h1>
-        <p className="mt-3 text-sm leading-6 text-muted-foreground">Keep your study PDFs in one place and get AI summaries of the videos you learn from. The Free plan includes 100&nbsp;MB of storage and 5 AI summaries a day.</p>
+        <h1 className="text-4xl font-semibold tracking-[-.05em] sm:text-5xl">{paid ? <>Create your account <Ink>for {paid.name}.</Ink></> : <>Create your <Ink>free account.</Ink></>}</h1>
+        <p className="mt-3 text-sm leading-6 text-muted-foreground">
+          {paid
+            ? <>Keep your study PDFs in one place and get AI summaries of the videos you learn from. You’ll pick up {paid.name} with {paid.billing} billing right after this step and see the total before you pay. Nothing is charged until you confirm.</>
+            : <>Keep your study PDFs in one place and get AI summaries of the videos you learn from. The Free plan includes 100&nbsp;MB of storage and 5 AI summaries a day.</>}
+        </p>
       </div>
-      {selection && <p className="mb-6 rounded-lg border bg-background p-4 text-sm text-muted-foreground">Your selected plan and {selection.billing} billing will be kept while you sign in. You can review the total before payment.</p>}
+      {paid && <p className="mb-6 rounded-lg border bg-background p-4 text-sm text-muted-foreground">Your selected plan and {paid.billing} billing will be kept while you create your account. You can review the total before payment.</p>}
       {errors.form && <div className="mb-6"><Notice tone="error">{errors.form}</Notice></div>}
       <GoogleAuthButton text="signup_with" divider="or sign up with email" onSuccess={handleGoogleSignup} onError={() => setErrors({ form: GOOGLE_FAILED })} />
       <form onSubmit={handleSignup} aria-label="Create account" noValidate>
@@ -90,7 +96,7 @@ const Signup = () => {
           <AuthField ref={emailInput} label="Email address" id="email" type="email" autoComplete="email" placeholder="you@example.com" error={errors.email} value={email} onChange={(e) => { setEmail(e.target.value); clear('email'); }} />
           <AuthField ref={passwordInput} label="Password" id="password" type="password" autoComplete="new-password" placeholder="Create a password" hint={errors.password ? undefined : PASSWORD_HINT} error={errors.password} value={password} onChange={(e) => { setPassword(e.target.value); clear('password'); }} />
           <AuthField label="Name (optional)" id="name" required={false} autoComplete="name" placeholder="What should we call you?" value={name} onChange={(e) => setName(e.target.value)} />
-          <AuthSubmit busy={loading}>{loading ? 'Creating account…' : 'Create free account'}</AuthSubmit>
+          <AuthSubmit busy={loading}>{loading ? 'Creating account…' : paid ? 'Create account and continue' : 'Create free account'}</AuthSubmit>
         </fieldset>
       </form>
       <p className="mt-4 text-xs leading-5 text-muted-foreground">By creating an account, you agree to our <a href="https://clipinsights.org/terms" className="rounded-sm underline underline-offset-2 hover:text-foreground focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring">Terms</a> and <a href="https://clipinsights.org/privacy" className="rounded-sm underline underline-offset-2 hover:text-foreground focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring">Privacy Policy</a>.</p>

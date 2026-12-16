@@ -16,7 +16,7 @@ vi.mock('@react-oauth/google', () => {
 });
 
 const rejection = (message, status, fieldErrors = {}) => Object.assign(new Error(message), { status, fieldErrors });
-const show = () => render(<MemoryRouter initialEntries={['/signup']}><Routes><Route path="/signup" element={<Signup />} /><Route path="/signup-success" element={<h1>Check your inbox.</h1>} /></Routes></MemoryRouter>);
+const show = (entry = '/signup') => render(<MemoryRouter initialEntries={[entry]}><Routes><Route path="/signup" element={<Signup />} /><Route path="/signup-success" element={<h1>Check your inbox.</h1>} /></Routes></MemoryRouter>);
 
 beforeEach(() => { vi.resetAllMocks(); signUp.mockResolvedValue({ msg: 'ok' }); vi.spyOn(console, 'error').mockImplementation(() => {}); });
 afterEach(() => vi.restoreAllMocks());
@@ -33,6 +33,22 @@ describe('sign-up form', () => {
     expect(name.required).toBe(false);
     expect(name.getAttribute('autocomplete')).toBe('name');
     expect(screen.getByLabelText('Password').getAttribute('autocomplete')).toBe('new-password');
+    expect(screen.getByRole('button', { name: 'Create free account' })).toBeTruthy();
+  });
+
+  it('tailors the heading, plan copy and submit button for a valid paid plan and falls back for unknown slugs', () => {
+    const { unmount } = show('/signup?plan=pro&billing=annual');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Create your account for Pro.');
+    expect(screen.getByText(/You’ll pick up Pro with annual billing right after this step and see the total before you pay\. Nothing is charged until you confirm\./)).toBeTruthy();
+    expect(screen.getByText(/Your selected plan and annual billing will be kept while you create your account\./)).toBeTruthy();
+    expect(screen.queryByText(/The Free plan includes/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Create account and continue' })).toBeTruthy();
+    unmount();
+
+    show('/signup?plan=unknown-tier&billing=annual');
+    expect(screen.getByRole('heading', { level: 1, name: 'Create your free account.' })).toBeTruthy();
+    expect(screen.getByText(/100 MB of storage and 5 AI summaries a day/)).toBeTruthy();
+    expect(screen.queryByText(/will be kept while/)).toBeNull();
     expect(screen.getByRole('button', { name: 'Create free account' })).toBeTruthy();
   });
 
