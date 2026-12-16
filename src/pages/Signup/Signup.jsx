@@ -1,6 +1,7 @@
 import { paidPlanSelection, readPlanSelection, withPlanSelection, planDestination, clearPendingPlanSelection, rememberPlanSelection } from "../../utils/planSelection";
 import { useEffect, useRef, useState } from "react";
 import Ink from '../../components/Brand/Ink';
+import useDocumentTitle from '../../hooks/useDocumentTitle';
 import { AuthSubmit } from '../../components/Auth/AuthActions';
 import { Link, Navigate, useLocation, useNavigate } from "react-router";
 import AuthLayout from "../../components/Auth/AuthLayout";
@@ -17,6 +18,7 @@ const Signup = () => {
   const selection = readPlanSelection(useLocation().search);
   // Only a known paid plan changes the copy; anything else reads as ordinary Free sign-up.
   const paid = paidPlanSelection(selection);
+  useDocumentTitle(paid ? `Sign up for ${paid.name}` : '');
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");

@@ -29,7 +29,7 @@ describe('authentication with a selected plan',()=>{
   render(routes('/signup?plan=premium&billing=annual'));
   fireEvent.click(screen.getByRole('link',{name:'Sign in'}));
   expect(await screen.findByRole('heading',{name:'Welcome back.'})).toBeTruthy();
-  expect(screen.getByRole('link',{name:'Create a free account'}).getAttribute('href')).toBe('/signup?plan=premium&billing=annual');
+  expect(screen.getByRole('link',{name:'Create an account'}).getAttribute('href')).toBe('/signup?plan=premium&billing=annual');
  });
  it('returns email login to the selected plan rather than the dashboard',async()=>{
   render(routes('/login?plan=pro&billing=annual'));
@@ -66,7 +66,7 @@ describe('authentication with a selected plan',()=>{
   await act(async()=>{await Promise.resolve();});
   await act(async()=>{await vi.advanceTimersByTimeAsync(3000);});
   expect(screen.getByRole('heading',{name:'Welcome back.'})).toBeTruthy();
-  expect(screen.getByRole('link',{name:'Create a free account'}).getAttribute('href')).toBe('/signup?plan=pro&billing=annual');
+  expect(screen.getByRole('link',{name:'Create an account'}).getAttribute('href')).toBe('/signup?plan=pro&billing=annual');
  });
  it('names a paid plan and its billing period on sign-up',()=>{
   render(routes('/signup?plan=pro&billing=annual'));
@@ -75,6 +75,7 @@ describe('authentication with a selected plan',()=>{
   expect(screen.queryByText(/will be kept while/)).toBeNull();
   expect(screen.queryByText(/Free plan includes/)).toBeNull();
   expect(screen.getByRole('button',{name:'Create account and continue'})).toBeTruthy();
+  expect(document.title).toBe('Sign up for Pro | Clip Insights');
  });
  it('falls back to the ordinary Free sign-up for an unknown or free plan slug',()=>{
   for (const entry of ['/signup?plan=platinum&billing=annual','/signup?plan=constructor','/signup?plan=free']) {
@@ -88,7 +89,7 @@ describe('authentication with a selected plan',()=>{
  });
  it('tells a returning learner which plan and billing period sign-in continues with',()=>{
   render(routes('/login?plan=premium&billing=monthly'));
-  expect(screen.getByText('Sign in to continue with Premium · Monthly.')).toBeTruthy();
+  expect(screen.getByText('Sign in to continue with Premium · Monthly. You’ll see the total before you pay.')).toBeTruthy();
   expect(screen.queryByText('Your library is where you left it.')).toBeNull();
  });
  it('keeps the ordinary sign-in line for an unknown plan slug',()=>{
