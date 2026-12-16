@@ -34,7 +34,7 @@ Use the following commands from the repository root.
 
 Vitest uses `vitest.config.js` and `src/test/setup.js`. The `*.test.js` and `*.test.jsx` files are colocated under `src`. Main review paths include `src/context/AuthContext.test.jsx`, `src/services/authService.test.js`, `src/pages/Login/PlanFlow.test.jsx`, `src/pages/Signup/Signup.test.jsx`, `src/pages/Pricing/Pricing.test.jsx`, `src/services/paddle.test.js`, `src/services/fileService.test.js`, `src/pages/Files/Files.test.jsx`, `src/pages/Folders/Folders.test.jsx` and `src/context/AccountUsageContext.test.jsx`.
 
-`prek.toml` runs conflict-marker, private-key and 1 MB added-file checks plus staged JS/JSX ESLint at pre-commit. Pre-push runs `./scripts/verify`. Install hooks with `prek install`. Run stages with `prek run --all-files` and `prek run --all-files --stage pre-push`. These local hooks are not hosted merge gates. Actions are disabled and `main` has no protection, so PRs currently have no enforced automated checks.
+`prek.toml` runs conflict-marker, private-key and 1 MB added-file checks plus staged JS/JSX ESLint at pre-commit. Pre-push runs `./scripts/verify`. Install hooks with `prek install`. Run stages with `prek run --all-files` and `prek run --all-files --stage pre-push`. These local hooks complement the hosted CI workflow in `.github/workflows/verify.yml`, which requires Actions and branch protection to be enabled in repository settings before it acts as a merge gate.
 
 ## Measured baseline · 17 December 2026
 
@@ -44,7 +44,17 @@ A clean install took 3.96 s. ESLint passed in 1.81 s and the production build in
 
 The default suite passed 191 tests in 6.44 s on the first run. A repeat during concurrent verification passed 190 and failed one in 6.31 s. [MainLayout.test.jsx](../src/layouts/MainLayout.test.jsx#L50) timed out waiting for the lazy workspace loading state to disappear. Three subsequent runs of `npm test -- --maxWorkers=2` each passed all 191 tests across 28 files in 20.06–20.33 s with no skips. The cause was loading synchronization and has since been fixed; see [Running the checks](#running-the-checks).
 
-GitHub Actions must be enabled by an authorized operator before the proposed workflow can run. GitHub returned no combined commit status on the inspected main tip. [Vercel supports Node 22.x](https://vercel.com/docs/functions/runtimes/node-js/node-js-versions) with managed patch updates. Confirm the actual project runtime in deployment logs.
+## CI
+
+`.github/workflows/verify.yml` defines the `web-app-verify` job on `ubuntu-24.04` (20-minute timeout) triggered on `pull_request` to `main`, `push` to `main`, `merge_group`, and `workflow_dispatch`. It runs `./scripts/bootstrap --no-hooks` and `./scripts/verify` with `permissions: contents: read` and no secrets exposed to PR code.
+
+If CI fails, reproduce the failing group locally using the printed command:
+
+```bash
+./scripts/verify --only <group>
+```
+
+GitHub Actions must be enabled by an authorized operator before the workflow runs on GitHub. GitHub returned no combined commit status on the inspected main tip. [Vercel supports Node 22.x](https://vercel.com/docs/functions/runtimes/node-js/node-js-versions) with managed patch updates. Confirm the actual project runtime in deployment logs.
 
 ## Compatibility and review
 
