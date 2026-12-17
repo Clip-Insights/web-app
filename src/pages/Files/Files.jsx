@@ -409,6 +409,7 @@ export default function Files() {
                     onPreviousFile={previousFile ? () => openFile(previousFile) : undefined}
                     onNextFile={nextFile ? () => openFile(nextFile) : undefined}
                     file={openedFile} folder={isUnfiled(openedFile) ? null : library.folderById(openedFile.folder_id)}
+                    onRefreshFile={library.refresh}
                     downloading={downloading} onDownload={() => download(openedFile)} onClose={closeFile}
                     onRename={() => setDialog({ type: 'rename', id: openedFile.id })}
                     onMove={() => { setMoveError(''); setDialog({ type: 'move', ids: [openedFile.id] }); }}

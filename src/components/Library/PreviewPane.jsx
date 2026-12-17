@@ -61,11 +61,38 @@ function Frame({ file }) {
 }
 Frame.propTypes = { file: PropTypes.object.isRequired };
 
-function FilePreview({ file, renderMore }) {
-  const [basicViewer, setBasicViewer] = useState(false);
-  const showBasicViewer = useCallback(() => setBasicViewer(true), []);
+const UNAVAILABLE_PDF_STATUSES = new Set([401, 403, 404, 410]);
 
-  if (!basicViewer) return <PdfReader url={file.path} onError={showBasicViewer} renderMore={renderMore} />;
+function FilePreview({ file, renderMore, onRefreshFile }) {
+  const [viewer, setViewer] = useState('reader');
+  const [retrying, setRetrying] = useState(false);
+  const handleReaderError = useCallback((error) => {
+    setViewer(current => current === 'unavailable' || UNAVAILABLE_PDF_STATUSES.has(error?.status) ? 'unavailable' : 'basic');
+  }, []);
+
+  const retryReader = async () => {
+    setRetrying(true);
+    try {
+      await onRefreshFile?.();
+      setViewer('reader');
+    } finally {
+      setRetrying(false);
+    }
+  };
+
+  if (viewer === 'reader') return <PdfReader url={file.path} onError={handleReaderError} renderMore={renderMore} />;
+
+  if (viewer === 'unavailable') return (
+    <>
+      {renderMore && <div className="flex justify-end border-y bg-card px-1">{renderMore({})}</div>}
+      <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 border-t bg-muted/40 p-6 text-center">
+        <FileText aria-hidden="true" className="size-8 text-muted-foreground" strokeWidth={1.5} />
+        <p role="status" className="max-w-xs text-sm">This file couldn’t be opened. It may have been removed, or the link has expired.</p>
+        <Button variant="outline" onClick={retryReader} disabled={retrying} className="[@media(pointer:coarse)]:min-h-11">{retrying ? 'Checking file…' : 'Try again'}</Button>
+      </div>
+    </>
+  );
+
   return (
     <>
       <div className="flex items-center justify-between border-t px-4">
@@ -76,10 +103,10 @@ function FilePreview({ file, renderMore }) {
     </>
   );
 }
-FilePreview.propTypes = { file: PropTypes.object.isRequired, renderMore: PropTypes.func };
+FilePreview.propTypes = { file: PropTypes.object.isRequired, renderMore: PropTypes.func, onRefreshFile: PropTypes.func };
 
 export default function PreviewPane({
-  file, folder, mobile = false, downloading = false, onClose, onDownload, onRename, onMove, onDelete, onPreviousFile, onNextFile, pinned = false, onTogglePin,
+  file, folder, mobile = false, downloading = false, onClose, onDownload, onRename, onMove, onDelete, onPreviousFile, onNextFile, onRefreshFile, pinned = false, onTogglePin,
 }) {
   const renderMore = ({ originalColors = false, toggleColors, colorsAvailable = false }) => (
     <DropdownMenu modal={false}>
@@ -138,7 +165,7 @@ export default function PreviewPane({
           </div>
         </div>
       )}
-      <FilePreview key={`${file.id}:${file.path}`} file={file} renderMore={mobile ? renderMore : undefined} />
+      <FilePreview key={`${file.id}:${file.path}`} file={file} renderMore={mobile ? renderMore : undefined} onRefreshFile={onRefreshFile} />
     </>
   );
 
@@ -163,7 +190,7 @@ PreviewPane.propTypes = {
   file: PropTypes.shape({ id: PropTypes.oneOfType([PropTypes.number, PropTypes.string]).isRequired, name: PropTypes.string.isRequired, path: PropTypes.string, size: PropTypes.number, created_date: PropTypes.string }).isRequired,
   folder: PropTypes.shape({ name: PropTypes.string, tone: PropTypes.string }),
   mobile: PropTypes.bool, downloading: PropTypes.bool,
-  onPreviousFile: PropTypes.func, onNextFile: PropTypes.func,
+  onPreviousFile: PropTypes.func, onNextFile: PropTypes.func, onRefreshFile: PropTypes.func,
   pinned: PropTypes.bool, onTogglePin: PropTypes.func,
   onClose: PropTypes.func.isRequired, onDownload: PropTypes.func.isRequired, onRename: PropTypes.func.isRequired, onMove: PropTypes.func.isRequired, onDelete: PropTypes.func.isRequired,
 };

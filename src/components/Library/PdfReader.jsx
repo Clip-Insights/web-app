@@ -46,8 +46,8 @@ function PdfPage({ pdf, number, width, ratio, originalColors, onError }) {
         renderTask = page.render({ canvas: surface, viewport, transform: [pixels, 0, 0, pixels, 0, 0] });
         await renderTask.promise;
         if (active) setPaintedWidth(width);
-      } catch {
-        if (active) onError();
+      } catch (error) {
+        if (active) onError(error);
       }
     }
 
@@ -115,8 +115,8 @@ export default function PdfReader({ url, onError, renderMore }) {
         if (!active) return;
         const viewport = firstPage.getViewport({ scale: 1 });
         setDocument({ pdf, ratio: viewport.width / viewport.height });
-      } catch {
-        if (active) onError();
+      } catch (error) {
+        if (active) onError(error);
       }
     }
 
