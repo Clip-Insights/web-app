@@ -24,8 +24,8 @@ const RECENT = 5;
 const filter = (value, search, keywords) => defaultFilter(value.replace(/^\S+\s/, ''), search, keywords);
 
 /**
- * Jump to any page, folder or file by name. Files open their PDF in a new tab,
- * as they do from the file list.
+ * Jump to any page, folder or file by name. A file opens in the library, as a
+ * click on its name does.
  */
 export default function CommandPalette({ open, onOpenChange }) {
   const navigate = useNavigate();
@@ -62,11 +62,10 @@ export default function CommandPalette({ open, onOpenChange }) {
               {files.length > 0 && (
                 <CommandGroup heading={search.trim() ? 'Files' : 'Recent files'}>
                   {files.map(file => (
-                    <CommandItem key={file.id} value={`file-${file.id} ${file.name}`} keywords={[folderName(file) ?? '']} onSelect={() => run(() => window.open(file.path, '_blank', 'noopener'))}>
+                    <CommandItem key={file.id} value={`file-${file.id} ${file.name}`} keywords={[folderName(file) ?? '']} onSelect={() => run(() => navigate(`/files?file=${encodeURIComponent(file.id)}`))}>
                       <FileText aria-hidden="true" />
                       <span className="min-w-0 flex-1 truncate">{fileTitle(file.name)}</span>
                       <span className="shrink-0 text-xs text-muted-foreground">{folderName(file) ?? 'Not in a folder'}</span>
-                      <span className="sr-only">(opens in a new tab)</span>
                     </CommandItem>
                   ))}
                 </CommandGroup>

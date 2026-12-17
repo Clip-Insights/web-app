@@ -25,6 +25,7 @@ import Notice from '../../components/Feedback/Notice';
 import { FileListSkeleton } from '../../components/Loading/Skeletons';
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
+import { TooltipProvider } from '@/components/ui/tooltip';
 import { UNFILED, fileTitle, isUnfiled, namedFiles, sameId, visibleFiles, withExtension } from '@/lib/library';
 import { cn } from '@/lib/utils';
 
@@ -180,7 +181,6 @@ export default function Files() {
   const targets = (file) => (selection.selected.length ? selection.selected : file ? [file.id] : []);
   const actionsFor = (file) => [
     { label: 'Rename', onClick: () => setEditingId(file.id) },
-    // On touch the title link fills most of the row, so the menu is the sure way in.
     { label: split ? 'Preview' : 'Details', onClick: () => openFile(file) },
     { label: 'Move to folder', onClick: () => { setMoveError(''); setDialog({ type: 'move', ids: [file.id] }); } },
     { label: 'Delete', destructive: true, onClick: () => setDialog({ type: 'delete', ids: [file.id] }) },
@@ -212,7 +212,7 @@ export default function Files() {
 
   const onKeyDown = (event) => {
     if (dialog || editingId != null || event.metaKey || event.ctrlKey || event.altKey) return;
-    if (!event.currentTarget.contains(event.target) || event.target.closest('input, textarea, select, [role=menu], [role=dialog]')) return;
+    if (!event.currentTarget.contains(event.target) || event.target.closest('input, textarea, select, [contenteditable]:not([contenteditable=false]), [role=menu], [role=dialog]')) return;
     const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
     const step = (delta) => {
       event.preventDefault();
@@ -232,6 +232,7 @@ export default function Files() {
     else if (!current) return;
     else if (key === 'x') { event.preventDefault(); selection.select(current.id, { shiftKey: false }); }
     else if ((key === 'Enter' || key === ' ') && event.target.tagName === 'TR') { event.preventDefault(); openFile(current); }
+    else if (key === 'o') { event.preventDefault(); window.open(current.path, '_blank', 'noopener'); }
     else if (key === 'e') { event.preventDefault(); setEditingId(current.id); }
     else if (key === 'm') { event.preventDefault(); setMoveError(''); setDialog({ type: 'move', ids: targets(current) }); }
     else if (key === 'Delete' || key === 'Backspace') { event.preventDefault(); setDialog({ type: 'delete', ids: targets(current) }); }
@@ -339,25 +340,28 @@ export default function Files() {
             ) : (
               <div className="flex items-start gap-5">
                 <div className="min-w-0 flex-1">
-                  <LibraryTable
-                    label={heading} showFolder={view == null} files={rows} folderById={library.folderById} sort={sort} onSort={setSort}
-                    selected={selection.selected} onToggle={selection.select} busy={busy}
-                    onToggleAll={() => (selection.selected.length === rows.length ? selection.clear() : selection.setIds(rows.map(file => file.id)))}
-                    cursor={Math.min(cursor, rows.length - 1)} onCursor={(index) => { setFocusCursor(false); setCursor(index); }} focusCursor={focusCursor} openId={openedFile?.id}
-                    editingId={editingId} onRenameCancel={() => setEditingId(null)}
-                    onRenameSubmit={async (file, value) => { await library.rename(file.id, withExtension(value, file.name)); setEditingId(null); }}
-                    onOpen={openFile}
-                    actionsFor={actionsFor}
-                    onDragStart={(file) => (selection.selected.includes(file.id) ? selection.selected : [file.id])}
-                  />
+                  <TooltipProvider delayDuration={300}>
+                    <LibraryTable
+                      label={heading} showFolder={view == null} files={rows} folderById={library.folderById} sort={sort} onSort={setSort}
+                      selected={selection.selected} onToggle={selection.select} busy={busy}
+                      onToggleAll={() => (selection.selected.length === rows.length ? selection.clear() : selection.setIds(rows.map(file => file.id)))}
+                      cursor={Math.min(cursor, rows.length - 1)} onCursor={(index) => { setFocusCursor(false); setCursor(index); }} focusCursor={focusCursor} openId={openedFile?.id}
+                      editingId={editingId} onRenameCancel={() => setEditingId(null)}
+                      onRenameSubmit={async (file, value) => { await library.rename(file.id, withExtension(value, file.name)); setEditingId(null); }}
+                      onOpen={openFile}
+                      actionsFor={actionsFor}
+                      onDragStart={(file) => (selection.selected.includes(file.id) ? selection.selected : [file.id])}
+                    />
+                  </TooltipProvider>
                   <p className="mt-3 hidden text-xs text-muted-foreground sm:block">
-                    <Kbd>J</Kbd> <Kbd>K</Kbd> move · <Kbd>Space</Kbd> preview · <Kbd>X</Kbd> select · <Kbd>E</Kbd> rename · <Kbd>M</Kbd> move to folder <span className="hidden md:inline">· drag files onto a folder in the sidebar </span>· <Button variant="link" className="h-auto p-0 text-xs" onClick={() => setDialog({ type: 'shortcuts' })}><Keyboard aria-hidden="true" />All shortcuts</Button>
+                    <Kbd>J</Kbd> <Kbd>K</Kbd> move · <Kbd>Space</Kbd> preview · <Kbd>X</Kbd> select · <Kbd>E</Kbd> rename · <Kbd>O</Kbd> new tab · <Kbd>M</Kbd> move to folder <span className="hidden md:inline">· drag files onto a folder in the sidebar </span>· <Button variant="link" className="h-auto p-0 text-xs" onClick={() => setDialog({ type: 'shortcuts' })}><Keyboard aria-hidden="true" />All shortcuts</Button>
                   </p>
                 </div>
                 {openedFile && (split ? (
                   <PreviewPane
                     file={openedFile} folder={isUnfiled(openedFile) ? null : library.folderById(openedFile.folder_id)}
                     downloading={downloading} onDownload={() => download(openedFile)} onClose={closeFile}
+                    onRename={() => setDialog({ type: 'rename', id: openedFile.id })}
                     onMove={() => { setMoveError(''); setDialog({ type: 'move', ids: [openedFile.id] }); }}
                     onDelete={() => setDialog({ type: 'delete', ids: [openedFile.id] })}
                   />

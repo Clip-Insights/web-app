@@ -420,14 +420,90 @@ describe('file preview',()=>{
    expect(screen.getByRole('table')).toBeTruthy();
   });
 
-  it('leaves the title link and the checkbox alone',async()=>{
-   const user=userEvent.setup();
+  it('opens the file in the app from a plain click on its title, and does not follow the link',async()=>{
    open();
    await ready();
    const link=screen.getByRole('link',{name:'Atoms'});
+   expect(link.getAttribute('href')).toBe('https://files.test/atoms.pdf');
    expect(link.getAttribute('target')).toBe('_blank');
-   link.addEventListener('click',event=>event.preventDefault());
-   await user.click(link);
+   expect(fireEvent.click(link)).toBe(false);
+   expect(await screen.findByTitle('Preview of Atoms.pdf')).toBeTruthy();
+   expect(router.location.search).toBe('?file=2');
+   expect(rowFor(2).getAttribute('aria-current')).toBe('true');
+   expect(rowFor(1).getAttribute('aria-current')).toBeNull();
+  });
+
+  it.each([{ctrlKey:true},{metaKey:true},{shiftKey:true}])('leaves a modified click on the title to the browser (%o)',async(modifier)=>{
+   open();
+   await ready();
+   const link=screen.getByRole('link',{name:'Atoms'});
+   let prevented;
+   // React's handler runs first at the root; this sees what it left, then stops jsdom from navigating.
+   document.addEventListener('click',event=>{ prevented=event.defaultPrevented; event.preventDefault(); },{once:true});
+   fireEvent.click(link,modifier);
+   expect(prevented).toBe(false);
+   expect(frame()).toBeNull();
+   expect(router.location.search).toBe('');
+  });
+
+  it('has an explicit new-tab link on every row that opens nothing in the app',async()=>{
+   const user=userEvent.setup();
+   open();
+   await ready();
+   const out=screen.getByRole('link',{name:'Open Atoms.pdf in a new tab'});
+   expect(out.getAttribute('href')).toBe('https://files.test/atoms.pdf');
+   expect(out.getAttribute('target')).toBe('_blank');
+   expect(out.getAttribute('rel')).toBe('noopener noreferrer');
+   out.addEventListener('click',event=>event.preventDefault());
+   await user.click(out);
+   expect(frame()).toBeNull();
+   expect(router.location.search).toBe('');
+  });
+
+  it('opens the cursor file in a new tab with o, but not while typing',async()=>{
+   const user=userEvent.setup();
+   const openTab=vi.spyOn(window,'open').mockImplementation(()=>null);
+   open();
+   await ready();
+   await user.type(screen.getByLabelText('Filter files by name'),'o');
+   expect(openTab).not.toHaveBeenCalled();
+   await user.clear(screen.getByLabelText('Filter files by name'));
+   act(()=>rowFor(2).focus());
+   await user.keyboard('o');
+   expect(openTab).toHaveBeenCalledWith('https://files.test/atoms.pdf','_blank','noopener');
+   expect(frame()).toBeNull();
+   openTab.mockRestore();
+  });
+
+  it('marks only the open file as the active row',async()=>{
+   const user=userEvent.setup();
+   open('/files?file=1');
+   await screen.findByTitle('Preview of Waves.pdf');
+   expect(rowFor(1).getAttribute('aria-current')).toBe('true');
+   expect(rowFor(1).className).toContain('inset_2px_0_0_var(--primary)');
+   expect(rowFor(2).className).not.toContain('inset_2px_0_0_var(--primary)');
+   await user.click(cell(3));
+   await screen.findByTitle('Preview of Bonds.pdf');
+   expect(rowFor(1).getAttribute('aria-current')).toBeNull();
+   expect(rowFor(3).getAttribute('aria-current')).toBe('true');
+  });
+
+  it('renames the open file from the pane',async()=>{
+   const user=userEvent.setup();
+   open('/files?file=2');
+   const pane=await screen.findByRole('complementary',{name:'Atoms'});
+   await user.click(within(pane).getByRole('button',{name:'Rename'}));
+   const input=await screen.findByLabelText('File name');
+   expect(input.value).toBe('Atoms');
+   await user.clear(input);
+   await user.type(input,'Atomic structure{Enter}');
+   await waitFor(()=>expect(mutations('patch')).toEqual([expect.objectContaining({data:{file_id:2,new_name:'Atomic structure.pdf'}})]));
+  });
+
+  it('leaves the checkbox alone',async()=>{
+   const user=userEvent.setup();
+   open();
+   await ready();
    await user.click(screen.getByLabelText('Select Atoms.pdf'));
    expect(frame()).toBeNull();
    expect(router.location.search).toBe('');
@@ -611,6 +687,16 @@ describe('file preview',()=>{
    await user.click(cell(2));
    const sheet=await screen.findByRole('dialog',{name:'Atoms'});
    expect(within(sheet).getByRole('link',{name:/Open PDF/}).getAttribute('href')).toBe('https://files.test/atoms.pdf');
+   expect(frame()).toBeNull();
+   expect(router.location.search).toBe('?file=2');
+  });
+
+  it('opens the details sheet from a plain click on the title',async()=>{
+   const user=userEvent.setup();
+   open();
+   await ready();
+   await user.click(screen.getByRole('link',{name:'Atoms'}));
+   expect(await screen.findByRole('dialog',{name:'Atoms'})).toBeTruthy();
    expect(frame()).toBeNull();
    expect(router.location.search).toBe('?file=2');
   });

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
-import { ArrowDown, ArrowUp } from 'lucide-react';
+import { ArrowDown, ArrowUp, ExternalLink } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import FileTypeIcon from '../Cards/FileTypeIcon';
 import CardActions from '../Cards/CardActions';
 import SelectionCheckbox from '../Cards/SelectionCheckbox';
@@ -73,6 +75,13 @@ export default function LibraryTable({
     return () => window.removeEventListener('pointerdown', clearKeyboard, true);
   }, [keyboardActive]);
   const allChecked = files.length > 0 && selected.length === files.length;
+  // A plain click opens the file in the app. Modified clicks keep the browser's new-tab behaviour.
+  const openHere = (event, file, index) => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    onCursor(index);
+    onOpen(file);
+  };
 
   return (
     <div className="@container overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10">
@@ -104,6 +113,7 @@ export default function LibraryTable({
                 </th>
               );
             })}
+            <th scope="col" className="w-10 [@media(pointer:coarse)]:w-11"><span className="sr-only">Open in a new tab</span></th>
             <th scope="col" className="w-12"><span className="sr-only">Actions</span></th>
           </tr>
         </thead>
@@ -141,7 +151,15 @@ export default function LibraryTable({
                   onOpen(file);
                 }}
                 onDoubleClick={(event) => { if (!event.target.closest('a, button, input')) actionsFor(file)[0].onClick(); }}
-                className={cn('library-row group h-14 border-b outline-none last:border-b-0 hover:bg-muted/40 focus-visible:bg-muted/60 focus-visible:shadow-[inset_2px_0_0_var(--primary)] sm:h-12', showCursor && 'shadow-[inset_2px_0_0_var(--primary)]', open && 'bg-muted/60', checked && 'bg-secondary/60 hover:bg-secondary/70')}
+                className={cn(
+                  'library-row group h-14 border-b outline-none last:border-b-0 sm:h-12',
+                  // The keyboard cursor is an outline and the open file a left bar with a tint, so the two read apart (and apart from hover).
+                  showCursor && 'outline-2 -outline-offset-2 outline-ring',
+                  !open && (showCursor ? 'bg-muted/60' : 'hover:bg-muted/40'),
+                  open && 'shadow-[inset_2px_0_0_var(--primary)]',
+                  open && 'bg-[color-mix(in_srgb,var(--primary)_9%,transparent)] hover:bg-[color-mix(in_srgb,var(--primary)_13%,transparent)]',
+                  checked && !open && 'bg-secondary/60 hover:bg-secondary/70',
+                )}
               >
                 <td className="p-0 pl-0.5"><SelectionCheckbox label={`Select ${file.name}`} checked={checked} disabled={busy} onClick={(event) => onToggle(file.id, event)} /></td>
                 <td className="min-w-0 px-2">
@@ -149,7 +167,7 @@ export default function LibraryTable({
                     <div className="flex min-w-0 items-center gap-3">
                       <FileTypeIcon name={file.name} size="sm" />
                       <div className="file-row-body min-w-0">
-                        <a href={file.path} target="_blank" rel="noopener noreferrer" title={file.name} className="file-row-link block truncate rounded-xs font-medium outline-none hover:text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring">{fileTitle(file.name)}</a>
+                        <a href={file.path} target="_blank" rel="noopener noreferrer" title={file.name} onClick={(event) => openHere(event, file, index)} className="file-row-link block truncate rounded-xs font-medium outline-none hover:text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring">{fileTitle(file.name)}</a>
                         {showFolder
                           ? <p className="truncate text-xs text-muted-foreground @2xl:hidden">{folder?.name ?? 'Not in a folder'}<span className="@md:hidden"> · {formatShortDate(file.created_date)}</span><span className="@lg:hidden"> · {formatBytes(file.size)}</span></p>
                           : <p className="truncate text-xs text-muted-foreground @lg:hidden"><span className="@md:hidden">{formatShortDate(file.created_date)} · </span>{formatBytes(file.size)}</p>}
@@ -164,6 +182,16 @@ export default function LibraryTable({
                 )}
                 <td className="hidden px-2 tabular-nums text-muted-foreground @md:table-cell">{formatShortDate(file.created_date)}</td>
                 <td className="hidden px-2 text-right tabular-nums text-muted-foreground @lg:table-cell">{formatBytes(file.size)}</td>
+                <td className="p-0 text-center">
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button asChild variant="ghost" size="icon-sm" className="text-muted-foreground [@media(pointer:coarse)]:size-11 [@media(hover:hover)_and_(pointer:fine)]:opacity-0 [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:group-focus-within:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:group-aria-[current=true]:opacity-100">
+                        <a href={file.path} target="_blank" rel="noopener noreferrer" aria-label={`Open ${file.name} in a new tab`}><ExternalLink aria-hidden="true" /></a>
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>Open in a new tab</TooltipContent>
+                  </Tooltip>
+                </td>
                 <td className="relative h-14 p-0 sm:h-12"><CardActions name={file.name} disabled={busy} actions={actionsFor(file)} /></td>
               </tr>
             );

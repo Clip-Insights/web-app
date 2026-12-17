@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import PropTypes from 'prop-types';
-import { Download, ExternalLink, FileText, FolderInput, Trash2, X } from 'lucide-react';
+import { Download, ExternalLink, FileText, FolderInput, Pencil, Trash2, X } from 'lucide-react';
 import { Skeleton } from '../Loading/Skeletons';
 import { Spinner } from '@/components/ui/spinner';
 import { Button } from '@/components/ui/button';
@@ -59,7 +59,7 @@ function Frame({ file }) {
 Frame.propTypes = { file: PropTypes.object.isRequired };
 
 /** The selected PDF beside the file table, on screens wide enough for both. */
-export default function PreviewPane({ file, folder, downloading = false, onClose, onDownload, onMove, onDelete }) {
+export default function PreviewPane({ file, folder, downloading = false, onClose, onDownload, onRename, onMove, onDelete }) {
   return (
     <aside aria-labelledby="preview-title" className="enter sticky top-20 flex h-[max(28rem,calc(100svh-15.5rem))] w-1/2 shrink-0 flex-col self-start overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10 xl:w-[30rem] 2xl:w-[38rem]">
       <div className="flex items-start gap-2 py-2 pr-1.5 pl-4">
@@ -81,6 +81,7 @@ export default function PreviewPane({ file, folder, downloading = false, onClose
           {downloading ? <Spinner aria-hidden="true" /> : <Download aria-hidden="true" />}Download
         </Button>
         <div className="ml-auto flex gap-1">
+          <Button variant="ghost" size="icon-sm" aria-label="Rename" title="Rename" onClick={onRename} className="text-muted-foreground"><Pencil aria-hidden="true" /></Button>
           <Button variant="ghost" size="icon-sm" aria-label="Move to folder" title="Move to folder" onClick={onMove} className="text-muted-foreground"><FolderInput aria-hidden="true" /></Button>
           <Button variant="ghost" size="icon-sm" aria-label="Delete" title="Delete" onClick={onDelete} className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"><Trash2 aria-hidden="true" /></Button>
         </div>
@@ -95,5 +96,5 @@ PreviewPane.propTypes = {
   file: PropTypes.shape({ id: PropTypes.oneOfType([PropTypes.number, PropTypes.string]).isRequired, name: PropTypes.string.isRequired, path: PropTypes.string, size: PropTypes.number, created_date: PropTypes.string }).isRequired,
   folder: PropTypes.shape({ name: PropTypes.string, tone: PropTypes.string }),
   downloading: PropTypes.bool,
-  onClose: PropTypes.func.isRequired, onDownload: PropTypes.func.isRequired, onMove: PropTypes.func.isRequired, onDelete: PropTypes.func.isRequired,
+  onClose: PropTypes.func.isRequired, onDownload: PropTypes.func.isRequired, onRename: PropTypes.func.isRequired, onMove: PropTypes.func.isRequired, onDelete: PropTypes.func.isRequired,
 };

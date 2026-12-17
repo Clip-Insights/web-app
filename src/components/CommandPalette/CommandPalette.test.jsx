@@ -15,7 +15,7 @@ const files = Array.from({ length: 7 }, (_, index) => ({
   created_date: `2026-01-0${index + 1}T00:00:00Z`,
 }));
 
-function Where() { return <p data-testid="where">{useLocation().pathname}</p>; }
+function Where() { const location = useLocation(); return <p data-testid="where">{location.pathname + location.search}</p>; }
 function show(onOpenChange = vi.fn()) {
   render(
     <MemoryRouter initialEntries={['/']}>
@@ -41,14 +41,15 @@ describe('CommandPalette', () => {
     expect(within(dialog).getByRole('option', { name: 'Plans & billing' })).toBeTruthy();
   });
 
-  it('searches every file by name once something is typed, and opens the PDF in a new tab', async () => {
+  it('searches every file by name once something is typed, and opens the file in the library', async () => {
     const user = userEvent.setup();
     const { dialog, onOpenChange } = show();
     await user.type(within(dialog).getByRole('combobox'), 'lecture 1');
     const option = within(dialog).getByRole('option', { name: /Lecture 1\b/ });
     expect(option.textContent).toMatch(/Not in a folder/);
     await user.keyboard('{Enter}');
-    expect(window.open).toHaveBeenCalledWith('https://files.example/1.pdf', '_blank', 'noopener');
+    expect(screen.getByTestId('where').textContent).toBe('/files?file=1');
+    expect(window.open).not.toHaveBeenCalled();
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
