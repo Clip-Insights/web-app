@@ -1,15 +1,14 @@
-import { useCallback, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import Ink from '../../components/Brand/Ink';
 import { Plane } from '../../components/Brand/Sketches';
 import { Spinner } from '@/components/ui/spinner';
 import { Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { Skeleton } from '../../components/Loading/Skeletons';
-import { useAuth } from '../../context/useAuth';
+import { useAccountProfile } from '../../context/useAccountProfile';
 import { useAccountUsage } from '../../context/useAccountUsage';
 import useLibrary from '../../hooks/useLibrary';
 import useAsyncResource from '../../hooks/useAsyncResource';
-import { fetchProfile } from '../../services/accountService';
 import { fetchPlans } from '../../services/planService';
 import UsageStrip from '../../components/Dashboard/UsageStrip';
 import RecentlySaved from '../../components/Dashboard/RecentlySaved';
@@ -27,15 +26,14 @@ const greetingForNow = () => {
 };
 
 const Dashboard = () => {
-  const { authRequest } = useAuth();
   const account = useAccountUsage();
   const library = useLibrary();
-  const profile = useAsyncResource(useCallback(() => fetchProfile(authRequest), [authRequest]));
+  const profile = useAccountProfile();
   // The plan catalogue only adds the "next plan up" column, so a failure just hides it.
   const plans = useAsyncResource(fetchPlans);
   const uploadInput = useRef(null);
   const [uploading, setUploading] = useState(false);
-  const name = profile.data?.name || '';
+  const name = profile.name;
   const noFiles = library.status === 'ready' && library.files.length === 0;
   const emptyLibrary = noFiles && library.folders?.length === 0 && !library.foldersError;
   const today = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });

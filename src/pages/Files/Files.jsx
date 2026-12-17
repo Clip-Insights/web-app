@@ -75,6 +75,18 @@ export default function Files() {
   const section = useRef(null);
   const hadDialog = useRef(false);
 
+  const launcherAction = searchParams.get('action');
+  const handledLaunch = useRef(null);
+  useEffect(() => {
+    if (view || !['upload', 'new-folder'].includes(launcherAction) || handledLaunch.current === location.key) return;
+    handledLaunch.current = location.key;
+    if (launcherAction === 'upload') uploadInput.current?.click();
+    else setDialog({ type: 'newFolder', openCreated: true });
+    const next = new URLSearchParams(searchParams);
+    next.delete('action');
+    setSearchParams(next, { replace: true });
+  }, [launcherAction, location.key, searchParams, setSearchParams, view]);
+
   // A dialog opened by a shortcut has no button to return to, so focus would fall
   // to the page body and the shortcuts would stop working. Send it back to the
   // current row instead. Runs after the dialog's own focus restore.
@@ -412,7 +424,7 @@ export default function Files() {
       {dialog?.type === 'rename' && openedFile && (
         <RenamePopup fileName={fileTitle(openedFile.name)} onCancel={() => setDialog(null)} onRename={async (name) => { await library.rename(openedFile.id, withExtension(name, openedFile.name)); setDialog(null); }} />
       )}
-      {dialog?.type === 'newFolder' && <RenamePopup fileName="" title="New folder" label="Folder name" submitLabel="Create folder" busyLabel="Creating…" onCancel={() => setDialog(null)} onRename={async (name) => { await library.createFolder(name); setDialog(null); }} />}
+      {dialog?.type === 'newFolder' && <RenamePopup fileName="" title="New folder" label="Folder name" submitLabel="Create folder" busyLabel="Creating…" onCancel={() => setDialog(null)} onRename={async (name) => { const folder = await library.createFolder(name); setDialog(null); if (folder && dialog.openCreated) navigate(`/files/${folder.id}`); }} />}
       {dialog?.type === 'renameFolder' && (
         <RenamePopup fileName={dialog.folder.name} title="Rename folder" label="Folder name" onCancel={() => setDialog(null)} onRename={async (name) => { await library.renameFolder(dialog.folder.id, name); setDialog(null); }} />
       )}

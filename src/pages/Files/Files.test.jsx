@@ -31,6 +31,25 @@ describe('library recovery and upload feedback',()=>{
   fireEvent.click(screen.getByRole('link',{name:'All folders'}));
   await screen.findByRole('heading',{name:'Folders destination'});
  });
+ it('opens the existing file picker when the launcher sends an upload action', async () => {
+  const click = vi.spyOn(HTMLInputElement.prototype, 'click');
+  try {
+   const {container} = show('/files?action=upload');
+   await screen.findByRole('heading', {name:'Your study PDFs will live here'});
+   expect(click).toHaveBeenCalledOnce();
+   expect(click.mock.instances[0]).toBe(container.querySelector('input[type=file]'));
+  } finally { click.mockRestore(); }
+ });
+ it('opens the existing new-folder dialog and navigates to the folder it creates', async () => {
+  request.mockImplementation(async config => ({
+   data: config.method === 'post' ? {id:3,name:'Physics'} : config.url.includes('folders/') ? [] : {files:[]},
+  }));
+  const user = userEvent.setup();
+  show('/files?action=new-folder');
+  await user.type(await screen.findByLabelText('Folder name'), 'Physics{Enter}');
+  expect(await screen.findByRole('heading',{name:/^Physics/})).toBeTruthy();
+  expect(request).toHaveBeenCalledWith(expect.objectContaining({method:'post',data:{name:'Physics'}}));
+ });
  it('names the upload destination during an external drag and clears it on leave',async()=>{
   request.mockImplementation(async config=>({data:config.url.includes('folders/')?[{id:3,name:'Physics'}]:{files:[]}}));
   show('/files/3');

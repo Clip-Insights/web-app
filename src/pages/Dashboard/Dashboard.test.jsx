@@ -3,6 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import Dashboard from './Dashboard';
+import { AccountProfileProvider } from '../../context/AccountProfileContext';
 import { AccountUsageProvider } from '../../context/AccountUsageContext';
 import { LibraryProvider } from '../../context/LibraryContext';
 import { fetchMyPlan, fetchPlans } from '../../services/planService';
@@ -38,7 +39,7 @@ const respond = async (config) => {
   if (config.url.includes('folders/')) return { data: library.folders };
   return { data: { files: library.files } };
 };
-const show = () => render(<MemoryRouter><AccountUsageProvider><LibraryProvider><Dashboard /></LibraryProvider></AccountUsageProvider></MemoryRouter>);
+const show = () => render(<MemoryRouter><AccountUsageProvider><LibraryProvider><AccountProfileProvider><Dashboard /></AccountProfileProvider></LibraryProvider></AccountUsageProvider></MemoryRouter>);
 const strip = async (name = 'Free plan') => (await screen.findByRole('heading', { name })).closest('section');
 const openDetails = async (user) => user.click(within(await strip()).getByRole('button', { name: 'Details' }));
 const ledgerRow = async (name) => (await screen.findByRole('rowheader', { name: new RegExp(`^${name}`) })).closest('tr');

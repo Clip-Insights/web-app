@@ -1,15 +1,15 @@
-import { useCallback, useState } from 'react';
+import { useState } from 'react';
 import PropTypes from 'prop-types';
 import { Link, useNavigate } from 'react-router';
 import { ArrowUpRight, LogOut } from 'lucide-react';
 import { useAuth } from '../../context/useAuth';
 import { useAccountUsage } from '../../context/useAccountUsage';
-import useAsyncResource from '../../hooks/useAsyncResource';
+import { useAccountProfile } from '../../context/useAccountProfile';
 import { Skeleton } from '../../components/Loading/Skeletons';
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
 import { Input } from '@/components/ui/input';
-import { fetchProfile, requestPasswordReset, updateProfileName } from '../../services/accountService';
+import { requestPasswordReset } from '../../services/accountService';
 import { formatStorage } from '../../services/planService';
 import { formatMegabytes } from '@/lib/allowance';
 import { useThemePreference } from '@/hooks/useTheme';
@@ -164,19 +164,14 @@ function PasswordReset({ email, loading }) {
 PasswordReset.propTypes = { email: PropTypes.string, loading: PropTypes.bool };
 
 export default function Settings() {
-  const { authRequest, logout } = useAuth();
+  const { logout } = useAuth();
   const navigate = useNavigate();
   const account = useAccountUsage();
-  const profile = useAsyncResource(useCallback(() => fetchProfile(authRequest), [authRequest]));
+  const profile = useAccountProfile();
   const plan = account?.plan ?? NOT_LOADED;
   const storage = account?.storage ?? NOT_LOADED;
   const [signingOut, setSigningOut] = useState(false);
-  const [savedName, setSavedName] = useState(null);
-  const name = savedName ?? profile.data?.name;
-  const saveName = async (value) => {
-    const updated = await updateProfileName(authRequest, value);
-    setSavedName(updated?.name ?? value);
-  };
+  const { name, saveName } = profile;
 
   const signOut = async () => {
     setSigningOut(true);

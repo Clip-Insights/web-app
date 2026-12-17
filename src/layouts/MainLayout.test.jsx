@@ -125,7 +125,7 @@ describe('app shell', () => {
   it('opens search from the header and with Ctrl+K, and closes it with Escape', async () => {
     const user = userEvent.setup();
     await renderWorkspace('/');
-    await user.click(screen.getByRole('button', { name: /Search files, folders, pages/ }));
+    await user.click(screen.getByRole('button', { name: /Search files, folders and actions/ }));
     expect(screen.getByRole('dialog', { name: 'Search' })).toBeTruthy();
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Search' })).toBeNull());
