@@ -258,7 +258,7 @@ describe('pricing catalogue', () => {
    expect(within(dialog).getByRole('button',{name:'Cancel subscription'}).disabled).toBe(false);
   });
  });
- it('shows what is left today beside the AI limits for a signed-in learner', async () => {
+ it('shows remaining usage beside the AI limits for a signed-in learner', async () => {
   auth.isAuthenticated=true;
   account=loaded('free',{usage:{data:{summary:{left:3,limit:5},chat:{left:12,limit:20}}}});
   fetchPlans.mockResolvedValue([{...plan,slug:'free',name:'Free',monthly_price_usd:0,daily_summaries:5,daily_chat_messages:20},plan]);

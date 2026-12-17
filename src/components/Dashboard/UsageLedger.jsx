@@ -40,7 +40,7 @@ export default function UsageLedger({ account, plans, nowMs }) {
   const fileCap = current?.max_file_size_mb;
   const rows = [
     { key: 'summary', name: 'Summaries', window: 'Rolling 24 hours', allowance: usage.data?.summary, resource: usage, planValue: entry => entry?.daily_summaries },
-    { key: 'chat', name: 'Chat messages', window: 'Rolling 24 hours', allowance: usage.data?.chat, resource: usage, planValue: entry => entry?.daily_chat_messages },
+    { key: 'chat', name: 'AI chat', window: 'Rolling 24 hours', allowance: usage.data?.chat, resource: usage, planValue: entry => entry?.daily_chat_messages },
     { key: 'storage', name: 'Storage', window: fileCap ? `Kept until you delete · ${fileCap} MB per file` : 'Kept until you delete', allowance: storage.data, resource: storage, planValue: entry => entry?.storage_limit_mb, unit: 'MB' },
   ];
   const cell = '@2xl:py-3.5 @2xl:pr-5';
@@ -79,7 +79,7 @@ export default function UsageLedger({ account, plans, nowMs }) {
                 </td>
               ) : (
                 <>
-                  <td role="cell" className={`col-start-2 row-start-1 whitespace-nowrap text-right tabular-nums @2xl:text-left ${cell}`}>
+                  <td role="cell" className={`col-start-2 row-start-1 wrap-anywhere text-right tabular-nums @2xl:text-left ${cell}`}>
                     <Left allowance={row.allowance} />
                   </td>
                   <td role="cell" className={`col-span-2 ${cell}`}>

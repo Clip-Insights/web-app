@@ -31,7 +31,7 @@ function storageLabel({ used, limit }) {
 function Meter({ label, allowance, loading }) {
   return (
     <div className="min-w-0">
-      <dt className="truncate text-[11px] leading-4 text-muted-foreground">{label}</dt>
+      <dt className="wrap-anywhere text-[11px] leading-4 text-muted-foreground">{label}</dt>
       <dd className="mt-0.5">
         {loading || !allowance ? (
           <span role="status" aria-label={`Loading ${label.toLowerCase()}`}>
@@ -40,7 +40,7 @@ function Meter({ label, allowance, loading }) {
           </span>
         ) : (
           <>
-            <span className="block text-xs font-medium leading-4 tabular-nums">
+            <span className="block wrap-anywhere text-xs font-medium leading-4 tabular-nums">
               {allowance.unit ? storageLabel(allowance) : leftLabel(allowance)}
             </span>
             <AllowanceMeter allowance={allowance} className="mt-1.5 h-1" />
@@ -77,7 +77,7 @@ export default function UsageStrip({ account, plans, nowMs }) {
   const chat = usage.data?.chat;
   const warnings = [
     warning('Summaries', summary, nowMs),
-    warning('Chat', chat, nowMs),
+    warning('AI chat', chat, nowMs),
     warning('Storage', storage.data, nowMs),
   ].filter(Boolean);
   const next = nextPlanUp(plans, plan.data?.slug);
@@ -93,17 +93,24 @@ export default function UsageStrip({ account, plans, nowMs }) {
           <CollapsibleTrigger className="group/details -mr-2 inline-flex min-h-11 items-center gap-1 justify-self-end rounded-lg px-2 text-xs font-medium text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 @2xl:order-last">
             Details<ChevronDown aria-hidden="true" className="size-4 motion-safe:transition-transform group-data-[state=open]/details:rotate-180" />
           </CollapsibleTrigger>
-          <dl className="col-span-2 grid grid-cols-3 gap-4 pb-2 @2xl:col-span-1 @2xl:pb-0">
-            {storage.status === 'error'
-              ? <Failed what="Storage" onRetry={storage.retry} />
-              : <Meter label="Storage" allowance={storage.data} loading={storage.status === 'loading'} />}
-            {usage.status === 'error'
-              ? <Failed what="AI allowances" onRetry={usage.retry} className="col-span-2" />
-              : <>
-                  <Meter label="Summaries today" allowance={summary} loading={usage.status === 'loading'} />
-                  <Meter label="Chat today" allowance={chat} loading={usage.status === 'loading'} />
-                </>}
-          </dl>
+          <div className="col-span-2 grid grid-cols-3 gap-x-4 pb-2 @2xl:col-span-1 @2xl:pb-0">
+            <dl className="min-w-0 self-end">
+              {storage.status === 'error'
+                ? <Failed what="Storage" onRetry={storage.retry} />
+                : <Meter label="Storage" allowance={storage.data} loading={storage.status === 'loading'} />}
+            </dl>
+            <div role="group" aria-labelledby="usage-window" className="col-span-2 min-w-0">
+              <p id="usage-window" className="mb-1 text-xs font-medium text-muted-foreground">Last 24 hours</p>
+              <dl className="grid grid-cols-2 gap-4">
+                {usage.status === 'error'
+                  ? <Failed what="AI allowances" onRetry={usage.retry} className="col-span-2" />
+                  : <>
+                      <Meter label="Summaries" allowance={summary} loading={usage.status === 'loading'} />
+                      <Meter label="AI chat" allowance={chat} loading={usage.status === 'loading'} />
+                    </>}
+              </dl>
+            </div>
+          </div>
         </div>
         {(warnings.length > 0 || upgrade) && (
           <div className="flex flex-wrap items-center gap-2 px-4 pb-3">

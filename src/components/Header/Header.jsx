@@ -2,6 +2,7 @@ import { Link } from 'react-router';
 import PropTypes from 'prop-types';
 import { Menu, PanelLeft, Search } from 'lucide-react';
 import AccountMenu from './AccountMenu';
+import AllowanceSummary from '../Usage/AllowanceSummary';
 import BrandMark from '@/components/Brand/BrandMark';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -37,6 +38,7 @@ export default function Header({ onSearch }) {
             </TooltipContent>
           </Tooltip>
         </TooltipProvider>
+        {!expanded && <AllowanceSummary compact />}
         {onSearch && <>
           <Button variant="ghost" size="icon" aria-label="Search" onClick={onSearch} className="text-muted-foreground sm:hidden"><Search className="size-5" /></Button>
           <Button variant="outline" onClick={onSearch} aria-keyshortcuts={ariaKeys(searchKeys())} className="hidden h-9 w-64 justify-start gap-2 px-3 font-normal text-muted-foreground sm:flex lg:w-80">

@@ -193,8 +193,6 @@
   }
   .segments > span {
     transition: background-color .2s;
-    /* Capped, so even a 30-segment meter is fully painted within 300ms. */
-    animation: appear .2s min(calc(var(--step) * 16ms), 100ms) backwards;
   }
   [data-recent], tr[aria-selected], [data-folder] { transition: background-color .15s; }
   [data-slot="sidebar-menu-button"] svg, .primary-action svg:not([data-slot="spinner"]), .idea {
@@ -225,7 +223,6 @@
 @keyframes settle { from { scale: 1.045; } }
 @keyframes highlight { from { background-size: 0 100%; } }
 @keyframes measure { from { transform: scaleX(0); } }
-@keyframes appear { from { opacity: .12; } }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

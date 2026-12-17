@@ -225,12 +225,13 @@ describe('usage strip', () => {
     await openDetails(user);
     const details = within(await strip()).getByRole('button', { name: 'Details' });
     expect(details.getAttribute('aria-expanded')).toBe('true');
+    expect(within(await strip()).getByRole('group', { name: 'Last 24 hours' })).toBeTruthy();
     const summaries = await ledgerRow('Summaries');
     expect(summaries.textContent).toMatch(/4 of 5 left/);
     expect(summaries.textContent).toMatch(/1 of 5 used/);
     expect(summaries.textContent).toMatch(/Next one back: \d{1,2}:40/);
     expect(summaries.textContent).toMatch(/25 · 5×/);
-    expect((await ledgerRow('Chat messages')).textContent).toMatch(/All 20 available/);
+    expect((await ledgerRow('AI chat')).textContent).toMatch(/All 20 available/);
     const storage = await ledgerRow('Storage');
     await waitFor(() => expect(storage.textContent).toMatch(/Running low/));
     expect(storage.textContent).toMatch(/Kept until you delete · 5 MB per file/);

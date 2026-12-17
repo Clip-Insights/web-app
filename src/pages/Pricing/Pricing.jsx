@@ -40,7 +40,7 @@ const CHECKOUT_FAILED = 'Checkout couldn’t start. Please try again.';
 const PAID_CTA_NOTE = 'Checkout is on its way — paid plans open soon.';
 
 // Limits grouped the way people think about them. `usage` marks rows that can
-// show what's left today on the current plan.
+// show remaining AI usage on the current plan.
 const GROUPS = [
   ['AI help, per rolling 24 hours', [
     { label: 'Summaries + key points', value: plan => plan.daily_summaries, usage: 'summary' },
@@ -393,7 +393,7 @@ function PlansAndBilling() {
             {['monthly', 'annual'].map((option) => (
               <ToggleGroupItem key={option} value={option} aria-label={option === 'annual' ? `Annual billing${savings ? `, save up to ${savings}%` : ''}` : 'Monthly billing'} className="group h-9 gap-2 rounded-md px-4 text-sm font-medium text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-foreground data-[state=on]:text-background">
                 {option === 'monthly' ? 'Monthly' : 'Annual'}
-                {option === 'annual' && savings && <span aria-hidden="true" className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary group-data-[state=on]:bg-background/20 group-data-[state=on]:text-background">Save up to {savings}%</span>}
+                {option === 'annual' && savings && <span aria-hidden="true" className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary group-data-[state=on]:bg-secondary group-data-[state=on]:text-secondary-foreground">Save up to {savings}%</span>}
               </ToggleGroupItem>
             ))}
           </ToggleGroup>

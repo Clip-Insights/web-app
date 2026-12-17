@@ -60,7 +60,7 @@ describe('app shell', () => {
     expect(within(nav).getByRole('link', { name: /^All files/ }).getAttribute('aria-current')).toBe('page');
     expect(within(nav).getByRole('link', { name: 'Dashboard' }).getAttribute('aria-current')).toBeNull();
     expect(await screen.findByRole('link', { name: 'Free plan' })).toBeTruthy();
-    expect(await screen.findByRole('link', { name: /Free plan.*upgrade/ })).toBeTruthy();
+    expect(await screen.findByRole('link', { name: 'Upgrade' })).toBeTruthy();
   });
 
   it('places a Skip to content link first in tab order and moves focus to main content', async () => {
@@ -90,12 +90,12 @@ describe('app shell', () => {
     expect(within(nav).getByRole('link', { name: 'Folders' }).getAttribute('href')).toBe('/folders');
   });
 
-  it('keeps every allowance in view, with words for a used-up one', async () => {
+  it('summarizes the most constrained allowance without repeating the meters', async () => {
     await renderWorkspace('/');
     const allowances = await screen.findByRole('region', { name: 'Allowances' });
-    await waitFor(() => expect(allowances.textContent).toMatch(/Storage.*97 MB free/));
-    expect(allowances.textContent).toMatch(/SummariesUsed up\. Back/);
-    expect(allowances.textContent).toMatch(/Chat.*9 of 10 left/);
+    await within(allowances).findByText('0 of 5 summaries left');
+    expect(allowances.textContent).toContain('Free');
+    expect(allowances.querySelector('[data-slot="allowance-meter"]')).toBeNull();
   });
 
   it('moves files dropped on a sidebar folder', async () => {

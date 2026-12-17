@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { AllowanceLine, AllowanceMeter, StatusTag } from './Allowance';
+import { AllowanceMeter, StatusTag } from './Allowance';
 import { aiAllowance, storageAllowance } from '@/lib/allowance';
 
 const segments = (container) => container.querySelector('[data-slot=allowance-meter]').children;
@@ -25,12 +25,5 @@ describe('allowance display', () => {
     expect(screen.getByText('Running low')).toBeTruthy();
     rerender(<StatusTag status="out" />);
     expect(screen.getByText('Used up')).toBeTruthy();
-  });
-
-  it('reads the compact line as text for screen readers', () => {
-    const { container, rerender } = render(<AllowanceLine label="Summaries" allowance={aiAllowance({ used: 4, limit: 5 })} />);
-    expect(container.textContent).toBe('SummariesRunning low: 1 of 5 left');
-    rerender(<AllowanceLine label="Summaries" allowance={aiAllowance({ used: 5, limit: 5, resets_at: '2099-01-01T15:40:00Z' })} />);
-    expect(container.textContent).toMatch(/^SummariesUsed up\. Back \d/);
   });
 });

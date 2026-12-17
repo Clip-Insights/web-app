@@ -2,11 +2,10 @@ import { useState } from 'react';
 import PropTypes from 'prop-types';
 import { NavLink, useNavigate } from 'react-router';
 import { ArrowUpRight, CircleHelp, FileText, Folder, FolderPlus, Folders, LayoutDashboard, Library, X } from 'lucide-react';
-import { useAccountUsage } from '../../context/useAccountUsage';
 import useLibrary from '../../hooks/useLibrary';
 import RenamePopup from '../Cards/RenamePopup';
 import BrandMark from '@/components/Brand/BrandMark';
-import { AllowanceLine } from '../Usage/Allowance';
+import AllowanceSummary from '../Usage/AllowanceSummary';
 import { Button } from '@/components/ui/button';
 import {
   Sidebar as SidebarRoot,
@@ -39,7 +38,6 @@ export default function Sidebar() {
   const navigate = useNavigate();
   const { isMobile, setOpenMobile, state } = useSidebar();
   const library = useLibrary();
-  const account = useAccountUsage();
   const [creating, setCreating] = useState(false);
   const close = () => setOpenMobile(false);
   const signedIn = library && library.status !== 'idle';
@@ -86,7 +84,7 @@ export default function Sidebar() {
       </SidebarContent>
 
       <SidebarFooter className="gap-0 px-3 pt-0 pb-5">
-        <Allowances account={account} onNavigate={close} />
+        <AllowanceSummary onNavigate={close} />
         <SidebarSeparator className="mx-0 my-1" />
         <SidebarMenu className="gap-0.5">
           <SidebarMenuItem>
@@ -166,29 +164,6 @@ function FolderList({ library, onNavigate }) {
   );
 }
 
-/** What's left of each allowance, always in view, plus the plan and a way to change it. */
-function Allowances({ account, onNavigate }) {
-  const usage = account?.usage.data;
-  const storage = account?.storage.data;
-  const plan = account?.plan.data;
-  if (!account) return null;
-  const free = plan?.slug === 'free';
-  return (
-    <section aria-label="Allowances" className="space-y-3 px-3 pt-3 pb-3">
-      {usage?.summary && <AllowanceLine label="Summaries" allowance={usage.summary} />}
-      {usage?.chat && <AllowanceLine label="Chat" allowance={usage.chat} />}
-      {storage && <AllowanceLine label="Storage" allowance={storage} />}
-      {/* Always present, so the plans page is reachable even if the plan didn't load. */}
-      <NavLink to="/pricing" onClick={onNavigate} className="flex min-h-9 items-center justify-between gap-2 rounded-md bg-secondary px-2.5 text-xs font-medium text-secondary-foreground outline-none hover:bg-secondary/70 focus-visible:ring-3 focus-visible:ring-ring/50">
-        <span className="truncate">{plan ? `${plan.name} plan` : 'Plans and pricing'}</span>
-        <span aria-hidden="true" className="shrink-0">{free ? 'Upgrade →' : '→'}</span>
-        {free && <span className="sr-only">: see plans and upgrade</span>}
-      </NavLink>
-    </section>
-  );
-}
-
 const iconType = PropTypes.elementType;
 Item.propTypes = { to: PropTypes.string.isRequired, end: PropTypes.bool, icon: iconType.isRequired, label: PropTypes.string.isRequired, extra: PropTypes.node, onNavigate: PropTypes.func, className: PropTypes.string };
 FolderList.propTypes = { library: PropTypes.object.isRequired, onNavigate: PropTypes.func };
-Allowances.propTypes = { account: PropTypes.object, onNavigate: PropTypes.func };
