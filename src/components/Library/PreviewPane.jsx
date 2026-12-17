@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import PropTypes from 'prop-types';
-import { ChevronLeft, ChevronRight, Download, ExternalLink, FileText, FolderInput, Pencil, Trash2, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, ExternalLink, FileText, FolderInput, Pencil, Pin, Trash2, X } from 'lucide-react';
 import PdfReader from './PdfReader';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { Skeleton } from '../Loading/Skeletons';
@@ -75,7 +75,7 @@ function FilePreview({ file }) {
 FilePreview.propTypes = { file: PropTypes.object.isRequired };
 
 export default function PreviewPane({
-  file, folder, mobile = false, downloading = false, onClose, onDownload, onRename, onMove, onDelete, onPreviousFile, onNextFile,
+  file, folder, mobile = false, downloading = false, onClose, onDownload, onRename, onMove, onDelete, onPreviousFile, onNextFile, pinned = false, onTogglePin,
 }) {
   const Title = mobile ? SheetTitle : 'h2';
   const contents = (
@@ -103,6 +103,7 @@ export default function PreviewPane({
           {downloading ? <Spinner aria-hidden="true" /> : <Download aria-hidden="true" />}Download
         </Button>
         <div className="ml-auto flex gap-1">
+          {onTogglePin && <Button variant="ghost" size="icon-sm" aria-label={pinned ? 'Unpin file' : 'Pin file'} title={pinned ? 'Unpin file' : 'Pin file'} onClick={onTogglePin} className={cn('text-muted-foreground [@media(pointer:coarse)]:size-11', pinned && 'bg-muted text-primary')}><Pin aria-hidden="true" className={cn(pinned && 'fill-current')} /></Button>}
           <Button variant="ghost" size="icon-sm" aria-label="Rename" title="Rename" onClick={onRename} className="text-muted-foreground [@media(pointer:coarse)]:size-11"><Pencil aria-hidden="true" /></Button>
           <Button variant="ghost" size="icon-sm" aria-label="Move to folder" title="Move to folder" onClick={onMove} className="text-muted-foreground [@media(pointer:coarse)]:size-11"><FolderInput aria-hidden="true" /></Button>
           <Button variant="ghost" size="icon-sm" aria-label="Delete" title="Delete" onClick={onDelete} className="text-muted-foreground [@media(pointer:coarse)]:size-11 hover:bg-destructive/10 hover:text-destructive"><Trash2 aria-hidden="true" /></Button>
@@ -134,5 +135,6 @@ PreviewPane.propTypes = {
   folder: PropTypes.shape({ name: PropTypes.string, tone: PropTypes.string }),
   mobile: PropTypes.bool, downloading: PropTypes.bool,
   onPreviousFile: PropTypes.func, onNextFile: PropTypes.func,
+  pinned: PropTypes.bool, onTogglePin: PropTypes.func,
   onClose: PropTypes.func.isRequired, onDownload: PropTypes.func.isRequired, onRename: PropTypes.func.isRequired, onMove: PropTypes.func.isRequired, onDelete: PropTypes.func.isRequired,
 };

@@ -10,8 +10,9 @@ import Sidebar from '../../components/Sidebar/Sidebar';
 import { SidebarProvider } from '@/components/ui/sidebar';
 import { fetchMyPlan } from '../../services/planService';
 const request = vi.fn();
+let userId;
 vi.mock('sonner',()=>({toast:{success:vi.fn(),error:vi.fn()}}));
-vi.mock('../../context/useAuth',()=>({useAuth:()=>({authRequest:request,isAuthenticated:true})}));
+vi.mock('../../context/useAuth',()=>({useAuth:()=>({authRequest:request,isAuthenticated:true,userId})}));
 vi.mock('../../services/planService',()=>({fetchMyPlan:vi.fn()}));
 vi.mock('pdfjs-dist',()=>({
  GlobalWorkerOptions:{},
@@ -24,6 +25,8 @@ const wide=()=>{window.matchMedia=query=>({...realMatchMedia(query),matches:quer
 afterEach(()=>{window.matchMedia=realMatchMedia;});
 beforeEach(()=>{
  vi.resetAllMocks();
+ userId=undefined;
+ localStorage.clear();
  fetchMyPlan.mockResolvedValue({plan:{max_file_size_mb:5}});
  request.mockImplementation(async config => ({data:config.url.includes('folders/') ? [] : {files:[]}}));
 });
@@ -630,6 +633,18 @@ describe('file preview',()=>{
    act(()=>rowFor(1).focus());
    await user.keyboard('{ArrowDown}');
    expect(frame()).toBeNull();
+  });
+
+  it('shares pins between the file menu and the preview', async () => {
+   userId = 17;
+   const user = userEvent.setup();
+   open('/files?file=2');
+   const pane = await screen.findByRole('complementary', { name: 'Atoms' });
+   await user.click(screen.getByRole('button', { name: 'Actions for Atoms.pdf' }));
+   await user.click(screen.getByRole('menuitem', { name: 'Pin' }));
+   await user.click(within(pane).getByRole('button', { name: 'Unpin file' }));
+   await user.click(screen.getByRole('button', { name: 'Actions for Atoms.pdf' }));
+   expect(screen.getByRole('menuitem', { name: 'Pin' })).toBeTruthy();
   });
 
   it('uses the visible sort order for previous and next file', async () => {

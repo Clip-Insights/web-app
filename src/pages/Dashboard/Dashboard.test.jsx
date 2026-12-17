@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import Dashboard from './Dashboard';
@@ -7,11 +7,15 @@ import { AccountProfileProvider } from '../../context/AccountProfileContext';
 import { AccountUsageProvider } from '../../context/AccountUsageContext';
 import { LibraryProvider } from '../../context/LibraryContext';
 import { fetchMyPlan, fetchPlans } from '../../services/planService';
+import { getDocument } from 'pdfjs-dist';
 import { STORE_URL } from '@/lib/onboarding';
 
 const request = vi.fn();
-vi.mock('../../context/useAuth', () => ({ useAuth: () => ({ authRequest: request, isAuthenticated: true }) }));
+let userId;
+vi.mock('../../context/useAuth', () => ({ useAuth: () => ({ authRequest: request, isAuthenticated: true, userId }) }));
 vi.mock('../../services/planService', async (importOriginal) => ({ ...(await importOriginal()), fetchMyPlan: vi.fn(), fetchPlans: vi.fn() }));
+
+vi.mock('pdfjs-dist', () => ({ GlobalWorkerOptions: {}, getDocument: vi.fn() }));
 
 const MB = 1024 * 1024;
 const catalogue = [
@@ -47,12 +51,16 @@ const warnings = (region) => [...region.querySelectorAll('[data-slot="usage-warn
 
 beforeEach(() => {
   vi.resetAllMocks();
+  localStorage.clear();
+  userId = undefined;
   library = { folders, files };
   usedMb = 40;
   request.mockImplementation(respond);
   fetchMyPlan.mockResolvedValue(myPlan());
   fetchPlans.mockResolvedValue(catalogue);
 });
+
+afterEach(() => vi.unstubAllGlobals());
 
 describe('continue studying', () => {
   it('features the most recently saved PDF with its details and both actions', async () => {
@@ -82,11 +90,81 @@ describe('continue studying', () => {
     expect(card.compareDocumentPosition(await strip()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('shows where the storage goes, largest first', async () => {
+  it('shows the storage summary and reveals folders largest first when expanded', async () => {
+    const user = userEvent.setup();
     show();
     const space = await screen.findByRole('region', { name: 'Where your storage goes' });
-    await waitFor(() => expect(within(space).getAllByRole('link').map(link => link.textContent)).toEqual(['Biology', 'Not in a folder', 'Physics']));
+    const details = await within(space).findByRole('button', { name: 'Details' });
+    expect(space.textContent).toContain('6.0 MB saved');
+    expect(details.getAttribute('aria-expanded')).toBe('false');
+    expect(within(space).queryByRole('link', { name: 'Biology' })).toBeNull();
+    await user.click(details);
+    expect(details.getAttribute('aria-expanded')).toBe('true');
+    expect(within(space).getAllByRole('link').map(link => link.textContent)).toEqual(['Biology', 'Not in a folder', 'Physics']);
     expect(space.textContent).toMatch(/Biology3\.0 MB · 50%/);
+  });
+
+  it('keeps the featured illustration when a visible PDF cover fails to load', async () => {
+    userId = 101;
+    const visible = [];
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(callback) { this.notify = callback; }
+      observe(target) { visible.push(() => this.notify([{ target, isIntersecting: true }])); }
+      disconnect() {}
+    });
+    const destroy = vi.fn().mockResolvedValue();
+    getDocument.mockImplementation(() => ({ promise: Promise.reject(new Error('PDF unavailable')), destroy }));
+    show();
+    const featured = await screen.findByRole('article', { name: 'Cells' });
+    const illustration = featured.querySelector('[data-slot="pdf-cover-illustration"]');
+    expect(illustration).toBeTruthy();
+    expect(getDocument).not.toHaveBeenCalled();
+    act(() => visible.forEach(reveal => reveal()));
+    await waitFor(() => expect(destroy).toHaveBeenCalled());
+    expect(featured.querySelector('[data-slot="pdf-cover-illustration"]')).toBe(illustration);
+    expect(featured.querySelector('img')).toBeNull();
+  });
+
+  it('persists pins across visits, isolated by account, and excludes pins from recent rows', async () => {
+    const user = userEvent.setup();
+    userId = 101;
+    let dashboard = show();
+    await user.click(await screen.findByRole('button', { name: 'Actions for Waves.pdf' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Pin' }));
+    expect((await screen.findByRole('article', { name: 'Waves' })).textContent).toContain('Pinned');
+    expect(within(screen.getByRole('list', { name: 'More recent files' })).queryByRole('link', { name: 'Waves' })).toBeNull();
+    dashboard.unmount();
+
+    userId = 202;
+    dashboard = show();
+    expect((await screen.findByRole('article', { name: 'Cells' })).textContent).toContain('Last saved');
+    dashboard.unmount();
+
+    userId = 101;
+    show();
+    expect((await screen.findByRole('article', { name: 'Waves' })).textContent).toContain('Pinned');
+    await user.click(screen.getByRole('button', { name: 'Actions for Waves.pdf' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Unpin' }));
+    expect(await screen.findByRole('article', { name: 'Cells' })).toBeTruthy();
+  });
+
+  it('keeps all six pinned files and leaves a seventh file in Recently saved', async () => {
+    const user = userEvent.setup();
+    userId = 101;
+    library = {
+      folders,
+      files: Array.from({ length: 7 }, (_, index) => ({
+        ...files[0], id: index + 1, name: `Lesson ${index + 1}.pdf`, created_date: `2026-03-0${7 - index}T10:00:00Z`,
+      })),
+    };
+    show();
+    for (let number = 1; number <= 7; number += 1) {
+      await user.click(await screen.findByRole('button', { name: `Actions for Lesson ${number}.pdf` }));
+      await user.click(screen.getByRole('menuitem', { name: 'Pin' }));
+    }
+    expect((await screen.findByRole('article', { name: 'Lesson 1' })).textContent).toContain('Pinned');
+    expect(within(screen.getByRole('list', { name: 'More pinned files' })).getAllByRole('listitem')).toHaveLength(5);
+    expect(within(screen.getByRole('list', { name: 'More recent files' })).getByRole('link', { name: 'Lesson 7' })).toBeTruthy();
   });
 
   it('deletes a recent file after confirmation and returns focus', async () => {

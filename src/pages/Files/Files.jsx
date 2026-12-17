@@ -8,6 +8,7 @@ import { GUIDE_URL } from '@/lib/onboarding';
 import { Spinner } from '@/components/ui/spinner';
 import useLibrary from '../../hooks/useLibrary';
 import useDocumentTitle from '../../hooks/useDocumentTitle';
+import useFilePins from '../../hooks/useFilePins';
 import useFileSelection from '../../hooks/useFileSelection';
 import useMediaQuery from '../../hooks/useMediaQuery';
 import { downloadFile } from '../../services/fileService';
@@ -47,6 +48,7 @@ export default function Files() {
   const { folder_id: param } = useParams();
   const view = param ?? null;
   const library = useLibrary();
+  const pins = useFilePins(library.files);
   const plan = useAccountUsage()?.plan?.data;
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState('latest');
@@ -198,6 +200,7 @@ export default function Files() {
     { label: 'Rename', onClick: () => setEditingId(file.id) },
     { label: split ? 'Preview' : 'Details', onClick: () => openFile(file) },
     { label: 'Move to folder', onClick: () => { setMoveError(''); setDialog({ type: 'move', ids: [file.id] }); } },
+    ...(pins.canPin ? [{ label: pins.isPinned(file.id) ? 'Unpin' : 'Pin', onClick: () => pins.toggle(file.id) }] : []),
     { label: 'Delete', destructive: true, onClick: () => setDialog({ type: 'delete', ids: [file.id] }) },
   ];
 
@@ -403,7 +406,8 @@ export default function Files() {
                 </div>
                 {openedFile && (
                   <PreviewPane
-                    mobile={!split}
+                    mobile={!split} pinned={pins.isPinned(openedFile.id)}
+                    onTogglePin={pins.canPin ? () => pins.toggle(openedFile.id) : undefined}
                     onPreviousFile={previousFile ? () => openFile(previousFile) : undefined}
                     onNextFile={nextFile ? () => openFile(nextFile) : undefined}
                     file={openedFile} folder={isUnfiled(openedFile) ? null : library.folderById(openedFile.folder_id)}

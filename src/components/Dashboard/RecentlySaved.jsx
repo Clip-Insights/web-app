@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import PropTypes from 'prop-types';
 import { Link } from 'react-router';
-import { ExternalLink, PanelRight } from 'lucide-react';
+import { ExternalLink, PanelRight, Pin } from 'lucide-react';
 import CardActions from '../Cards/CardActions';
 import ConfirmDeleteDialog from '../Cards/ConfirmDeleteDialog';
+import PdfCover from './PdfCover';
+import useFilePins from '@/hooks/useFilePins';
 import FileTypeIcon from '../Cards/FileTypeIcon';
 import MovePopup from '../Cards/MovePopup';
 import RenamePopup from '../Cards/RenamePopup';
@@ -27,23 +29,23 @@ FolderName.propTypes = { folder: PropTypes.object };
 /** A sheet of paper with a captured frame and a few lines of notes. Decorative. */
 function Paper() {
   return (
-    <div aria-hidden="true" className="lesson-backdrop relative hidden w-32 shrink-0 items-center justify-center self-stretch overflow-hidden rounded-lg sm:flex">
-      <div className="relative w-[4.75rem] -rotate-3 rounded-md bg-card p-2 shadow-md ring-1 ring-foreground/5 motion-safe:transition-transform motion-safe:duration-300 group-hover/featured:rotate-0">
+    <span className="flex size-full items-center justify-center">
+      <span data-slot="pdf-cover-illustration" className="relative w-3/5 -rotate-3 rounded-md bg-card p-1.5 sm:p-2 shadow-md ring-1 ring-foreground/5 motion-safe:transition-transform motion-safe:duration-300 group-hover/featured:rotate-0">
         <span className="block aspect-video rounded-sm bg-secondary" />
         <span className="mt-2 block h-1 w-full rounded-full bg-muted" />
         <span className="mt-1.5 block h-1 w-4/5 rounded-full bg-muted" />
         <span className="mt-1.5 block h-1 w-11/12 rounded-full bg-muted" />
         <span className="mt-1.5 block h-1 w-3/5 rounded-full bg-[var(--highlight)]" />
-      </div>
-    </div>
+      </span>
+    </span>
   );
 }
 
 function RecentSkeleton() {
   return (
     <div role="status" aria-label="Loading recent files" aria-busy="true">
-      <div aria-hidden="true" className={cn(card, 'flex gap-5 p-4 sm:p-5')}>
-        <Skeleton className="hidden h-36 w-32 shrink-0 sm:block" />
+      <div aria-hidden="true" className={cn(card, 'flex gap-3 p-4 sm:gap-5 sm:p-5')}>
+        <Skeleton className="aspect-[3/4] w-16 shrink-0 sm:w-28" />
         <div className="flex min-h-36 min-w-0 flex-1 flex-col">
           <Skeleton className="h-3 w-16" />
           <Skeleton className="mt-3 h-5 w-3/4" />
@@ -60,31 +62,65 @@ function RecentSkeleton() {
   );
 }
 
-/**
- * "Continue studying": the newest PDF as a featured card, then the next few as
- * rows. Every file keeps the same rename, move and delete as in the library.
- */
+function SavedRows({ entries, library, accountId, actions, pinned = false }) {
+  return (
+    <ul aria-label={pinned ? 'More pinned files' : 'More recent files'} className={cn(card, 'overflow-hidden')}>
+      {entries.map((entry, index) => {
+        const folder = library.folderById(entry.folder_id);
+        return (
+          <li key={entry.id} data-recent={entry.id} className={cn('relative flex min-h-12 items-center gap-3 border-b py-2 pr-12 pl-4 last:border-0 hover:bg-muted/40', !pinned && index >= NEXT_ON_PHONES && 'max-sm:hidden', !pinned && index === NEXT_ON_PHONES - 1 && 'max-sm:border-b-0')}>
+            <PdfCover accountId={accountId} file={entry} className="aspect-[3/4] w-8 bg-muted"><FileTypeIcon name={entry.name} size="sm" /></PdfCover>
+            <a href={entry.path} target="_blank" rel="noopener noreferrer" title={entry.name} aria-label={fileTitle(entry.name)} className="flex min-w-0 flex-1 flex-col justify-center rounded-sm outline-none hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50 [@media(pointer:coarse)]:min-h-11">
+              <span className="truncate text-sm font-medium">{fileTitle(entry.name)}</span>
+              <span className="truncate text-xs text-muted-foreground">{folder?.name ?? 'Not in a folder'}</span>
+            </a>
+            {pinned && <span className="text-primary" title="Pinned"><Pin aria-hidden="true" className="size-3.5 fill-current" /><span className="sr-only">Pinned</span></span>}
+            <span className="w-14 shrink-0 text-right text-xs tabular-nums text-muted-foreground">{formatShortDate(entry.created_date)}</span>
+            <div className="absolute inset-y-0 right-0 w-12 [&>div]:top-1/2 [&>div]:right-1 [&>div]:-translate-y-1/2 [@media(pointer:coarse)]:[&>div]:top-1/2">
+              <CardActions name={entry.name} actions={actions(entry)} />
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+SavedRows.propTypes = {
+  entries: PropTypes.array.isRequired, library: PropTypes.object.isRequired, actions: PropTypes.func.isRequired,
+  accountId: PropTypes.oneOfType([PropTypes.string, PropTypes.number]), pinned: PropTypes.bool,
+};
+
 export default function RecentlySaved({ library }) {
   const [dialog, setDialog] = useState(null);
   const [moveError, setMoveError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [featured, ...rest] = [...library.files].sort(newest);
-  const next = rest.slice(0, NEXT);
+  const pins = useFilePins(library.files);
+  const pinned = pins.ids.map(id => library.files.find(entry => sameId(entry.id, id)));
+  const recent = library.files.filter(entry => !pins.isPinned(entry.id)).sort(newest);
+  const featured = pinned[0] ?? recent[0];
+  const next = (pinned.length ? recent : recent.slice(1)).slice(0, NEXT);
   const file = dialog && library.files.find(entry => sameId(entry.id, dialog.id));
-  // Focus goes back to the "…" button of the file the dialog was about, or to
-  // "See all files" once that file is gone.
-  const close = () => {
-    const id = dialog?.id;
-    setDialog(null);
+  // Pinning can move the action menu to a different list, and deleting removes it.
+  const focusAction = (id) => {
     setTimeout(() => {
       const row = [...document.querySelectorAll('[data-recent]')].find(item => item.dataset.recent === String(id));
       const button = row?.querySelector('button[aria-label^="Actions for"]');
-      (button ?? document.querySelector('[data-recent-all]'))?.focus();
+      button?.focus();
+      if (document.activeElement !== button) document.querySelector('[data-recent-all]')?.focus();
     }, 0);
+  };
+  const close = () => {
+    setDialog(null);
+    focusAction(dialog?.id);
+  };
+  const togglePin = (id) => {
+    pins.toggle(id);
+    focusAction(id);
   };
   const actions = (entry) => [
     { label: 'Rename', onClick: () => setDialog({ type: 'rename', id: entry.id }) },
     { label: 'Move to folder', onClick: () => { setMoveError(''); setDialog({ type: 'move', id: entry.id }); } },
+    ...(pins.canPin ? [{ label: pins.isPinned(entry.id) ? 'Unpin' : 'Pin', onClick: () => togglePin(entry.id) }] : []),
     { label: 'Delete', destructive: true, onClick: () => setDialog({ type: 'delete', id: entry.id }) },
   ];
 
@@ -96,10 +132,12 @@ export default function RecentlySaved({ library }) {
       </div>
       {library.status !== 'ready' || !featured ? <RecentSkeleton /> : (
         <>
-          <article data-recent={featured.id} aria-labelledby="featured-title" className={cn(card, 'group/featured relative flex gap-5 p-4 sm:p-5')}>
-            <Paper />
+          <article data-recent={featured.id} aria-labelledby="featured-title" className={cn(card, 'group/featured relative flex items-start gap-3 p-4 sm:gap-5 sm:p-5')}>
+            <PdfCover accountId={pins.accountId} file={featured} className="lesson-backdrop aspect-[3/4] w-16 rounded-lg sm:w-28"><Paper /></PdfCover>
             <div className="flex min-w-0 flex-1 flex-col sm:min-h-36">
-              <p className="text-xs font-medium text-muted-foreground">Last saved</p>
+              {pins.isPinned(featured.id)
+                ? <p className="flex items-center gap-1 text-xs font-medium text-primary"><Pin aria-hidden="true" className="size-3 fill-current" />Pinned</p>
+                : <p className="text-xs font-medium text-muted-foreground">Last saved</p>}
               <h3 id="featured-title" title={featured.name} className="mt-1 line-clamp-2 pr-10 text-lg font-semibold leading-snug tracking-tight wrap-anywhere">{fileTitle(featured.name)}</h3>
               <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                 <FolderName folder={library.folderById(featured.folder_id)} />
@@ -113,25 +151,14 @@ export default function RecentlySaved({ library }) {
             </div>
             <CardActions name={featured.name} actions={actions(featured)} />
           </article>
+          {pinned.length > 1 && (
+            <div className="mt-3"><SavedRows entries={pinned.slice(1)} library={library} accountId={pins.accountId} actions={actions} pinned /></div>
+          )}
           {next.length > 0 && (
-            <ul aria-label="More recent files" className={cn(card, 'mt-3 overflow-hidden')}>
-              {next.map((entry, index) => {
-                const folder = library.folderById(entry.folder_id);
-                return (
-                  <li key={entry.id} data-recent={entry.id} className={cn('relative flex min-h-12 items-center gap-3 border-b py-2 pr-12 pl-4 last:border-0 hover:bg-muted/40', index >= NEXT_ON_PHONES && 'max-sm:hidden', index === NEXT_ON_PHONES - 1 && 'max-sm:border-b-0')}>
-                    <FileTypeIcon name={entry.name} size="sm" />
-                    <a href={entry.path} target="_blank" rel="noopener noreferrer" title={entry.name} aria-label={fileTitle(entry.name)} className="flex min-w-0 flex-1 flex-col justify-center rounded-sm outline-none hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50 [@media(pointer:coarse)]:min-h-11">
-                      <span className="truncate text-sm font-medium">{fileTitle(entry.name)}</span>
-                      <span className="truncate text-xs text-muted-foreground">{folder?.name ?? 'Not in a folder'}</span>
-                    </a>
-                    <span className="w-14 shrink-0 text-right text-xs tabular-nums text-muted-foreground">{formatShortDate(entry.created_date)}</span>
-                    <div className="absolute inset-y-0 right-0 w-12 [&>div]:top-1/2 [&>div]:right-1 [&>div]:-translate-y-1/2 [@media(pointer:coarse)]:[&>div]:top-1/2">
-                      <CardActions name={entry.name} actions={actions(entry)} />
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
+            <div className="mt-5">
+              <h3 className="mb-2 text-sm font-semibold">Recently saved</h3>
+              <SavedRows entries={next} library={library} accountId={pins.accountId} actions={actions} />
+            </div>
           )}
         </>
       )}
