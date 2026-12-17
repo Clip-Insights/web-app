@@ -19,7 +19,7 @@ const GOOGLE_FAILED = "Google sign-up didn’t work. Try again, or sign up with 
 function FreePlanSummary() {
   const { data } = useAsyncResource(fetchPlans);
   const free = data?.find(plan => plan.slug === 'free');
-  const seePlans = <Link to="/pricing" className="rounded-sm font-medium text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring">See plans</Link>;
+  const seePlans = <a href="https://clipinsights.org/pricing" className="rounded-sm font-medium text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring">See plans</a>;
 
   return (
     <>

@@ -61,7 +61,7 @@ describe('sign-up form', () => {
     ]);
     show();
     expect(await screen.findByText(/2 GB of storage and 8 AI summaries per 24 hours/)).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'See plans' }).getAttribute('href')).toBe('/pricing');
+    expect(screen.getByRole('link', { name: 'See plans' }).getAttribute('href')).toBe('https://clipinsights.org/pricing');
   });
 
   it('keeps sign-up available and shows the same fallback when loading the catalog fails', async () => {
@@ -74,7 +74,7 @@ describe('sign-up form', () => {
     const user = userEvent.setup();
     await user.type(screen.getByLabelText('Email address'), 'learner@example.test');
     expect(screen.getByText(/Generous free allowances/)).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'See plans' }).getAttribute('href')).toBe('/pricing');
+    expect(screen.getByRole('link', { name: 'See plans' }).getAttribute('href')).toBe('https://clipinsights.org/pricing');
     expect(screen.getByRole('button', { name: 'Create free account' }).disabled).toBe(false);
   });
 
