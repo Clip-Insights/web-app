@@ -131,7 +131,7 @@ export default function LibraryTable({
                 </th>
               );
             })}
-            <th scope="col" className="w-10 [@media(pointer:coarse)]:w-11"><span className="sr-only">Open in a new tab</span></th>
+            <th scope="col" className="hidden w-10 @lg:table-cell [@media(pointer:coarse)]:w-11"><span className="sr-only">Open in a new tab</span></th>
             <th scope="col" className="w-12"><span className="sr-only">Actions</span></th>
           </tr>
         </thead>
@@ -205,7 +205,7 @@ export default function LibraryTable({
                 )}
                 <td className="hidden px-2 tabular-nums text-muted-foreground @md:table-cell">{formatShortDate(file.created_date)}</td>
                 <td className="hidden px-2 text-right tabular-nums text-muted-foreground @lg:table-cell">{formatBytes(file.size)}</td>
-                <td className="p-0 text-center">
+                <td className="hidden p-0 text-center @lg:table-cell">
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <Button asChild variant="ghost" size="icon-sm" className="text-muted-foreground [@media(pointer:coarse)]:size-11 [@media(hover:hover)_and_(pointer:fine)]:opacity-0 [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:group-focus-within:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:group-aria-[current=true]:opacity-100">

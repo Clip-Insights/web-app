@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
-import { ChevronDown, ChevronUp, Minus, Plus } from 'lucide-react';
+import { ChevronDown, ChevronUp, Maximize, Minus, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { loadPdfEngine } from '@/services/pdfService';
@@ -89,7 +89,7 @@ function PageSkeleton({ label }) {
 }
 PageSkeleton.propTypes = { label: PropTypes.string.isRequired };
 
-export default function PdfReader({ url, onError }) {
+export default function PdfReader({ url, onError, renderMore }) {
   const [document, setDocument] = useState(null);
   const [page, setPage] = useState(1);
   const [draftPage, setDraftPage] = useState(null);
@@ -199,27 +199,35 @@ export default function PdfReader({ url, onError }) {
     shortcuts[event.key]();
   };
 
+  const compact = Boolean(renderMore);
+  const buttonSize = compact ? 'size-11 shrink-0' : controlSize;
+  const toggleColors = () => setOriginalColors(value => !value);
+
   return (
     <section aria-label="PDF reader" onKeyDown={onKeyDown} className="flex min-h-0 flex-1 flex-col border-t">
-      <div role="group" aria-label="PDF controls" className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b bg-card px-2 py-1.5">
-        <div className="flex items-center gap-0.5">
-          <Button variant="ghost" size="icon-sm" aria-label="Previous page" title="Previous page (Page Up)" disabled={!total || page <= 1} onClick={() => goToPage(page - 1)} className={controlSize}><ChevronUp aria-hidden="true" /></Button>
-          <form className="flex items-center gap-1 text-xs tabular-nums text-muted-foreground" onSubmit={(event) => {
+      <div role="group" aria-label="PDF controls" className={cn('flex items-center border-b bg-card', compact ? 'justify-between px-1' : 'flex-wrap gap-x-2 gap-y-1 px-2 py-1.5')}>
+        <div className={cn('flex min-w-0 items-center', !compact && 'gap-0.5')}>
+          <Button variant="ghost" size="icon-sm" aria-label="Previous page" title="Previous page (Page Up)" disabled={!total || page <= 1} onClick={() => goToPage(page - 1)} className={buttonSize}><ChevronUp aria-hidden="true" /></Button>
+          <form className={cn('flex min-w-0 items-center text-xs tabular-nums text-muted-foreground', !compact && 'gap-1')} onSubmit={(event) => {
             event.preventDefault();
             if (draftPage?.trim()) goToPage(Number(draftPage));
             setDraftPage(null);
           }}>
-            <input aria-label="Page number" type="text" inputMode="numeric" disabled={!total} value={draftPage ?? (total ? page : '')} onChange={(event) => setDraftPage(event.target.value)} onBlur={() => setDraftPage(null)} className="h-8 w-10 rounded-md border bg-background px-0.5 text-center text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:size-11" />
-            <span aria-live="polite">/ {total || '–'}</span>
+            <input aria-label="Page number" type="text" inputMode="numeric" disabled={!total} value={draftPage ?? (total ? page : '')} onChange={(event) => setDraftPage(event.target.value)} onBlur={() => setDraftPage(null)} className={cn('shrink-0 rounded-md border bg-background px-0.5 text-center text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring', compact ? 'size-11' : 'h-8 w-10 [@media(pointer:coarse)]:size-11')} />
+            <span aria-live="polite" className={compact ? 'truncate' : undefined} title={compact ? `of ${total || '–'} pages` : undefined}>/ {total || '–'}</span>
           </form>
-          <Button variant="ghost" size="icon-sm" aria-label="Next page" title="Next page (Page Down)" disabled={!total || page >= total} onClick={() => goToPage(page + 1)} className={controlSize}><ChevronDown aria-hidden="true" /></Button>
+          <Button variant="ghost" size="icon-sm" aria-label="Next page" title="Next page (Page Down)" disabled={!total || page >= total} onClick={() => goToPage(page + 1)} className={buttonSize}><ChevronDown aria-hidden="true" /></Button>
         </div>
-        <div className="flex items-center gap-0.5">
-          <Button variant="ghost" size="icon-sm" aria-label="Zoom out" title="Zoom out (−)" disabled={!total || zoom <= ZOOM_MIN} onClick={zoomOut} className={controlSize}><Minus aria-hidden="true" /></Button>
-          <Button variant="ghost" size="icon-sm" aria-label="Zoom in" title="Zoom in (+)" disabled={!total || zoom >= ZOOM_MAX} onClick={zoomIn} className={controlSize}><Plus aria-hidden="true" /></Button>
-          <Button variant="ghost" size="sm" aria-pressed={zoom === 1} disabled={!total} onClick={() => changeZoom(1)} className="text-xs aria-pressed:bg-muted [@media(pointer:coarse)]:min-h-11">Fit width</Button>
+        <div className={cn('flex min-w-0 items-center', !compact && 'gap-0.5')}>
+          <Button variant="ghost" size="icon-sm" aria-label="Zoom out" title="Zoom out (−)" disabled={!total || zoom <= ZOOM_MIN} onClick={zoomOut} className={buttonSize}><Minus aria-hidden="true" /></Button>
+          <Button variant="ghost" size="icon-sm" aria-label="Zoom in" title="Zoom in (+)" disabled={!total || zoom >= ZOOM_MAX} onClick={zoomIn} className={buttonSize}><Plus aria-hidden="true" /></Button>
+          <Button variant="ghost" size={compact ? 'icon-sm' : 'sm'} aria-label="Fit width" title={compact ? 'Fit width' : undefined} aria-pressed={zoom === 1} disabled={!total} onClick={() => changeZoom(1)} className={cn('text-xs aria-pressed:bg-muted', compact ? buttonSize : '[@media(pointer:coarse)]:min-h-11')}>
+            {compact ? <Maximize aria-hidden="true" /> : 'Fit width'}
+          </Button>
         </div>
-        <Button variant="ghost" size="sm" aria-pressed={originalColors} disabled={!total} onClick={() => setOriginalColors(value => !value)} className="ml-auto hidden text-xs aria-pressed:bg-muted dark:inline-flex [@media(pointer:coarse)]:min-h-11">Original colors</Button>
+        {renderMore ? renderMore({ originalColors, toggleColors, colorsAvailable: Boolean(total) }) : (
+          <Button variant="ghost" size="sm" aria-pressed={originalColors} disabled={!total} onClick={toggleColors} className="ml-auto hidden text-xs aria-pressed:bg-muted dark:inline-flex [@media(pointer:coarse)]:min-h-11">Original colors</Button>
+        )}
       </div>
       <div ref={scrollArea} data-pdf-scroll tabIndex={0} aria-label="PDF pages" role="region" onScroll={trackPage} className="relative min-h-0 flex-1 overflow-auto overscroll-contain bg-muted/50 [container-type:size] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
         <div ref={fitArea} className="mx-3 my-3 flex flex-col gap-3 [align-items:safe_center]">
@@ -231,4 +239,4 @@ export default function PdfReader({ url, onError }) {
     </section>
   );
 }
-PdfReader.propTypes = { url: PropTypes.string, onError: PropTypes.func.isRequired };
+PdfReader.propTypes = { url: PropTypes.string, onError: PropTypes.func.isRequired, renderMore: PropTypes.func };

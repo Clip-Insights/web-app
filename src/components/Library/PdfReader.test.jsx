@@ -7,7 +7,7 @@ import PreviewPane from './PreviewPane';
 vi.mock('pdfjs-dist', () => ({ GlobalWorkerOptions: {}, getDocument: vi.fn() }));
 
 const file = { id: 1, name: 'Lecture.pdf', path: 'https://files.test/lecture.pdf' };
-const show = () => render(<PreviewPane file={file} onClose={vi.fn()} onDownload={vi.fn()} onRename={vi.fn()} onMove={vi.fn()} onDelete={vi.fn()} />);
+const show = (props) => render(<PreviewPane file={file} onClose={vi.fn()} onDownload={vi.fn()} onRename={vi.fn()} onMove={vi.fn()} onDelete={vi.fn()} {...props} />);
 const button = (name) => screen.getByRole('button', { name });
 
 afterEach(() => vi.unstubAllGlobals());
@@ -53,4 +53,34 @@ it('shows the basic viewer and preserves file actions when PDF.js cannot load th
   expect(screen.getByTitle('Preview of Lecture.pdf').getAttribute('src')).toBe(`${file.path}#view=FitH&navpanes=0`);
   expect(screen.getByRole('link', { name: 'Open in new tab' }).getAttribute('href')).toBe(file.path);
   expect(button('Download')).toBeTruthy();
+});
+
+it('runs mobile More actions and remembers the original colours choice', async () => {
+  const user = userEvent.setup();
+  vi.stubGlobal('IntersectionObserver', class { observe() {} disconnect() {} });
+  getDocument.mockReturnValue({
+    promise: Promise.resolve({
+      numPages: 2,
+      getPage: async () => ({ getViewport: () => ({ width: 612, height: 792 }) }),
+    }),
+    destroy: vi.fn().mockResolvedValue(),
+  });
+  const actions = {
+    Download: vi.fn(),
+    Rename: vi.fn(),
+    'Move to folder': vi.fn(),
+    Pin: vi.fn(),
+    Delete: vi.fn(),
+  };
+  show({ mobile: true, onDownload: actions.Download, onRename: actions.Rename, onMove: actions['Move to folder'], onTogglePin: actions.Pin, onDelete: actions.Delete });
+  await screen.findByText('/ 2');
+  for (const [name, action] of Object.entries(actions)) {
+    await user.click(button('More'));
+    await user.click(screen.getByRole('menuitem', { name }));
+    expect(action).toHaveBeenCalledOnce();
+  }
+  await user.click(button('More'));
+  await user.click(screen.getByRole('menuitemcheckbox', { name: 'Original colours', checked: false }));
+  await user.click(button('More'));
+  expect(screen.getByRole('menuitemcheckbox', { name: 'Original colours', checked: true })).toBeTruthy();
 });

@@ -257,8 +257,8 @@ export default function Files() {
     else if (key === 'Delete' || key === 'Backspace') { event.preventDefault(); setDialog({ type: 'delete', ids: targets(current) }); }
   };
 
-  const uploadButton = (label, className) => (
-    <Button disabled={uploading > 0} aria-busy={uploading > 0} onClick={() => uploadInput.current?.click()} className={cn("font-semibold [@media(pointer:coarse)]:min-h-11", className)}>
+  const uploadButton = (label) => (
+    <Button disabled={uploading > 0} aria-busy={uploading > 0} onClick={() => uploadInput.current?.click()} className="font-semibold [@media(pointer:coarse)]:min-h-11">
       {uploading ? <Spinner aria-hidden="true" /> : <Upload aria-hidden="true" />}
       {uploading > 1 ? `Uploading · ${uploading} left` : uploading ? 'Uploading…' : label}
     </Button>
@@ -310,11 +310,9 @@ export default function Files() {
                   <DropdownMenuContent align="end">
                     <DropdownMenuItem onSelect={() => setDialog({ type: 'renameFolder', folder })} className="[@media(pointer:coarse)]:min-h-11">Rename</DropdownMenuItem>
                     <DropdownMenuItem variant="destructive" onSelect={() => setDialog({ type: 'deleteFolder', folder })} className="[@media(pointer:coarse)]:min-h-11">Delete</DropdownMenuItem>
-                    <DropdownMenuItem disabled={uploading > 0} onSelect={() => uploadInput.current?.click()} className="sm:hidden [@media(pointer:coarse)]:min-h-11">Upload here</DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
-                {uploadButton('Upload here', 'max-sm:hidden')}
-                {uploading > 0 && <span role="status" className="self-center text-sm text-muted-foreground sm:hidden">Uploading…</span>}
+                {uploadButton('Upload here')}
               </>
             ) : (
               <>

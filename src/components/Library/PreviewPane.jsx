@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import PropTypes from 'prop-types';
-import { ChevronLeft, ChevronRight, Download, ExternalLink, FileText, FolderInput, Pencil, Pin, Trash2, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, ExternalLink, FileText, FolderInput, MoreHorizontal, Pencil, Pin, Trash2, X } from 'lucide-react';
 import PdfReader from './PdfReader';
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { Skeleton } from '../Loading/Skeletons';
 import { Spinner } from '@/components/ui/spinner';
@@ -13,14 +14,14 @@ import { cn } from '@/lib/utils';
 // without a load event the pane offers a new tab instead.
 const PREVIEW_TIMEOUT_MS = 8000;
 
-function OpenInNewTab({ file, label = 'Open in new tab' }) {
+function OpenInNewTab({ file }) {
   return (
     <Button asChild variant="outline" size="sm" className="[@media(pointer:coarse)]:min-h-11">
-      <a href={file.path} target="_blank" rel="noopener noreferrer"><ExternalLink aria-hidden="true" />{label}</a>
+      <a href={file.path} target="_blank" rel="noopener noreferrer"><ExternalLink aria-hidden="true" />Open in new tab</a>
     </Button>
   );
 }
-OpenInNewTab.propTypes = { file: PropTypes.object.isRequired, label: PropTypes.string };
+OpenInNewTab.propTypes = { file: PropTypes.object.isRequired };
 
 function Frame({ file }) {
   const [state, setState] = useState(file.path ? 'loading' : 'unavailable');
@@ -60,63 +61,91 @@ function Frame({ file }) {
 }
 Frame.propTypes = { file: PropTypes.object.isRequired };
 
-function FilePreview({ file }) {
+function FilePreview({ file, renderMore }) {
   const [basicViewer, setBasicViewer] = useState(false);
   const showBasicViewer = useCallback(() => setBasicViewer(true), []);
 
-  if (!basicViewer) return <PdfReader url={file.path} onError={showBasicViewer} />;
+  if (!basicViewer) return <PdfReader url={file.path} onError={showBasicViewer} renderMore={renderMore} />;
   return (
     <>
-      <p role="status" className="border-t px-4 py-1.5 text-xs text-muted-foreground">Showing the basic viewer</p>
+      <div className="flex items-center justify-between border-t px-4">
+        <p role="status" className="py-1.5 text-xs text-muted-foreground">Showing the basic viewer</p>
+        {renderMore?.({})}
+      </div>
       <Frame file={file} />
     </>
   );
 }
-FilePreview.propTypes = { file: PropTypes.object.isRequired };
+FilePreview.propTypes = { file: PropTypes.object.isRequired, renderMore: PropTypes.func };
 
 export default function PreviewPane({
   file, folder, mobile = false, downloading = false, onClose, onDownload, onRename, onMove, onDelete, onPreviousFile, onNextFile, pinned = false, onTogglePin,
 }) {
-  const Title = mobile ? SheetTitle : 'h2';
+  const renderMore = ({ originalColors = false, toggleColors, colorsAvailable = false }) => (
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="icon" aria-label="More" title="More" className="size-11 shrink-0"><MoreHorizontal aria-hidden="true" /></Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="min-w-44">
+        <DropdownMenuItem asChild className="min-h-11">
+          <a href={file.path} target="_blank" rel="noopener noreferrer"><ExternalLink aria-hidden="true" />Open in new tab</a>
+        </DropdownMenuItem>
+        <DropdownMenuItem disabled={downloading} onSelect={onDownload} className="min-h-11">
+          {downloading ? <Spinner aria-hidden="true" /> : <Download aria-hidden="true" />}Download
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={onRename} className="min-h-11"><Pencil aria-hidden="true" />Rename</DropdownMenuItem>
+        <DropdownMenuItem onSelect={onMove} className="min-h-11"><FolderInput aria-hidden="true" />Move to folder</DropdownMenuItem>
+        {onTogglePin && <DropdownMenuItem onSelect={onTogglePin} className="min-h-11"><Pin aria-hidden="true" />{pinned ? 'Unpin' : 'Pin'}</DropdownMenuItem>}
+        <DropdownMenuCheckboxItem checked={originalColors} disabled={!colorsAvailable} onCheckedChange={toggleColors} className="min-h-11">Original colours</DropdownMenuCheckboxItem>
+        <DropdownMenuItem variant="destructive" onSelect={onDelete} className="min-h-11"><Trash2 aria-hidden="true" />Delete</DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
   const contents = (
     <>
-      <div data-preview-actions className="flex items-start gap-2 py-2 pr-1.5 pl-4">
-        <div className="min-w-0 flex-1 pt-1.5">
-          <Title {...(!mobile && { id: 'preview-title' })} title={file.name} className="line-clamp-2 text-sm font-semibold leading-snug tracking-tight wrap-anywhere">{fileTitle(file.name)}</Title>
-          <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
-            {folder
-              ? <span className="inline-flex min-w-0 items-center gap-1.5"><span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ background: folder.tone }} /><span className="truncate">{folder.name}</span></span>
-              : <span>Not in a folder</span>}
-            <span>Saved {formatLongDate(file.created_date)}</span>
-            <span className="tabular-nums">{formatBytes(file.size)}</span>
-          </p>
-        </div>
+      <div data-preview-actions className={cn('flex pl-4', mobile ? 'items-center pr-1' : 'items-start gap-2 py-2 pr-1.5')}>
+        {mobile ? (
+          <SheetTitle title={file.name} className="min-w-0 flex-1 truncate text-sm font-semibold tracking-tight">{fileTitle(file.name)}</SheetTitle>
+        ) : (
+          <div className="min-w-0 flex-1 pt-1.5">
+            <h2 id="preview-title" title={file.name} className="line-clamp-2 text-sm font-semibold leading-snug tracking-tight wrap-anywhere">{fileTitle(file.name)}</h2>
+            <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
+              {folder
+                ? <span className="inline-flex min-w-0 items-center gap-1.5"><span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ background: folder.tone }} /><span className="truncate">{folder.name}</span></span>
+                : <span>Not in a folder</span>}
+              <span>Saved {formatLongDate(file.created_date)}</span>
+              <span className="tabular-nums">{formatBytes(file.size)}</span>
+            </p>
+          </div>
+        )}
         <div role="group" aria-label="File navigation" className="flex">
-          <Button variant="ghost" size="icon" aria-label="Previous file" title="Previous file" disabled={!onPreviousFile} onClick={onPreviousFile} className="[@media(pointer:coarse)]:size-11"><ChevronLeft aria-hidden="true" /></Button>
-          <Button variant="ghost" size="icon" aria-label="Next file" title="Next file" disabled={!onNextFile} onClick={onNextFile} className="[@media(pointer:coarse)]:size-11"><ChevronRight aria-hidden="true" /></Button>
+          <Button variant="ghost" size="icon" aria-label="Previous file" title="Previous file" disabled={!onPreviousFile} onClick={onPreviousFile} className={mobile ? 'size-11' : '[@media(pointer:coarse)]:size-11'}><ChevronLeft aria-hidden="true" /></Button>
+          <Button variant="ghost" size="icon" aria-label="Next file" title="Next file" disabled={!onNextFile} onClick={onNextFile} className={mobile ? 'size-11' : '[@media(pointer:coarse)]:size-11'}><ChevronRight aria-hidden="true" /></Button>
         </div>
-        <Button variant="ghost" size="icon" aria-label={mobile ? 'Close details' : 'Close preview'} title="Close preview (Esc)" onClick={onClose} className="text-muted-foreground [@media(pointer:coarse)]:size-11"><X aria-hidden="true" /></Button>
+        <Button variant="ghost" size="icon" aria-label={mobile ? 'Close details' : 'Close preview'} title="Close preview (Esc)" onClick={onClose} className={cn('text-muted-foreground', mobile ? 'size-11' : '[@media(pointer:coarse)]:size-11')}><X aria-hidden="true" /></Button>
       </div>
-      <div data-preview-actions className="flex flex-wrap items-center gap-2 px-4 pb-3">
-        <OpenInNewTab file={file} label={mobile ? 'Open PDF' : undefined} />
-        <Button variant="outline" size="sm" className="[@media(pointer:coarse)]:min-h-11" disabled={downloading} aria-busy={downloading} onClick={onDownload}>
-          {downloading ? <Spinner aria-hidden="true" /> : <Download aria-hidden="true" />}Download
-        </Button>
-        <div className="ml-auto flex gap-1">
-          {onTogglePin && <Button variant="ghost" size="icon-sm" aria-label={pinned ? 'Unpin file' : 'Pin file'} title={pinned ? 'Unpin file' : 'Pin file'} onClick={onTogglePin} className={cn('text-muted-foreground [@media(pointer:coarse)]:size-11', pinned && 'bg-muted text-primary')}><Pin aria-hidden="true" className={cn(pinned && 'fill-current')} /></Button>}
-          <Button variant="ghost" size="icon-sm" aria-label="Rename" title="Rename" onClick={onRename} className="text-muted-foreground [@media(pointer:coarse)]:size-11"><Pencil aria-hidden="true" /></Button>
-          <Button variant="ghost" size="icon-sm" aria-label="Move to folder" title="Move to folder" onClick={onMove} className="text-muted-foreground [@media(pointer:coarse)]:size-11"><FolderInput aria-hidden="true" /></Button>
-          <Button variant="ghost" size="icon-sm" aria-label="Delete" title="Delete" onClick={onDelete} className="text-muted-foreground [@media(pointer:coarse)]:size-11 hover:bg-destructive/10 hover:text-destructive"><Trash2 aria-hidden="true" /></Button>
+      {!mobile && (
+        <div data-preview-actions className="flex flex-wrap items-center gap-2 px-4 pb-3">
+          <OpenInNewTab file={file} />
+          <Button variant="outline" size="sm" className="[@media(pointer:coarse)]:min-h-11" disabled={downloading} aria-busy={downloading} onClick={onDownload}>
+            {downloading ? <Spinner aria-hidden="true" /> : <Download aria-hidden="true" />}Download
+          </Button>
+          <div className="ml-auto flex gap-1">
+            {onTogglePin && <Button variant="ghost" size="icon-sm" aria-label={pinned ? 'Unpin file' : 'Pin file'} title={pinned ? 'Unpin file' : 'Pin file'} onClick={onTogglePin} className={cn('text-muted-foreground [@media(pointer:coarse)]:size-11', pinned && 'bg-muted text-primary')}><Pin aria-hidden="true" className={cn(pinned && 'fill-current')} /></Button>}
+            <Button variant="ghost" size="icon-sm" aria-label="Rename" title="Rename" onClick={onRename} className="text-muted-foreground [@media(pointer:coarse)]:size-11"><Pencil aria-hidden="true" /></Button>
+            <Button variant="ghost" size="icon-sm" aria-label="Move to folder" title="Move to folder" onClick={onMove} className="text-muted-foreground [@media(pointer:coarse)]:size-11"><FolderInput aria-hidden="true" /></Button>
+            <Button variant="ghost" size="icon-sm" aria-label="Delete" title="Delete" onClick={onDelete} className="text-muted-foreground [@media(pointer:coarse)]:size-11 hover:bg-destructive/10 hover:text-destructive"><Trash2 aria-hidden="true" /></Button>
+          </div>
         </div>
-      </div>
-      <FilePreview key={`${file.id}:${file.path}`} file={file} />
+      )}
+      <FilePreview key={`${file.id}:${file.path}`} file={file} renderMore={mobile ? renderMore : undefined} />
     </>
   );
 
   if (mobile) {
     return (
       <Sheet open onOpenChange={(open) => { if (!open) onClose(); }}>
-        <SheetContent side="bottom" showCloseButton={false} aria-describedby={undefined} onCloseAutoFocus={(event) => event.preventDefault()} className="h-[85svh]! gap-0 overflow-hidden rounded-t-xl pb-[env(safe-area-inset-bottom)] sm:mx-auto sm:max-w-lg">
+        <SheetContent side="bottom" showCloseButton={false} aria-describedby={undefined} onCloseAutoFocus={(event) => event.preventDefault()} className="h-[85svh]! gap-0 overflow-hidden rounded-t-xl pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] sm:mx-auto sm:max-w-lg">
           {contents}
         </SheetContent>
       </Sheet>

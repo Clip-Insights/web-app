@@ -272,7 +272,9 @@ describe('one library for files and folders',()=>{
   expect(within(menu).getByRole('menuitem',{name:'Rename'})).toBeTruthy();
   expect(within(menu).getByRole('menuitem',{name:'Delete'})).toBeTruthy();
   const chooseFile=vi.spyOn(container.querySelector('input[type=file]'),'click');
-  await user.click(within(menu).getByRole('menuitem',{name:'Upload here'}));
+  expect(within(menu).queryByRole('menuitem',{name:'Upload here'})).toBeNull();
+  await user.keyboard('{Escape}');
+  await user.click(screen.getByRole('button',{name:'Upload here'}));
   expect(chooseFile).toHaveBeenCalledTimes(1);
  });
 
@@ -768,14 +770,28 @@ describe('file preview',()=>{
  });
 
  describe('below lg',()=>{
-  it('opens the mobile reader with Open PDF and a basic viewer fallback',async()=>{
+  it('hides the new-tab header and cells when the table is compact',async()=>{
+   open();
+   await ready();
+   const header=await screen.findByRole('columnheader',{name:'Open in a new tab'});
+   const link=screen.getByRole('link',{name:'Open Atoms.pdf in a new tab'});
+   for(const cell of [header,link.closest('td')]){
+    expect(cell.classList.contains('hidden')).toBe(true);
+    expect(cell.classList.contains('@lg:table-cell')).toBe(true);
+   }
+  });
+
+  it('keeps the new-tab link in More when the mobile reader falls back',async()=>{
    const user=userEvent.setup();
    open();
    await ready();
    await user.click(cell(2));
    const sheet=await screen.findByRole('dialog',{name:'Atoms'});
-   expect(within(sheet).getByRole('link',{name:/Open PDF/}).getAttribute('href')).toBe('https://files.test/atoms.pdf');
    expect(await screen.findByText('Showing the basic viewer')).toBeTruthy();
+   await user.click(within(sheet).getByRole('button',{name:'More'}));
+   const link=screen.getByRole('menuitem',{name:'Open in new tab'});
+   expect(link.getAttribute('href')).toBe('https://files.test/atoms.pdf');
+   expect(link.getAttribute('target')).toBe('_blank');
    expect(router.location.search).toBe('?file=2');
   });
 
@@ -816,7 +832,8 @@ describe('file preview',()=>{
    const user=userEvent.setup();
    open('/files?file=2');
    const sheet=await screen.findByRole('dialog',{name:'Atoms'});
-   await user.click(within(sheet).getByRole('button',{name:'Rename'}));
+   await user.click(within(sheet).getByRole('button',{name:'More'}));
+   await user.click(screen.getByRole('menuitem',{name:'Rename'}));
    const input=await screen.findByLabelText('File name');
    await user.clear(input);
    await user.type(input,'Atomic structure{Enter}');
