@@ -294,6 +294,18 @@ describe('one library for files and folders',()=>{
   expect(rows()[1].getAttribute('data-cursor')).toBeNull();
  });
 
+ it('aims row shortcuts at the file whose link has focus, not the previous cursor row',async()=>{
+  const user=userEvent.setup();
+  show('/files');
+  await screen.findByRole('heading',{level:1,name:'All files'});
+  const second=screen.getAllByRole('row').slice(1)[1];
+  const link=within(second).getAllByRole('link')[0];
+  link.focus();
+  await user.keyboard('{Delete}');
+  const dialog=await screen.findByRole('dialog');
+  expect(dialog.textContent).toContain(link.textContent.trim());
+ });
+
  it('sorts by a column header and reports the order',async()=>{
   const user=userEvent.setup();
   show('/files');

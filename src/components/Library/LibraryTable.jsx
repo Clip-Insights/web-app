@@ -128,10 +128,11 @@ export default function LibraryTable({
                 onFocus={(event) => {
                   const fromPointer = pointerDown.current;
                   pointerDown.current = false;
-                  if (event.target === event.currentTarget) {
-                    if (!fromPointer && event.currentTarget.matches?.(':focus-visible') !== false) setKeyboardActive(true);
-                    onCursor(index);
-                  }
+                  // Focus anywhere in the row (the row, its title link, checkbox or menu)
+                  // makes it the target of row shortcuts, so Delete, E and M never act on
+                  // a different file than the one the learner tabbed to.
+                  onCursor(index);
+                  if (event.target === event.currentTarget && !fromPointer && event.currentTarget.matches?.(':focus-visible') !== false) setKeyboardActive(true);
                 }}
                 onClick={(event) => {
                   // Clicks that only reach the row through portals (menus, dialogs) don't count.
