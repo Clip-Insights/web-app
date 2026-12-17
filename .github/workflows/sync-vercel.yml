@@ -13,7 +13,7 @@ concurrency:
 
 jobs:
   sync:
-    if: github.repository == 'Clip-Insights/clip-insights-fe' && github.ref == 'refs/heads/main'
+    if: github.repository == 'Clip-Insights/web-app' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -29,7 +29,7 @@ jobs:
             echo "::warning::Set VERCEL_REPO_TOKEN in Actions secrets and run this workflow again."
             exit 0
           fi
-          source_private=$(GH_TOKEN="$SOURCE_TOKEN" gh api repos/Clip-Insights/clip-insights-fe --jq .private)
+          source_private=$(GH_TOKEN="$SOURCE_TOKEN" gh api repos/Clip-Insights/web-app --jq .private)
           target_private=$(gh api repos/zubayr-ahmad/clip-insights-fe --jq .private)
           if [[ "$target_private" == true ]]; then
             OWNER_AUTHOR=true
@@ -43,7 +43,7 @@ jobs:
             SYNC_TOKEN="$token" git -c 'credential.helper=!f() { echo username=x-access-token; echo "password=$SYNC_TOKEN"; }; f' "$@"
           }
           git init -q
-          git remote add source https://github.com/Clip-Insights/clip-insights-fe.git
+          git remote add source https://github.com/Clip-Insights/web-app.git
           git remote add target https://github.com/zubayr-ahmad/clip-insights-fe.git
 
           # Resolve main at execution time so a queued rerun cannot publish an old SHA.
@@ -53,7 +53,7 @@ jobs:
           parent=$(git rev-parse target/main)
           # Accept the original baseline or a previous automated deployment only.
           if [[ "$parent" != adbbc406eabfa90de4252636ad3206fd773ba484 ]] &&
-             ! git log -1 --format=%s "$parent" | grep -Eq '^Deploy Clip-Insights/clip-insights-fe@[0-9a-f]{40}$'; then
+             ! git log -1 --format=%s "$parent" | grep -Eq '^Deploy Clip-Insights/web-app@[0-9a-f]{40}$'; then
             echo "::error::Personal main changed independently. Review it before resuming sync."
             exit 1
           fi
@@ -76,6 +76,6 @@ jobs:
             echo "Already synchronized."
             exit 0
           fi
-          commit=$(git commit-tree "$tree" -p "$parent" -m "Deploy Clip-Insights/clip-insights-fe@$source_sha")
+          commit=$(git commit-tree "$tree" -p "$parent" -m "Deploy Clip-Insights/web-app@$source_sha")
           # A concurrent change fails without a force push.
           authenticated_git "$GH_TOKEN" push target "$commit:refs/heads/main"
