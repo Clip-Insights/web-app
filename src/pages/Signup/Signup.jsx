@@ -1,6 +1,8 @@
 import { paidPlanSelection, readPlanSelection, withPlanSelection, planDestination, clearPendingPlanSelection, rememberPlanSelection } from "../../utils/planSelection";
 import { useEffect, useRef, useState } from "react";
 import Ink from '../../components/Brand/Ink';
+import useAsyncResource from '../../hooks/useAsyncResource';
+import { fetchPlans, formatStorage } from '../../services/planService';
 import useDocumentTitle from '../../hooks/useDocumentTitle';
 import { AuthSubmit } from '../../components/Auth/AuthActions';
 import { Link, Navigate, useLocation, useNavigate } from "react-router";
@@ -13,6 +15,19 @@ import { useAuth } from "../../context/useAuth";
 import { PASSWORD_HINT, isValidPassword } from "../../lib/password";
 
 const GOOGLE_FAILED = "Google sign-up didn’t work. Try again, or sign up with your email.";
+
+function FreePlanSummary() {
+  const { data } = useAsyncResource(fetchPlans);
+  const free = data?.find(plan => plan.slug === 'free');
+  const seePlans = <Link to="/pricing" className="rounded-sm font-medium text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring">See plans</Link>;
+
+  return (
+    <>
+      {free ? <>The Free plan includes {formatStorage(free.storage_limit_mb)} of storage and {free.daily_summaries} AI {free.daily_summaries === 1 ? 'summary' : 'summaries'} per 24 hours. {seePlans}</>
+        : <>Generous free allowances. {seePlans}</>}
+    </>
+  );
+}
 
 const Signup = () => {
   const selection = readPlanSelection(useLocation().search);
@@ -87,7 +102,7 @@ const Signup = () => {
         <p className="mt-3 text-sm leading-6 text-muted-foreground">
           {paid
             ? <>Keep your study PDFs in one place and get AI summaries of the videos you learn from. You’ll pick up {paid.name} with {paid.billing} billing right after this step and see the total before you pay. Nothing is charged until you confirm.</>
-            : <>Keep your study PDFs in one place and get AI summaries of the videos you learn from. The Free plan includes 100&nbsp;MB of storage and 5 AI summaries a day.</>}
+            : <>Keep your study PDFs in one place and get AI summaries of the videos you learn from. <FreePlanSummary /></>}
         </p>
       </div>
       {errors.form && <div className="mb-6"><Notice tone="error">{errors.form}</Notice></div>}

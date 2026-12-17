@@ -12,6 +12,7 @@ import { pendingPlanSelection, rememberPlanSelection } from '../../utils/planSel
 const auth= { isAuthenticated:false, login:vi.fn() };
 vi.mock('../../context/useAuth',()=>({useAuth:()=>auth}));
 vi.mock('../../services/authService',()=>({signIn:vi.fn(),signInWithGoogle:vi.fn(),signUp:vi.fn(),signUpWithGoogle:vi.fn()}));
+vi.mock('../../services/planService',async importOriginal=>({...await importOriginal(),fetchPlans:()=>new Promise(()=>{})}));
 vi.mock('../../components/Auth/AuthLayout',()=>({default:({children})=><div>{children}</div>}));
 vi.mock('@react-oauth/google',()=>{
  function GoogleButton({onSuccess}) { return <button onClick={()=>onSuccess({credential:'test-google-token'})}>Continue with Google</button>; }
@@ -81,7 +82,7 @@ describe('authentication with a selected plan',()=>{
   for (const entry of ['/signup?plan=platinum&billing=annual','/signup?plan=constructor','/signup?plan=free']) {
    const {unmount}=render(routes(entry));
    expect(screen.getByRole('heading',{level:1}).textContent).toBe('Create your free account.');
-   expect(screen.getByText(/The Free plan includes 100 MB/)).toBeTruthy();
+   expect(screen.getByText(/Generous free allowances/)).toBeTruthy();
    expect(screen.getByRole('button',{name:'Create free account'})).toBeTruthy();
    expect(screen.queryByText(/will be kept while/)).toBeNull();
    unmount();
