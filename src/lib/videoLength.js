@@ -10,7 +10,8 @@ export function formatVideoLength(tokens) {
   const minutes = Math.max(10, Math.round(budget / TOKENS_PER_MINUTE / 10) * 10);
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
-  const length = [hours && `${hours} h`, rest && `${rest} min`].filter(Boolean).join(' ');
+  // Non-breaking spaces keep "1 h 20 min" on one line.
+  const length = [hours && `${hours}\u00a0h`, rest && `${rest}\u00a0min`].filter(Boolean).join('\u00a0');
   return `Videos up to about ${length}`;
 }
 

@@ -9,7 +9,7 @@ import { toast } from 'sonner';
 import Notice from '../../components/Feedback/Notice';
 import ConfirmDeleteDialog from '../../components/Cards/ConfirmDeleteDialog';
 import usePlanActivation from '../../hooks/usePlanActivation';
-import { Check, Minus } from 'lucide-react';
+import { Check, CircleAlert, Minus } from 'lucide-react';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useAccountUsage } from '../../context/useAccountUsage';
 import { useAuth } from '../../context/useAuth';
@@ -232,7 +232,7 @@ function MobilePlanSummary({ plans, cycle, catalog, onCompare }) {
                 <span className="font-semibold underline underline-offset-2">{plan.name}</span>
                 <span className="font-medium tabular-nums">{price.showAnnual ? `$${price.annual}/yr` : `$${price.shown}/mo`}</span>
                 <span className="text-muted-foreground">{formatVideoLength(plan.transcript_token_budget)}</span>
-                <span className="text-muted-foreground">{plan.daily_summaries} AI summaries / 24 h</span>
+                <span className="text-muted-foreground">{plan.daily_summaries} AI summaries /{'\u00a0'}24{'\u00a0'}h</span>
                 <span className="text-muted-foreground">{formatStorage(plan.storage_limit_mb)} storage</span>
               </a>
             </li>
@@ -253,7 +253,10 @@ function CheckoutRecovery({ failure, busy, disabled, onRetry }) {
 
   return (
     <div className="space-y-2">
-      <p role={busy ? undefined : 'alert'} className="rounded-lg border bg-background p-3 text-sm text-foreground">{failure.message}</p>
+      <p role={busy ? undefined : 'alert'} className="flex items-start gap-2 rounded-lg border border-[color-mix(in_srgb,var(--destructive)_35%,var(--border))] bg-[color-mix(in_srgb,var(--destructive)_6%,var(--background))] p-3 text-sm text-foreground">
+        <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-destructive" />
+        <span>{failure.message}</span>
+      </p>
       {failure.paymentUnknown ? (
         <a ref={recovery} href="https://clipinsights.org/contact" className="inline-flex min-h-11 items-center rounded-sm text-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring">Contact support</a>
       ) : (
