@@ -3,7 +3,7 @@ import { Camera } from 'lucide-react';
 // Match the slide and captured moment in the homepage's interactive player.
 export function SaturnSlide() {
   return (
-    <div className="saturn-slide relative aspect-video overflow-hidden bg-foreground text-primary-foreground">
+    <div className="saturn-slide relative aspect-video overflow-hidden bg-foreground text-primary-foreground dark:bg-background dark:text-foreground">
       <img src="/brand/saturn.webp" srcSet="/brand/saturn-840.webp 840w, /brand/saturn.webp 1672w" sizes="(min-width: 1024px) 760px, 100vw" alt="" width="1672" height="941" className="size-full object-cover" />
       <div className="absolute top-[30%] left-[7%] leading-none">
         <span className="block text-[1.8cqw] font-semibold tracking-[.24em] uppercase">The Solar System</span>

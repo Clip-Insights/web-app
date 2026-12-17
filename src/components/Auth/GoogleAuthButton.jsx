@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { GoogleLogin, GoogleOAuthProvider } from '@react-oauth/google';
 import { AuthDivider } from './AuthActions';
+import { useResolvedTheme } from '@/hooks/useTheme';
 
 // Google's button takes a fixed pixel width between 200 and 400, so measure the
 // column and pass its width: full width on phones, capped at 400px elsewhere.
@@ -20,6 +21,7 @@ export default function GoogleAuthButton({ text, divider, onSuccess, onError }) 
   const [width, setWidth] = useState(null);
   const [failed, setFailed] = useState(false);
   const [ready, setReady] = useState(false);
+  const theme = useResolvedTheme();
   const unavailable = !clientId || failed;
   useEffect(() => {
     const element = slot.current;
@@ -37,10 +39,10 @@ export default function GoogleAuthButton({ text, divider, onSuccess, onError }) 
   if (unavailable) return null;
   return (
     <>
-      <div ref={slot} className="flex min-h-11 w-full justify-center">
+      <div ref={slot} className="flex min-h-11 w-full justify-center [color-scheme:light]">
         {width && (
           <GoogleOAuthProvider clientId={clientId} onScriptLoadSuccess={() => setReady(true)} onScriptLoadError={() => setFailed(true)}>
-            <GoogleLogin size="large" shape="rectangular" text={text} width={String(width)} onSuccess={onSuccess} onError={onError} />
+            <GoogleLogin size="large" shape="rectangular" theme={theme === 'dark' ? 'filled_black' : 'outline'} text={text} width={String(width)} onSuccess={onSuccess} onError={onError} />
           </GoogleOAuthProvider>
         )}
       </div>

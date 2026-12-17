@@ -118,3 +118,17 @@ describe('account settings', () => {
     expect(auth.logout).toHaveBeenCalled();
   });
 });
+
+describe('appearance', () => {
+  it('saves the chosen theme and applies it', () => {
+    renderSettings();
+    expect(screen.getByRole('radio', { name: 'System' }).checked).toBe(true);
+    fireEvent.click(screen.getByRole('radio', { name: 'Dark' }));
+    expect(screen.getByRole('radio', { name: 'Dark' }).checked).toBe(true);
+    expect(document.cookie).toContain('ci-theme=dark');
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
+    document.cookie = 'ci-theme=; path=/; max-age=0';
+    localStorage.removeItem('ci-theme');
+    document.documentElement.classList.remove('dark');
+  });
+});

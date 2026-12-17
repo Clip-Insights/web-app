@@ -12,6 +12,9 @@ import { Input } from '@/components/ui/input';
 import { fetchProfile, requestPasswordReset, updateProfileName } from '../../services/accountService';
 import { formatStorage } from '../../services/planService';
 import { formatMegabytes } from '@/lib/allowance';
+import { useThemePreference } from '@/hooks/useTheme';
+import { setTheme } from '@/lib/theme';
+import { THEME_OPTIONS } from '@/lib/themeOptions';
 import { LIBRARY_SHORTCUTS, searchKeys, sidebarKeys } from '@/lib/shortcuts';
 
 const NOT_LOADED = { status: 'loading', data: null };
@@ -51,6 +54,25 @@ function Unavailable({ what, onRetry }) {
   );
 }
 Unavailable.propTypes = { what: PropTypes.string.isRequired, onRetry: PropTypes.func };
+
+/** Saved in this browser and shared with clipinsights.org, so there is nothing to submit. */
+function ThemeChoice() {
+  const theme = useThemePreference();
+  return (
+    <fieldset aria-describedby="theme-hint" className="px-4 py-3">
+      <legend className="sr-only">Theme</legend>
+      <div className="grid grid-cols-3 gap-2 sm:max-w-md">
+        {THEME_OPTIONS.map(({ value, label, Icon }) => (
+          <label key={value} className="flex min-h-11 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-lg border border-input px-2 py-2 text-muted-foreground transition-colors hover:bg-muted has-checked:border-primary has-checked:bg-secondary has-checked:font-medium has-checked:text-secondary-foreground has-focus-visible:ring-3 has-focus-visible:ring-ring/50 sm:flex-row sm:gap-2">
+            <input type="radio" name="theme" value={value} checked={theme === value} onChange={() => setTheme(value)} className="sr-only" />
+            <Icon aria-hidden="true" className="size-4" />{label}
+          </label>
+        ))}
+      </div>
+      <p id="theme-hint" className="mt-2 text-xs text-muted-foreground">System follows your device. The choice also applies on clipinsights.org.</p>
+    </fieldset>
+  );
+}
 
 const NAME_LIMIT = 200;
 
@@ -165,7 +187,7 @@ export default function Settings() {
   return (
     <div className="mx-auto max-w-5xl">
       <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Settings</h1>
-      <p className="mt-1 text-sm text-muted-foreground">Your profile, password, plan and session.</p>
+      <p className="mt-1 text-sm text-muted-foreground">Your profile, password, plan, appearance and session.</p>
       <div className="mt-6">
         <div className="space-y-8">
           <Section id="profile" title="Profile">
@@ -199,6 +221,10 @@ export default function Settings() {
                 </dl>
               )}
             </div>
+          </Section>
+
+          <Section id="appearance" title="Appearance">
+            <div className={panel}><ThemeChoice /></div>
           </Section>
 
           <Section id="keyboard" title="Keyboard">

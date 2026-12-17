@@ -59,7 +59,7 @@ export const openCheckout = async (config, { onSuccess, onError } = {}) => {
     customData: { user_id: config.user_id },
     settings: {
       displayMode: "overlay",
-      theme: "light",
+      theme: document.documentElement.classList.contains("dark") ? "dark" : "light",
       showAddDiscounts: false,
     },
   });

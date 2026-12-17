@@ -18,7 +18,7 @@ export default function RecoveryScreen({ code, title, description, retry, home, 
         <BrandMark label="Clip Insights home" />
       </a>
       <div className="m-auto flex max-w-md flex-col items-center py-12 text-center">
-        {code && <p aria-hidden="true" className="select-none text-[120px] font-semibold leading-none tracking-[-0.04em] text-primary/15">{code}</p>}
+        {code && <p aria-hidden="true" className="select-none text-[120px] font-semibold leading-none tracking-[-0.04em] text-primary/15 dark:text-primary/30">{code}</p>}
         <h1 className="mt-2 text-3xl font-semibold leading-tight tracking-tight text-balance">{title}</h1>
         <p className="mt-3 text-[15px] leading-7 text-muted-foreground text-pretty">{description}</p>
         <div className="mt-8 flex flex-wrap justify-center gap-3">

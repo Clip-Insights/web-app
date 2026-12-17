@@ -1,15 +1,16 @@
 "use client"
 
 import { Toaster as Sonner } from "sonner";
+import { useResolvedTheme } from "@/hooks/useTheme";
 import { CircleCheckIcon, InfoIcon, TriangleAlertIcon, OctagonXIcon, Loader2Icon } from "lucide-react"
 
 const Toaster = ({
   ...props
 }) => {
+  const theme = useResolvedTheme();
   return (
     <Sonner
-      // The app has no dark mode yet; next-themes (a Next.js helper) is not used here.
-      theme="light"
+      theme={theme}
       className="toaster group"
       icons={{
         success: (

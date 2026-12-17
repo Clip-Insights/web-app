@@ -5,6 +5,9 @@
 /* Brand theme tokens, shared with the marketing site. The only place colors are defined. */
 @import './styles/theme.css';
 
+/* Scope `dark:` utilities to the .dark class on <html>, so the theme switch can override the OS preference. */
+@custom-variant dark (&:is(.dark *));
+
 /* Map the brand tokens to Tailwind utilities used by shadcn/ui components:
  * bg-primary, text-muted-foreground, border-border, rounded-lg, ... */
 @theme inline {
@@ -131,6 +134,11 @@
     0 4px 10px color-mix(in srgb, var(--primary-hover) 10%, transparent),
     inset 0 -2px 2px color-mix(in srgb, color-mix(in srgb, var(--primary-hover), var(--foreground) 35%) 16%, transparent);
 }
+/* In dark mode a light glow would read as a halo, so primary buttons sit flat. */
+.dark .primary-action:not(:focus-visible) { box-shadow: none; }
+/* The drawings and the Saturn frame keep their colours, turned down so they don't glare. */
+.dark [data-sketch] { filter: brightness(.88); }
+.dark .saturn-slide img { filter: brightness(.88); }
 [data-slot="sidebar-menu-button"] .lucide-folder { fill: currentColor; fill-opacity: .15; }
 .library-row:focus-visible {
   outline: 2px solid var(--ring);

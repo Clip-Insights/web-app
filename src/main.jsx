@@ -7,6 +7,10 @@ import { Analytics } from "@vercel/analytics/react";
 import AppErrorBoundary from './components/Feedback/AppErrorBoundary';
 
 import { Toaster } from '@/components/ui/sonner';
+import { subscribeToTheme } from '@/lib/theme';
+
+// For the whole visit, so "System" follows the OS on every page, including error screens.
+subscribeToTheme(() => {});
 
 createRoot(document.getElementById("root")).render(
   <AppErrorBoundary>
