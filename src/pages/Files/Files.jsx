@@ -15,7 +15,6 @@ import PreviewPane from '../../components/Library/PreviewPane';
 import { useAccountUsage } from '../../context/useAccountUsage';
 import FolderBar from '../../components/Library/FolderBar';
 import LibraryTable from '../../components/Library/LibraryTable';
-import FileDetails from '../../components/Library/FileDetails';
 import ShortcutsDialog from '../../components/Library/ShortcutsDialog';
 import ConfirmDeleteDialog from '../../components/Cards/ConfirmDeleteDialog';
 import MovePopup from '../../components/Cards/MovePopup';
@@ -110,6 +109,9 @@ export default function Files() {
   const emptyLibrary = library.status === 'ready' && view == null && library.files.length === 0 && library.folders.length === 0 && !library.foldersError;
   const current = rows[Math.min(cursor, rows.length - 1)];
   const openedFile = openId == null ? null : library.files.find(file => sameId(file.id, openId));
+  const openedIndex = rows.findIndex(file => sameId(file.id, openId));
+  const previousFile = openedIndex > 0 ? rows[openedIndex - 1] : null;
+  const nextFile = openedIndex >= 0 ? rows[openedIndex + 1] : null;
   const paneOpen = split && Boolean(openedFile) && rows.length > 0;
   const { clear: clearSelection, setIds: setSelectedIds } = selection;
   // Files that moved are done with, wherever the move started; failed ones stay selected.
@@ -225,6 +227,7 @@ export default function Files() {
 
   const onKeyDown = (event) => {
     if (dialog || editingId != null || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (event.target.closest('[data-preview-actions]')) return;
     if (!event.currentTarget.contains(event.target) || event.target.closest('input, textarea, select, [contenteditable]:not([contenteditable=false]), [role=menu], [role=dialog]')) return;
     const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
     const step = (delta) => {
@@ -398,23 +401,18 @@ export default function Files() {
                     <Kbd>J</Kbd> <Kbd>K</Kbd> move · <Kbd>Space</Kbd> preview · <Kbd>X</Kbd> select · <Kbd>E</Kbd> rename · <Kbd>O</Kbd> new tab · <Kbd>M</Kbd> move to folder <span className="hidden md:inline">· drag files onto a folder in the sidebar </span>· <Button variant="link" className="h-auto p-0 [@media(pointer:coarse)]:min-h-11 text-xs" onClick={() => setDialog({ type: 'shortcuts' })}><Keyboard aria-hidden="true" />All shortcuts</Button>
                   </p>
                 </div>
-                {openedFile && (split ? (
+                {openedFile && (
                   <PreviewPane
+                    mobile={!split}
+                    onPreviousFile={previousFile ? () => openFile(previousFile) : undefined}
+                    onNextFile={nextFile ? () => openFile(nextFile) : undefined}
                     file={openedFile} folder={isUnfiled(openedFile) ? null : library.folderById(openedFile.folder_id)}
                     downloading={downloading} onDownload={() => download(openedFile)} onClose={closeFile}
                     onRename={() => setDialog({ type: 'rename', id: openedFile.id })}
                     onMove={() => { setMoveError(''); setDialog({ type: 'move', ids: [openedFile.id] }); }}
                     onDelete={() => setDialog({ type: 'delete', ids: [openedFile.id] })}
                   />
-                ) : (
-                  <FileDetails
-                    file={openedFile} folder={isUnfiled(openedFile) ? null : library.folderById(openedFile.folder_id)}
-                    onClose={closeFile}
-                    onRename={() => setDialog({ type: 'rename', id: openedFile.id })}
-                    onMove={() => { setMoveError(''); setDialog({ type: 'move', ids: [openedFile.id] }); }}
-                    onDelete={() => setDialog({ type: 'delete', ids: [openedFile.id] })}
-                  />
-                ))}
+                )}
               </div>
             )}
           </section>

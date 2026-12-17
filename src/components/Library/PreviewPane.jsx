@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import PropTypes from 'prop-types';
-import { Download, ExternalLink, FileText, FolderInput, Pencil, Trash2, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, ExternalLink, FileText, FolderInput, Pencil, Trash2, X } from 'lucide-react';
+import PdfReader from './PdfReader';
+import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { Skeleton } from '../Loading/Skeletons';
 import { Spinner } from '@/components/ui/spinner';
 import { Button } from '@/components/ui/button';
@@ -11,17 +13,17 @@ import { cn } from '@/lib/utils';
 // without a load event the pane offers a new tab instead.
 const PREVIEW_TIMEOUT_MS = 8000;
 
-function OpenInNewTab({ file, ...props }) {
+function OpenInNewTab({ file, label = 'Open in new tab' }) {
   return (
-    <Button asChild variant="outline" size="sm" className="[@media(pointer:coarse)]:min-h-11" {...props}>
-      <a href={file.path} target="_blank" rel="noopener noreferrer"><ExternalLink aria-hidden="true" />Open in new tab</a>
+    <Button asChild variant="outline" size="sm" className="[@media(pointer:coarse)]:min-h-11">
+      <a href={file.path} target="_blank" rel="noopener noreferrer"><ExternalLink aria-hidden="true" />{label}</a>
     </Button>
   );
 }
-OpenInNewTab.propTypes = { file: PropTypes.object.isRequired };
+OpenInNewTab.propTypes = { file: PropTypes.object.isRequired, label: PropTypes.string };
 
 function Frame({ file }) {
-  const [state, setState] = useState('loading');
+  const [state, setState] = useState(file.path ? 'loading' : 'unavailable');
   useEffect(() => {
     const timer = setTimeout(() => setState(current => (current === 'loading' ? 'unavailable' : current)), PREVIEW_TIMEOUT_MS);
     return () => clearTimeout(timer);
@@ -46,25 +48,41 @@ function Frame({ file }) {
         </div>
       )}
       {/* Kept mounted after the timeout: a slow PDF that does arrive still replaces the message. */}
-      <iframe
+      {file.path && <iframe
         title={`Preview of ${file.name}`}
         src={`${file.path}#view=FitH&navpanes=0`}
         onLoad={() => setState('ready')}
         tabIndex={ready ? 0 : -1}
         className={cn('absolute inset-0 size-full', !ready && 'pointer-events-none opacity-0')}
-      />
+      />}
     </div>
   );
 }
 Frame.propTypes = { file: PropTypes.object.isRequired };
 
-/** The selected PDF beside the file table, on screens wide enough for both. */
-export default function PreviewPane({ file, folder, downloading = false, onClose, onDownload, onRename, onMove, onDelete }) {
+function FilePreview({ file }) {
+  const [basicViewer, setBasicViewer] = useState(false);
+  const showBasicViewer = useCallback(() => setBasicViewer(true), []);
+
+  if (!basicViewer) return <PdfReader url={file.path} onError={showBasicViewer} />;
   return (
-    <aside aria-labelledby="preview-title" className="enter sticky top-20 flex h-[max(28rem,calc(100svh-15.5rem))] w-1/2 shrink-0 flex-col self-start overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10 xl:w-[30rem] 2xl:w-[38rem]">
-      <div className="flex items-start gap-2 py-2 pr-1.5 pl-4">
+    <>
+      <p role="status" className="border-t px-4 py-1.5 text-xs text-muted-foreground">Showing the basic viewer</p>
+      <Frame file={file} />
+    </>
+  );
+}
+FilePreview.propTypes = { file: PropTypes.object.isRequired };
+
+export default function PreviewPane({
+  file, folder, mobile = false, downloading = false, onClose, onDownload, onRename, onMove, onDelete, onPreviousFile, onNextFile,
+}) {
+  const Title = mobile ? SheetTitle : 'h2';
+  const contents = (
+    <>
+      <div data-preview-actions className="flex items-start gap-2 py-2 pr-1.5 pl-4">
         <div className="min-w-0 flex-1 pt-1.5">
-          <h2 id="preview-title" title={file.name} className="line-clamp-2 text-sm font-semibold leading-snug tracking-tight wrap-anywhere">{fileTitle(file.name)}</h2>
+          <Title {...(!mobile && { id: 'preview-title' })} title={file.name} className="line-clamp-2 text-sm font-semibold leading-snug tracking-tight wrap-anywhere">{fileTitle(file.name)}</Title>
           <p className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground">
             {folder
               ? <span className="inline-flex min-w-0 items-center gap-1.5"><span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ background: folder.tone }} /><span className="truncate">{folder.name}</span></span>
@@ -73,10 +91,14 @@ export default function PreviewPane({ file, folder, downloading = false, onClose
             <span aria-hidden="true">·</span><span className="tabular-nums">{formatBytes(file.size)}</span>
           </p>
         </div>
-        <Button variant="ghost" size="icon" aria-label="Close preview" title="Close preview (Esc)" onClick={onClose} className="text-muted-foreground [@media(pointer:coarse)]:size-11"><X aria-hidden="true" /></Button>
+        <div role="group" aria-label="File navigation" className="flex">
+          <Button variant="ghost" size="icon" aria-label="Previous file" title="Previous file" disabled={!onPreviousFile} onClick={onPreviousFile} className="[@media(pointer:coarse)]:size-11"><ChevronLeft aria-hidden="true" /></Button>
+          <Button variant="ghost" size="icon" aria-label="Next file" title="Next file" disabled={!onNextFile} onClick={onNextFile} className="[@media(pointer:coarse)]:size-11"><ChevronRight aria-hidden="true" /></Button>
+        </div>
+        <Button variant="ghost" size="icon" aria-label={mobile ? 'Close details' : 'Close preview'} title="Close preview (Esc)" onClick={onClose} className="text-muted-foreground [@media(pointer:coarse)]:size-11"><X aria-hidden="true" /></Button>
       </div>
-      <div className="flex flex-wrap items-center gap-2 px-4 pb-3">
-        <OpenInNewTab file={file} />
+      <div data-preview-actions className="flex flex-wrap items-center gap-2 px-4 pb-3">
+        <OpenInNewTab file={file} label={mobile ? 'Open PDF' : undefined} />
         <Button variant="outline" size="sm" className="[@media(pointer:coarse)]:min-h-11" disabled={downloading} aria-busy={downloading} onClick={onDownload}>
           {downloading ? <Spinner aria-hidden="true" /> : <Download aria-hidden="true" />}Download
         </Button>
@@ -86,8 +108,23 @@ export default function PreviewPane({ file, folder, downloading = false, onClose
           <Button variant="ghost" size="icon-sm" aria-label="Delete" title="Delete" onClick={onDelete} className="text-muted-foreground [@media(pointer:coarse)]:size-11 hover:bg-destructive/10 hover:text-destructive"><Trash2 aria-hidden="true" /></Button>
         </div>
       </div>
-      {/* A new iframe per file: changing one iframe's src would add browser history entries. */}
-      <Frame key={`${file.id}:${file.path}`} file={file} />
+      <FilePreview key={`${file.id}:${file.path}`} file={file} />
+    </>
+  );
+
+  if (mobile) {
+    return (
+      <Sheet open onOpenChange={(open) => { if (!open) onClose(); }}>
+        <SheetContent side="bottom" showCloseButton={false} aria-describedby={undefined} onCloseAutoFocus={(event) => event.preventDefault()} className="h-[85svh]! gap-0 overflow-hidden rounded-t-xl pb-[env(safe-area-inset-bottom)] sm:mx-auto sm:max-w-lg">
+          {contents}
+        </SheetContent>
+      </Sheet>
+    );
+  }
+
+  return (
+    <aside aria-labelledby="preview-title" className="enter sticky top-20 flex h-[max(28rem,calc(100svh-15.5rem))] w-1/2 shrink-0 flex-col self-start overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10 xl:w-[30rem] 2xl:w-[38rem]">
+      {contents}
     </aside>
   );
 }
@@ -95,6 +132,7 @@ export default function PreviewPane({ file, folder, downloading = false, onClose
 PreviewPane.propTypes = {
   file: PropTypes.shape({ id: PropTypes.oneOfType([PropTypes.number, PropTypes.string]).isRequired, name: PropTypes.string.isRequired, path: PropTypes.string, size: PropTypes.number, created_date: PropTypes.string }).isRequired,
   folder: PropTypes.shape({ name: PropTypes.string, tone: PropTypes.string }),
-  downloading: PropTypes.bool,
+  mobile: PropTypes.bool, downloading: PropTypes.bool,
+  onPreviousFile: PropTypes.func, onNextFile: PropTypes.func,
   onClose: PropTypes.func.isRequired, onDownload: PropTypes.func.isRequired, onRename: PropTypes.func.isRequired, onMove: PropTypes.func.isRequired, onDelete: PropTypes.func.isRequired,
 };

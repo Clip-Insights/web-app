@@ -13,6 +13,10 @@ const request = vi.fn();
 vi.mock('sonner',()=>({toast:{success:vi.fn(),error:vi.fn()}}));
 vi.mock('../../context/useAuth',()=>({useAuth:()=>({authRequest:request,isAuthenticated:true})}));
 vi.mock('../../services/planService',()=>({fetchMyPlan:vi.fn()}));
+vi.mock('pdfjs-dist',()=>({
+ GlobalWorkerOptions:{},
+ getDocument:()=>({promise:Promise.reject(new Error('PDF unavailable')),destroy:async()=>{}}),
+}));
 const show = path => render(<MemoryRouter initialEntries={[path]}><LibraryProvider><Routes><Route element={<TitledRoutes/>}><Route path="/files/:folder_id?" element={<Files/>}/><Route path="/folders" element={<h1>Folders destination</h1>}/></Route></Routes></LibraryProvider></MemoryRouter>);
 // jsdom matches no media query, which is the narrow layout; this is the one with the preview pane.
 const realMatchMedia=window.matchMedia;
@@ -467,7 +471,7 @@ describe('file preview',()=>{
    expect(frame()).toBeNull();
    await user.click(cell(2));
    const pane=await screen.findByRole('complementary',{name:'Atoms'});
-   expect(within(pane).getByTitle('Preview of Atoms.pdf').getAttribute('src')).toBe('https://files.test/atoms.pdf#view=FitH&navpanes=0');
+   expect((await within(pane).findByTitle('Preview of Atoms.pdf')).getAttribute('src')).toBe('https://files.test/atoms.pdf#view=FitH&navpanes=0');
    expect(pane.textContent).toMatch(/Not in a folder.*Saved Mar 2, 2026.*1\.0 MB/);
    expect(within(pane).getByRole('link',{name:'Open in new tab'}).getAttribute('href')).toBe('https://files.test/atoms.pdf');
    expect(router.location.search).toBe('?file=2');
@@ -628,6 +632,19 @@ describe('file preview',()=>{
    expect(frame()).toBeNull();
   });
 
+  it('uses the visible sort order for previous and next file', async () => {
+   const user = userEvent.setup();
+   open('/files?file=2');
+   const pane = await screen.findByRole('complementary', {name:'Atoms'});
+   await user.click(within(pane).getByRole('button', {name:'Previous file'}));
+   expect(router.location.search).toBe('?file=1');
+   expect(within(pane).getByRole('button', {name:'Previous file'}).disabled).toBe(true);
+   await user.click(within(pane).getByRole('button', {name:'Next file'}));
+   await user.click(within(pane).getByRole('button', {name:'Next file'}));
+   expect(router.location.search).toBe('?file=3');
+   expect(within(pane).getByRole('button', {name:'Next file'}).disabled).toBe(true);
+  });
+
   it('restores the file from ?file= and makes it the current row',async()=>{
    open('/files?file=3');
    expect(await screen.findByTitle('Preview of Bonds.pdf')).toBeTruthy();
@@ -675,18 +692,19 @@ describe('file preview',()=>{
   });
 
   it('offers a new tab when the frame has not loaded after 8 seconds',async()=>{
-   vi.useFakeTimers({shouldAdvanceTime:true});
+   const timer=vi.spyOn(window,'setTimeout');
    try {
     open('/files?file=1');
-    await screen.findByTitle('Preview of Waves.pdf');
-    act(()=>vi.advanceTimersByTime(7000));
+    const iframe=await screen.findByTitle('Preview of Waves.pdf');
+    await waitFor(()=>expect(timer).toHaveBeenCalledWith(expect.any(Function),8000));
     expect(screen.queryByText('Preview isn’t available here.')).toBeNull();
-    act(()=>vi.advanceTimersByTime(1100));
+    const [expire]=timer.mock.calls.find(([, delay])=>delay===8000);
+    act(()=>expire());
     const message=screen.getByText('Preview isn’t available here.');
     expect(within(message.parentElement).getByRole('link',{name:'Open in new tab'}).getAttribute('href')).toBe('https://files.test/waves.pdf');
-    fireEvent.load(screen.getByTitle('Preview of Waves.pdf'));
+    fireEvent.load(iframe);
     expect(screen.queryByText('Preview isn’t available here.')).toBeNull();
-   } finally { vi.useRealTimers(); }
+   } finally { timer.mockRestore(); }
   });
 
   it('moves the file from the pane',async()=>{
@@ -735,14 +753,14 @@ describe('file preview',()=>{
  });
 
  describe('below lg',()=>{
-  it('opens the details sheet with Open PDF and no iframe',async()=>{
+  it('opens the mobile reader with Open PDF and a basic viewer fallback',async()=>{
    const user=userEvent.setup();
    open();
    await ready();
    await user.click(cell(2));
    const sheet=await screen.findByRole('dialog',{name:'Atoms'});
    expect(within(sheet).getByRole('link',{name:/Open PDF/}).getAttribute('href')).toBe('https://files.test/atoms.pdf');
-   expect(frame()).toBeNull();
+   expect(await screen.findByText('Showing the basic viewer')).toBeTruthy();
    expect(router.location.search).toBe('?file=2');
   });
 
@@ -752,7 +770,7 @@ describe('file preview',()=>{
    await ready();
    await user.click(screen.getByRole('link',{name:'Atoms'}));
    expect(await screen.findByRole('dialog',{name:'Atoms'})).toBeTruthy();
-   expect(frame()).toBeNull();
+   expect(await screen.findByText('Showing the basic viewer')).toBeTruthy();
    expect(router.location.search).toBe('?file=2');
   });
 
@@ -763,7 +781,7 @@ describe('file preview',()=>{
    await user.click(screen.getByRole('button',{name:'Actions for Waves.pdf'}));
    await user.click(screen.getByRole('menuitem',{name:'Details'}));
    expect(await screen.findByRole('dialog',{name:'Waves'})).toBeTruthy();
-   expect(frame()).toBeNull();
+   expect(await screen.findByText('Showing the basic viewer')).toBeTruthy();
   });
 
   it('closes the sheet back to the row',async()=>{
