@@ -10,8 +10,8 @@ export default function LibraryLoadError({ onRetry = () => window.location.reloa
       <EmptyDescription>{unavailable ? 'It may have been removed, or you may not have access to it.' : 'Check your connection, then try again.'}</EmptyDescription>
     </EmptyHeader>
     <EmptyContent className="flex-row flex-wrap justify-center gap-3">
-      <Button variant="outline" onClick={onRetry}>Try again</Button>
-      {unavailable && <Button asChild><Link to="/folders">All folders</Link></Button>}
+      <Button variant="outline" onClick={onRetry} className="[@media(pointer:coarse)]:min-h-11">Try again</Button>
+      {unavailable && <Button asChild className="[@media(pointer:coarse)]:min-h-11"><Link to="/folders">All folders</Link></Button>}
     </EmptyContent>
   </Empty>;
 }

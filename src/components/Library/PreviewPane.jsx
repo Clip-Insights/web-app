@@ -13,7 +13,7 @@ const PREVIEW_TIMEOUT_MS = 8000;
 
 function OpenInNewTab({ file, ...props }) {
   return (
-    <Button asChild variant="outline" size="sm" {...props}>
+    <Button asChild variant="outline" size="sm" className="[@media(pointer:coarse)]:min-h-11" {...props}>
       <a href={file.path} target="_blank" rel="noopener noreferrer"><ExternalLink aria-hidden="true" />Open in new tab</a>
     </Button>
   );
@@ -73,17 +73,17 @@ export default function PreviewPane({ file, folder, downloading = false, onClose
             <span aria-hidden="true">·</span><span className="tabular-nums">{formatBytes(file.size)}</span>
           </p>
         </div>
-        <Button variant="ghost" size="icon" aria-label="Close preview" title="Close preview (Esc)" onClick={onClose} className="text-muted-foreground"><X aria-hidden="true" /></Button>
+        <Button variant="ghost" size="icon" aria-label="Close preview" title="Close preview (Esc)" onClick={onClose} className="text-muted-foreground [@media(pointer:coarse)]:size-11"><X aria-hidden="true" /></Button>
       </div>
       <div className="flex flex-wrap items-center gap-2 px-4 pb-3">
         <OpenInNewTab file={file} />
-        <Button variant="outline" size="sm" disabled={downloading} aria-busy={downloading} onClick={onDownload}>
+        <Button variant="outline" size="sm" className="[@media(pointer:coarse)]:min-h-11" disabled={downloading} aria-busy={downloading} onClick={onDownload}>
           {downloading ? <Spinner aria-hidden="true" /> : <Download aria-hidden="true" />}Download
         </Button>
         <div className="ml-auto flex gap-1">
-          <Button variant="ghost" size="icon-sm" aria-label="Rename" title="Rename" onClick={onRename} className="text-muted-foreground"><Pencil aria-hidden="true" /></Button>
-          <Button variant="ghost" size="icon-sm" aria-label="Move to folder" title="Move to folder" onClick={onMove} className="text-muted-foreground"><FolderInput aria-hidden="true" /></Button>
-          <Button variant="ghost" size="icon-sm" aria-label="Delete" title="Delete" onClick={onDelete} className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"><Trash2 aria-hidden="true" /></Button>
+          <Button variant="ghost" size="icon-sm" aria-label="Rename" title="Rename" onClick={onRename} className="text-muted-foreground [@media(pointer:coarse)]:size-11"><Pencil aria-hidden="true" /></Button>
+          <Button variant="ghost" size="icon-sm" aria-label="Move to folder" title="Move to folder" onClick={onMove} className="text-muted-foreground [@media(pointer:coarse)]:size-11"><FolderInput aria-hidden="true" /></Button>
+          <Button variant="ghost" size="icon-sm" aria-label="Delete" title="Delete" onClick={onDelete} className="text-muted-foreground [@media(pointer:coarse)]:size-11 hover:bg-destructive/10 hover:text-destructive"><Trash2 aria-hidden="true" /></Button>
         </div>
       </div>
       {/* A new iframe per file: changing one iframe's src would add browser history entries. */}

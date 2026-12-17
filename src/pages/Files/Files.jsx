@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
-import { FolderInput, FolderPlus, Keyboard, Search, Trash2, Upload, X } from 'lucide-react';
+import { FolderInput, FolderPlus, Keyboard, MoreHorizontal, Search, Trash2, Upload, X } from 'lucide-react';
 import { Plane, Stars } from '../../components/Brand/Sketches';
 import ExtensionCta from '../../components/Auth/ExtensionCta';
 import { GUIDE_URL } from '@/lib/onboarding';
@@ -24,6 +24,7 @@ import LibraryLoadError from '../../components/Cards/LibraryLoadError';
 import Notice from '../../components/Feedback/Notice';
 import { FileListSkeleton } from '../../components/Loading/Skeletons';
 import { Button } from '@/components/ui/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Kbd } from '@/components/ui/kbd';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { UNFILED, fileTitle, isUnfiled, namedFiles, sameId, visibleFiles, withExtension } from '@/lib/library';
@@ -94,7 +95,7 @@ export default function Files() {
   const missingFolder = library.status === 'ready' && view && view !== UNFILED && !folder && !library.foldersError;
   const heading = view == null ? 'All files' : view === UNFILED ? 'Not in a folder' : folder?.name ?? 'Folder';
   const inView = view == null ? library.files.length : view === UNFILED ? library.unfiledCount : folder?.items ?? 0;
-  const emptyLibrary = library.status === 'ready' && view == null && library.files.length === 0;
+  const emptyLibrary = library.status === 'ready' && view == null && library.files.length === 0 && library.folders.length === 0 && !library.foldersError;
   const current = rows[Math.min(cursor, rows.length - 1)];
   const openedFile = openId == null ? null : library.files.find(file => sameId(file.id, openId));
   const paneOpen = split && Boolean(openedFile) && rows.length > 0;
@@ -238,8 +239,8 @@ export default function Files() {
     else if (key === 'Delete' || key === 'Backspace') { event.preventDefault(); setDialog({ type: 'delete', ids: targets(current) }); }
   };
 
-  const uploadButton = (label) => (
-    <Button disabled={uploading > 0} aria-busy={uploading > 0} onClick={() => uploadInput.current?.click()} className="font-semibold">
+  const uploadButton = (label, className) => (
+    <Button disabled={uploading > 0} aria-busy={uploading > 0} onClick={() => uploadInput.current?.click()} className={cn("font-semibold [@media(pointer:coarse)]:min-h-11", className)}>
       {uploading ? <Spinner aria-hidden="true" /> : <Upload aria-hidden="true" />}
       {uploading > 1 ? `Uploading · ${uploading} left` : uploading ? 'Uploading…' : label}
     </Button>
@@ -262,19 +263,47 @@ export default function Files() {
           <span className="truncate">{folder ? `Drop PDFs into ${folder.name}` : "Drop PDFs to upload"}</span>
         </div>
       )}
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
+      {view != null && (
+        <nav aria-label="Breadcrumb" className="mb-2 flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
+          <Link to="/files" className="inline-flex shrink-0 items-center rounded-sm hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:min-h-11">Library</Link>
+          <span aria-hidden="true">/</span>
+          <span aria-current="page" className="truncate">{heading}</span>
+        </nav>
+      )}
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="truncate text-2xl font-semibold tracking-tight sm:text-3xl">{heading}{view == null && <Stars className="twinkle ml-2 inline-block w-[.9em] align-top" />}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {library.status === 'ready' ? `${plural(inView, 'PDF')}${view == null ? ' in your library' : ''}` : 'Your saved PDFs, ready for another look.'}
-            {plan?.max_file_size_mb ? ` · Up to ${plan.max_file_size_mb} MB per file on ${plan.name ?? 'your plan'}` : ''}
-          </p>
+          <h1 className="flex min-w-0 items-baseline gap-2 text-2xl font-semibold tracking-tight sm:text-3xl">
+            <span className="truncate">{heading}</span>
+            {library.status === 'ready' && !missingFolder && (
+              <span className="shrink-0 text-base font-normal tracking-normal text-muted-foreground">· {inView}<span className="sr-only">{inView === 1 ? " file" : " files"}</span></span>
+            )}
+            {view == null && <Stars className="twinkle w-[.9em] shrink-0 self-start" />}
+          </h1>
+          {plan?.max_file_size_mb && <p className="mt-1 text-sm text-muted-foreground">Up to {plan.max_file_size_mb} MB per file on {plan.name ?? 'your plan'}</p>}
         </div>
-        {/* An empty library has one upload action, in its empty state. */}
         {!emptyLibrary && (
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" onClick={() => setDialog({ type: 'newFolder' })}><FolderPlus aria-hidden="true" />New folder</Button>
-            {uploadButton(folder ? 'Upload here' : 'Upload PDF')}
+            {folder ? (
+              <>
+                <DropdownMenu modal={false}>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="outline" className="[@media(pointer:coarse)]:min-h-11"><MoreHorizontal aria-hidden="true" />More<span className="sr-only"> folder actions</span></Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem onSelect={() => setDialog({ type: 'renameFolder', folder })} className="[@media(pointer:coarse)]:min-h-11">Rename</DropdownMenuItem>
+                    <DropdownMenuItem variant="destructive" onSelect={() => setDialog({ type: 'deleteFolder', folder })} className="[@media(pointer:coarse)]:min-h-11">Delete</DropdownMenuItem>
+                    <DropdownMenuItem disabled={uploading > 0} onSelect={() => uploadInput.current?.click()} className="sm:hidden [@media(pointer:coarse)]:min-h-11">Upload here</DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+                {uploadButton('Upload here', 'max-sm:hidden')}
+                {uploading > 0 && <span role="status" className="self-center text-sm text-muted-foreground sm:hidden">Uploading…</span>}
+              </>
+            ) : (
+              <>
+                <Button variant="outline" onClick={() => setDialog({ type: 'newFolder' })} className="[@media(pointer:coarse)]:min-h-11"><FolderPlus aria-hidden="true" />New folder</Button>
+                {uploadButton('Upload PDF')}
+              </>
+            )}
           </div>
         )}
       </div>
@@ -305,9 +334,9 @@ export default function Files() {
               {selection.selected.length > 0 ? (
                 <>
                   <span role="status" className="mr-1 text-sm font-medium">{selection.selected.length} selected</span>
-                  <Button variant="outline" disabled={busy} onClick={() => { setMoveError(''); setDialog({ type: 'move', ids: selection.selected }); }}><FolderInput aria-hidden="true" />Move<Kbd className="hidden sm:inline-flex">M</Kbd></Button>
-                  <Button variant="outline" disabled={busy} onClick={() => setDialog({ type: 'delete', ids: selection.selected })} className="text-destructive hover:bg-destructive/10 hover:text-destructive"><Trash2 aria-hidden="true" />Delete</Button>
-                  <Button variant="ghost" disabled={busy} onClick={selection.clear}><X aria-hidden="true" />Clear<Kbd className="hidden sm:inline-flex">Esc</Kbd></Button>
+                  <Button variant="outline" disabled={busy} onClick={() => { setMoveError(''); setDialog({ type: 'move', ids: selection.selected }); }} className="[@media(pointer:coarse)]:min-h-11"><FolderInput aria-hidden="true" />Move<Kbd className="hidden sm:inline-flex">M</Kbd></Button>
+                  <Button variant="outline" disabled={busy} onClick={() => setDialog({ type: 'delete', ids: selection.selected })} className="text-destructive hover:bg-destructive/10 hover:text-destructive [@media(pointer:coarse)]:min-h-11"><Trash2 aria-hidden="true" />Delete</Button>
+                  <Button variant="ghost" disabled={busy} onClick={selection.clear} className="[@media(pointer:coarse)]:min-h-11"><X aria-hidden="true" />Clear<Kbd className="hidden sm:inline-flex">Esc</Kbd></Button>
                 </>
               ) : (
                 <>
@@ -321,7 +350,7 @@ export default function Files() {
                     />
                     <Kbd className="absolute right-2.5 top-1/2 hidden -translate-y-1/2 sm:inline-flex">/</Kbd>
                   </div>
-                  {inView > 0 && <span className="ml-auto text-xs tabular-nums text-muted-foreground" aria-live="polite">{query ? `${rows.length} of ${inView}` : plural(inView, 'file')}</span>}
+                  {query && inView > 0 && <span className="ml-auto text-xs tabular-nums text-muted-foreground" aria-live="polite">{`${rows.length} of ${inView}`}</span>}
                 </>
               )}
             </div>
@@ -331,11 +360,11 @@ export default function Files() {
                 <Plane className="w-24" />
                 <h2 className="mt-3 text-base font-semibold">{view == null ? 'Your library is empty' : view === UNFILED ? 'Every file is in a folder' : 'No files in this folder yet'}</h2>
                 <p className="mt-1 max-w-sm text-sm text-muted-foreground">{view === UNFILED ? 'Files you upload without choosing a folder appear here.' : <>Choose a PDF to upload.<span className="[@media(hover:none)_and_(pointer:coarse)]:hidden"> You can also drop one anywhere on this page.</span></>}</p>
-                {view !== UNFILED && <Button variant="outline" className="mt-4" onClick={() => uploadInput.current?.click()}>Choose a PDF</Button>}
+                {view !== UNFILED && <Button variant="outline" className="mt-4 [@media(pointer:coarse)]:min-h-11" onClick={() => uploadInput.current?.click()}>Choose a PDF</Button>}
               </div>
             ) : rows.length === 0 ? (
               <div className="rounded-xl bg-card px-6 py-12 text-center text-sm text-muted-foreground ring-1 ring-foreground/10">
-                No file names contain “{query}”. <Button variant="link" className="h-auto p-0" onClick={() => setQuery('')}>Clear filter</Button>
+                No file names contain “{query}”. <Button variant="link" className="h-auto p-0 [@media(pointer:coarse)]:min-h-11" onClick={() => setQuery('')}>Clear filter</Button>
               </div>
             ) : (
               <div className="flex items-start gap-5">
@@ -354,7 +383,7 @@ export default function Files() {
                     />
                   </TooltipProvider>
                   <p className="mt-3 hidden text-xs text-muted-foreground sm:block">
-                    <Kbd>J</Kbd> <Kbd>K</Kbd> move · <Kbd>Space</Kbd> preview · <Kbd>X</Kbd> select · <Kbd>E</Kbd> rename · <Kbd>O</Kbd> new tab · <Kbd>M</Kbd> move to folder <span className="hidden md:inline">· drag files onto a folder in the sidebar </span>· <Button variant="link" className="h-auto p-0 text-xs" onClick={() => setDialog({ type: 'shortcuts' })}><Keyboard aria-hidden="true" />All shortcuts</Button>
+                    <Kbd>J</Kbd> <Kbd>K</Kbd> move · <Kbd>Space</Kbd> preview · <Kbd>X</Kbd> select · <Kbd>E</Kbd> rename · <Kbd>O</Kbd> new tab · <Kbd>M</Kbd> move to folder <span className="hidden md:inline">· drag files onto a folder in the sidebar </span>· <Button variant="link" className="h-auto p-0 [@media(pointer:coarse)]:min-h-11 text-xs" onClick={() => setDialog({ type: 'shortcuts' })}><Keyboard aria-hidden="true" />All shortcuts</Button>
                   </p>
                 </div>
                 {openedFile && (split ? (
@@ -384,6 +413,20 @@ export default function Files() {
         <RenamePopup fileName={fileTitle(openedFile.name)} onCancel={() => setDialog(null)} onRename={async (name) => { await library.rename(openedFile.id, withExtension(name, openedFile.name)); setDialog(null); }} />
       )}
       {dialog?.type === 'newFolder' && <RenamePopup fileName="" title="New folder" label="Folder name" submitLabel="Create folder" busyLabel="Creating…" onCancel={() => setDialog(null)} onRename={async (name) => { await library.createFolder(name); setDialog(null); }} />}
+      {dialog?.type === 'renameFolder' && (
+        <RenamePopup fileName={dialog.folder.name} title="Rename folder" label="Folder name" onCancel={() => setDialog(null)} onRename={async (name) => { await library.renameFolder(dialog.folder.id, name); setDialog(null); }} />
+      )}
+      {dialog?.type === 'deleteFolder' && (
+        <ConfirmDeleteDialog
+          title="Delete folder?"
+          description={<span className="wrap-break-word">{dialog.folder.items > 0
+            ? <>This permanently deletes “{dialog.folder.name}” and the {plural(dialog.folder.items, 'file')} in it from your account.</>
+            : <>This permanently deletes “{dialog.folder.name}” from your account.</>}</span>}
+          confirmLabel="Delete folder"
+          onConfirm={async () => { await library.deleteFolder(dialog.folder.id); setDialog(null); navigate('/files', { replace: true }); }}
+          onCancel={() => setDialog(null)}
+        />
+      )}
       {dialog?.type === 'move' && (
         <MovePopup
           folders={library.folders.filter(entry => !dialog.ids.every(id => sameId(library.files.find(file => sameId(file.id, id))?.folder_id, entry.id)))}

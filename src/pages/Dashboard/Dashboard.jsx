@@ -36,6 +36,8 @@ const Dashboard = () => {
   const uploadInput = useRef(null);
   const [uploading, setUploading] = useState(false);
   const name = profile.data?.name || '';
+  const noFiles = library.status === 'ready' && library.files.length === 0;
+  const emptyLibrary = noFiles && library.folders?.length === 0 && !library.foldersError;
   const today = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
 
   const upload = async (file) => {
@@ -59,11 +61,11 @@ const Dashboard = () => {
           {profile.status === 'error' && <Button variant="link" onClick={profile.retry} className="mt-2 px-0 text-muted-foreground underline">Your profile couldn’t load. Try again</Button>}
         </div>
         <input ref={uploadInput} type="file" accept=".pdf,application/pdf" className="hidden" onChange={(event) => { upload(event.target.files?.[0]); event.target.value = ''; }} />
-        <Button onClick={() => uploadInput.current?.click()} aria-busy={uploading} disabled={uploading || library.status !== 'ready'}>{uploading ? <Spinner aria-hidden="true" /> : <Upload aria-hidden="true" />}{uploading ? 'Uploading…' : 'Upload PDF'}</Button>
+        {!emptyLibrary && <Button className="[@media(pointer:coarse)]:min-h-11" onClick={() => uploadInput.current?.click()} aria-busy={uploading} disabled={uploading || library.status !== 'ready'}>{uploading ? <Spinner aria-hidden="true" /> : <Upload aria-hidden="true" />}{uploading ? 'Uploading…' : 'Upload PDF'}</Button>}
       </div>
 
       {/* A new account gets its next step and nothing else; quotas mean nothing yet. */}
-      {library.status === 'ready' && library.files.length === 0 ? (
+      {noFiles ? (
         <SetupChecklist uploading={uploading} onUpload={() => uploadInput.current?.click()} />
       ) : (
         <div className={cn('grid gap-8', library.status !== 'error' && 'lg:grid-cols-[minmax(0,1fr)_240px] xl:grid-cols-[minmax(0,1fr)_260px] xl:gap-10')}>

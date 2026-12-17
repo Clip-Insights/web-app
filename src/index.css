@@ -166,23 +166,6 @@
     margin-inline: -0.375rem;
     margin-block: -0.625rem;
   }
-  .file-row-body {
-    flex: 1 1 0%;
-  }
-  .file-row-link {
-    min-width: 2.75rem;
-    min-height: 2.75rem;
-    padding-top: 0.375rem;
-    padding-bottom: 1.125rem;
-    margin-top: -0.375rem;
-    margin-bottom: -1.125rem;
-  }
-}
-@media (width >= 48rem) and (pointer: coarse) {
-  .file-row-link {
-    padding-block: 0.75rem;
-    margin-block: -0.75rem;
-  }
 }
 
 /* Keep content usable from the first frame, including when motion is disabled. */

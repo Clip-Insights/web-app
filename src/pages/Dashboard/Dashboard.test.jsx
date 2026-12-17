@@ -70,7 +70,7 @@ describe('continue studying', () => {
     library = { folders, files: [...files, ...['13', '14', '15'].map(id => ({ id: Number(id), name: `Old ${id}.pdf`, path: '#', size: MB, folder_id: null, created_date: `2026-02-${id}T10:00:00Z` }))] };
     show();
     const rows = within(await screen.findByRole('list', { name: 'More recent files' })).getAllByRole('listitem');
-    expect(rows.map(row => row.querySelector('a').textContent)).toEqual(['Loose notes', 'Waves', 'Old 15', 'Old 14']);
+    expect(rows.map(row => row.querySelector('a').getAttribute('aria-label'))).toEqual(['Loose notes', 'Waves', 'Old 15', 'Old 14']);
     expect(rows.map(row => row.classList.contains('max-sm:hidden'))).toEqual([false, false, false, true]);
     expect(screen.getByRole('link', { name: 'See all files' }).getAttribute('href')).toBe('/files');
   });
@@ -123,6 +123,7 @@ describe('an empty library', () => {
     expect(screen.queryByRole('region', { name: /plan$|Usage/ })).toBeNull();
     expect(screen.queryByRole('region', { name: 'Where your storage goes' })).toBeNull();
     expect(within(setup).getAllByRole('listitem')).toHaveLength(3);
+    expect(screen.queryByRole('button', { name: 'Upload PDF' })).toBeNull();
   });
 
   it('opens one step at a time, starting with the extension', async () => {

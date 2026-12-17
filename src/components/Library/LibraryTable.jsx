@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
-import { ArrowDown, ArrowUp, ExternalLink } from 'lucide-react';
+import { ArrowDown, ArrowUp, ExternalLink, ChevronDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import FileTypeIcon from '../Cards/FileTypeIcon';
@@ -13,6 +13,12 @@ import { cn } from '@/lib/utils';
 // sidebar both change how much room there is. What doesn't fit moves under the name.
 // Keys that move through the table. Modifiers and action keys alone don't reveal the cursor rail.
 const NAVIGATION_KEYS = new Set(['ArrowDown', 'ArrowUp', 'Home', 'End', 'Tab', 'j', 'k', 'J', 'K']);
+
+const SORT_LABELS = {
+  latest: 'Saved, newest first',
+  name: 'Name, A to Z',
+  size: 'Size, largest first',
+};
 
 const COLUMNS = [
   { id: 'name', label: 'Name', sort: 'name' },
@@ -85,6 +91,15 @@ export default function LibraryTable({
 
   return (
     <div className="@container overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10">
+      <div className="flex items-center justify-end gap-2 px-3 py-1 @lg:hidden">
+        <label htmlFor="library-sort" className="text-xs text-muted-foreground">Sort</label>
+        <div className="relative">
+          <select id="library-sort" value={sort} onChange={(event) => onSort(event.target.value)} className="min-h-8 appearance-none rounded-md border border-input bg-card py-1 pr-8 pl-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:min-h-11">
+            {Object.entries(SORT_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+          <ChevronDown aria-hidden="true" className="pointer-events-none absolute top-1/2 right-2 size-4 -translate-y-1/2 text-muted-foreground" />
+        </div>
+      </div>
       <table
         aria-label={label}
         className="w-full table-fixed text-sm"
@@ -97,18 +112,21 @@ export default function LibraryTable({
           if (NAVIGATION_KEYS.has(event.key) && !event.metaKey && !event.ctrlKey && !event.altKey) setKeyboardActive(true);
         }}
       >
-        <thead className="border-b text-xs text-muted-foreground">
+        <thead className="border-y @lg:border-t-0 text-xs text-muted-foreground">
           <tr className="h-10">
             <th scope="col" className="w-12 p-0 pl-0.5"><SelectionCheckbox label="Select all files shown" checked={allChecked} mixed={selected.length > 0 && !allChecked} disabled={busy} onChange={onToggleAll} /></th>
             {COLUMNS.filter(column => showFolder || column.id !== 'folder').map(column => {
               const active = column.sort && sort === column.sort;
               return (
-                <th key={column.id} scope="col" aria-sort={active ? SORTS[column.sort].direction : undefined} className={cn('px-2 text-left font-medium', column.className)}>
+                <th key={column.id} scope="col" aria-label={column.label} aria-sort={active ? SORTS[column.sort].direction : undefined} className={cn('px-2 text-left font-medium', column.className)}>
                   {column.sort ? (
-                    <button type="button" onClick={() => onSort(column.sort)} className={cn('inline-flex min-h-8 items-center gap-1 rounded-sm outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50', active && 'text-foreground')}>
-                      {column.label}
-                      {active && (SORTS[column.sort].direction === 'ascending' ? <ArrowUp className="size-3" aria-hidden="true" /> : <ArrowDown className="size-3" aria-hidden="true" />)}
-                    </button>
+                    <>
+                      <span className="@lg:hidden">{column.label}</span>
+                      <button type="button" onClick={() => onSort(column.sort)} className={cn('hidden min-h-8 items-center @lg:inline-flex [@media(pointer:coarse)]:min-h-11 gap-1 rounded-sm outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50', active && 'text-foreground')}>
+                        {column.label}
+                        {active && (SORTS[column.sort].direction === 'ascending' ? <ArrowUp className="size-3" aria-hidden="true" /> : <ArrowDown className="size-3" aria-hidden="true" />)}
+                      </button>
+                    </>
                   ) : column.label}
                 </th>
               );
@@ -164,13 +182,18 @@ export default function LibraryTable({
                 <td className="p-0 pl-0.5"><SelectionCheckbox label={`Select ${file.name}`} checked={checked} disabled={busy} onClick={(event) => onToggle(file.id, event)} /></td>
                 <td className="min-w-0 px-2">
                   {editingId === file.id ? <RenameField file={file} onSubmit={(value) => onRenameSubmit(file, value)} onCancel={onRenameCancel} /> : (
-                    <div className="flex min-w-0 items-center gap-3">
-                      <FileTypeIcon name={file.name} size="sm" />
-                      <div className="file-row-body min-w-0">
-                        <a href={file.path} target="_blank" rel="noopener noreferrer" title={file.name} onClick={(event) => openHere(event, file, index)} className="file-row-link block truncate rounded-xs font-medium outline-none hover:text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring">{fileTitle(file.name)}</a>
-                        {showFolder
-                          ? <p className="truncate text-xs text-muted-foreground @2xl:hidden">{folder?.name ?? 'Not in a folder'}<span className="@md:hidden"> · {formatShortDate(file.created_date)}</span><span className="@lg:hidden"> · {formatBytes(file.size)}</span></p>
-                          : <p className="truncate text-xs text-muted-foreground @lg:hidden"><span className="@md:hidden">{formatShortDate(file.created_date)} · </span>{formatBytes(file.size)}</p>}
+                    <div className="flex min-w-0 items-center gap-3 py-1 sm:py-0">
+                      <div className="hidden shrink-0 sm:block"><FileTypeIcon name={file.name} size="sm" /></div>
+                      <div className="min-w-0 flex-1">
+                        <a href={file.path} target="_blank" rel="noopener noreferrer" title={file.name} onClick={(event) => openHere(event, file, index)} className="flex items-center rounded-xs font-medium outline-none hover:text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:min-h-11">
+                          <span className="line-clamp-2 wrap-anywhere sm:block sm:truncate">{fileTitle(file.name)}</span>
+                        </a>
+                        <p className="flex min-w-0 items-baseline gap-1 text-xs tabular-nums text-muted-foreground @lg:hidden">
+                          <span className="shrink-0 whitespace-nowrap @md:hidden">{formatShortDate(file.created_date)} ·</span>
+                          <span className="shrink-0 whitespace-nowrap">{formatBytes(file.size)}</span>
+                          {showFolder && <><span aria-hidden="true">·</span><span className="min-w-0 truncate">{folder?.name ?? 'Not in a folder'}</span></>}
+                        </p>
+                        {showFolder && <p className="hidden truncate text-xs text-muted-foreground @lg:block @2xl:hidden">{folder?.name ?? 'Not in a folder'}</p>}
                       </div>
                     </div>
                   )}
@@ -192,7 +215,7 @@ export default function LibraryTable({
                     <TooltipContent>Open in a new tab</TooltipContent>
                   </Tooltip>
                 </td>
-                <td className="relative h-14 p-0 sm:h-12"><CardActions name={file.name} disabled={busy} actions={actionsFor(file)} /></td>
+                <td className="relative h-14 p-0 sm:h-12 [&>div]:top-1/2 [&>div]:-translate-y-1/2"><CardActions name={file.name} disabled={busy} actions={actionsFor(file)} /></td>
               </tr>
             );
           })}

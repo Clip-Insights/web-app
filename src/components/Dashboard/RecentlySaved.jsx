@@ -92,7 +92,7 @@ export default function RecentlySaved({ library }) {
     <section aria-labelledby="recent-title" className="min-w-0">
       <div className="mb-2 flex items-center justify-between gap-3">
         <h2 id="recent-title" className="text-sm font-semibold">Continue studying</h2>
-        <Link to="/files" data-recent-all className="inline-flex min-h-11 items-center rounded-sm text-xs font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 md:min-h-8">See all files<span aria-hidden="true">&nbsp;→</span></Link>
+        <Link to="/files" data-recent-all className="inline-flex min-h-11 items-center rounded-sm text-xs font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 md:min-h-8 [@media(pointer:coarse)]:min-h-11">See all files<span aria-hidden="true">&nbsp;→</span></Link>
       </div>
       {library.status !== 'ready' || !featured ? <RecentSkeleton /> : (
         <>
@@ -103,12 +103,12 @@ export default function RecentlySaved({ library }) {
               <h3 id="featured-title" title={featured.name} className="mt-1 line-clamp-2 pr-10 text-lg font-semibold leading-snug tracking-tight wrap-anywhere">{fileTitle(featured.name)}</h3>
               <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                 <FolderName folder={library.folderById(featured.folder_id)} />
-                <span aria-hidden="true">·</span><span>Saved {formatLongDate(featured.created_date)}</span>
-                <span aria-hidden="true">·</span><span className="tabular-nums">{formatBytes(featured.size)}</span>
+                <span>Saved {formatLongDate(featured.created_date)}</span>
+                <span className="tabular-nums">{formatBytes(featured.size)}</span>
               </p>
               <div className="mt-auto flex flex-wrap gap-2 pt-4">
-                <Button asChild><a href={featured.path} target="_blank" rel="noopener noreferrer"><ExternalLink aria-hidden="true" />Open PDF<span className="sr-only"> (opens in a new tab)</span></a></Button>
-                <Button asChild variant="outline"><Link to={`/files?file=${encodeURIComponent(featured.id)}`}><PanelRight aria-hidden="true" />Show in library</Link></Button>
+                <Button asChild className="[@media(pointer:coarse)]:min-h-11"><a href={featured.path} target="_blank" rel="noopener noreferrer"><ExternalLink aria-hidden="true" />Open PDF<span className="sr-only"> (opens in a new tab)</span></a></Button>
+                <Button asChild variant="outline" className="[@media(pointer:coarse)]:min-h-11"><Link to={`/files?file=${encodeURIComponent(featured.id)}`}><PanelRight aria-hidden="true" />Show in library</Link></Button>
               </div>
             </div>
             <CardActions name={featured.name} actions={actions(featured)} />
@@ -120,12 +120,12 @@ export default function RecentlySaved({ library }) {
                 return (
                   <li key={entry.id} data-recent={entry.id} className={cn('relative flex min-h-12 items-center gap-3 border-b py-2 pr-12 pl-4 last:border-0 hover:bg-muted/40', index >= NEXT_ON_PHONES && 'max-sm:hidden', index === NEXT_ON_PHONES - 1 && 'max-sm:border-b-0')}>
                     <FileTypeIcon name={entry.name} size="sm" />
-                    <div className="min-w-0 flex-1">
-                      <a href={entry.path} target="_blank" rel="noopener noreferrer" title={entry.name} className="file-row-link block truncate rounded-sm text-sm font-medium outline-none hover:text-primary hover:underline focus-visible:ring-3 focus-visible:ring-ring/50">{fileTitle(entry.name)}</a>
-                      <span className="block truncate text-xs text-muted-foreground">{folder?.name ?? 'Not in a folder'}</span>
-                    </div>
+                    <a href={entry.path} target="_blank" rel="noopener noreferrer" title={entry.name} aria-label={fileTitle(entry.name)} className="flex min-w-0 flex-1 flex-col justify-center rounded-sm outline-none hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50 [@media(pointer:coarse)]:min-h-11">
+                      <span className="truncate text-sm font-medium">{fileTitle(entry.name)}</span>
+                      <span className="truncate text-xs text-muted-foreground">{folder?.name ?? 'Not in a folder'}</span>
+                    </a>
                     <span className="w-14 shrink-0 text-right text-xs tabular-nums text-muted-foreground">{formatShortDate(entry.created_date)}</span>
-                    <div className="absolute inset-y-0 right-0 w-12 [&>div]:top-1/2 [&>div]:right-1 [&>div]:-translate-y-1/2">
+                    <div className="absolute inset-y-0 right-0 w-12 [&>div]:top-1/2 [&>div]:right-1 [&>div]:-translate-y-1/2 [@media(pointer:coarse)]:[&>div]:top-1/2">
                       <CardActions name={entry.name} actions={actions(entry)} />
                     </div>
                   </li>

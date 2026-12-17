@@ -34,7 +34,7 @@ describe('library recovery and upload feedback',()=>{
  it('names the upload destination during an external drag and clears it on leave',async()=>{
   request.mockImplementation(async config=>({data:config.url.includes('folders/')?[{id:3,name:'Physics'}]:{files:[]}}));
   show('/files/3');
-  const heading=await screen.findByRole('heading',{name:'Physics'});
+  const heading=await screen.findByRole('heading',{name:/^Physics/});
   fireEvent.dragOver(heading,{dataTransfer:{types:['application/x-clip-files']}});
   expect(screen.queryByText(/Drop PDFs into/)).toBeNull();
   fireEvent.dragOver(heading,{dataTransfer:{types:['Files']}});
@@ -82,9 +82,9 @@ describe('library recovery and upload feedback',()=>{
 });
 describe('empty library',()=>{
  it('shows one focused empty state without the filter, folder navigation or table',async()=>{
-  request.mockImplementation(async config=>({data:config.url.includes('folders/')?[{id:3,name:'Physics'}]:{files:[]}}));
   const {container}=show('/files');
   await screen.findByRole('heading',{name:'Your study PDFs will live here'});
+  expect(screen.getAllByRole('button',{name:/^Upload (a )?PDF$/})).toHaveLength(1);
   expect(screen.queryByLabelText('Filter files by name')).toBeNull();
   expect(screen.queryByRole('navigation',{name:'Folders'})).toBeNull();
   expect(screen.queryByRole('table')).toBeNull();
@@ -200,31 +200,67 @@ describe('one library for files and folders',()=>{
  it('filters to a folder or to files not in a folder, counting from the files themselves',async()=>{
   const user=userEvent.setup();
   const {unmount}=show('/files/7');
-  await screen.findByRole('heading',{level:1,name:'Physics'});
+  await screen.findByRole('heading',{level:1,name:/^Physics/});
   expect(names()).toEqual(['Waves']);
   let picker=await openPicker(user,'Physics');
   expect(within(picker).getByRole('link',{name:/Physics/}).getAttribute('aria-current')).toBe('page');
   expect(within(picker).getByRole('link',{name:/Physics/}).textContent).toMatch(/Physics1$/);
   expect(document.title).toBe('Physics | Clip Insights');
   await user.click(within(picker).getByRole('link',{name:/Chemistry/}));
-  await screen.findByRole('heading',{level:1,name:'Chemistry'});
+  await screen.findByRole('heading',{level:1,name:/^Chemistry/});
   await waitFor(()=>expect(screen.queryByRole('dialog')).toBeNull());
   expect(document.title).toBe('Chemistry | Clip Insights');
   picker=await openPicker(user,'Chemistry');
   await user.click(within(picker).getByRole('link',{name:/All files/}));
-  await screen.findByRole('heading',{level:1,name:'All files'});
+  await screen.findByRole('heading',{level:1,name:/^All files/});
   expect(document.title).toBe('Files | Clip Insights');
   unmount();
   show('/files/unfiled');
-  await screen.findByRole('heading',{level:1,name:'Not in a folder'});
+  await screen.findByRole('heading',{level:1,name:/^Not in a folder/});
   expect(names()).toEqual(['Atoms']);
   expect(document.title).toBe('Not in a folder | Clip Insights');
+ });
+
+ it('uses the same sort for the compact picker and the table',async()=>{
+  const user=userEvent.setup();
+  show('/files');
+  const sort=await screen.findByRole('combobox',{name:'Sort'});
+  expect(names()).toEqual(['Waves','Atoms','Bonds']);
+  await user.selectOptions(sort,'name');
+  expect(names()).toEqual(['Atoms','Bonds','Waves']);
+  expect(screen.getByRole('columnheader',{name:/Name/}).getAttribute('aria-sort')).toBe('ascending');
+  await user.selectOptions(sort,'size');
+  expect(names()).toEqual(['Waves','Bonds','Atoms']);
+ });
+
+ it('shows a folder breadcrumb and exposes the folder actions',async()=>{
+  const user=userEvent.setup();
+  const {container}=show('/files/7');
+  const breadcrumb=await screen.findByRole('navigation',{name:'Breadcrumb'});
+  expect(within(breadcrumb).getByRole('link',{name:'Library'}).getAttribute('href')).toBe('/files');
+  expect(await within(breadcrumb).findByText('Physics')).toBeTruthy();
+  expect((await screen.findByRole('heading',{level:1,name:/^Physics/})).textContent).toMatch(/Physics· 1/);
+  const more=screen.getByRole('button',{name:'More folder actions'});
+  await user.click(more);
+  const menu=screen.getByRole('menu');
+  expect(within(menu).getByRole('menuitem',{name:'Rename'})).toBeTruthy();
+  expect(within(menu).getByRole('menuitem',{name:'Delete'})).toBeTruthy();
+  const chooseFile=vi.spyOn(container.querySelector('input[type=file]'),'click');
+  await user.click(within(menu).getByRole('menuitem',{name:'Upload here'}));
+  expect(chooseFile).toHaveBeenCalledTimes(1);
+ });
+
+ it('keeps folder navigation available when there are folders but no files',async()=>{
+  request.mockImplementation(async config=>({data:config.url.includes('folders/')?folders:{files:[]}}));
+  show('/files');
+  expect(await screen.findByRole('navigation',{name:'Folders'})).toBeTruthy();
+  expect(screen.queryByRole('heading',{name:'Your study PDFs will live here'})).toBeNull();
  });
 
  it('lists All files, the folders A to Z with counts, unfiled files and folder management in the picker',async()=>{
   const user=userEvent.setup();
   show('/files');
-  await screen.findByRole('heading',{level:1,name:'All files'});
+  await screen.findByRole('heading',{level:1,name:/^All files/});
   const picker=await openPicker(user,'All files');
   const links=within(picker).getAllByRole('link');
   expect(links.map(link=>link.textContent)).toEqual(['All files3','Chemistry1','Physics1','Not in a folder1','Manage folders']);
@@ -235,7 +271,7 @@ describe('one library for files and folders',()=>{
  it('returns focus to the picker button when the picker is dismissed',async()=>{
   const user=userEvent.setup();
   show('/files');
-  await screen.findByRole('heading',{level:1,name:'All files'});
+  await screen.findByRole('heading',{level:1,name:/^All files/});
   const button=screen.getByRole('button',{name:'Folder: All files'});
   await user.click(button);
   await screen.findByRole('dialog',{name:'Choose a folder'});
@@ -246,7 +282,7 @@ describe('one library for files and folders',()=>{
 
  it('keeps the folder switcher to phones and points dragging at the sidebar',async()=>{
   show('/files');
-  await screen.findByRole('heading',{level:1,name:'All files'});
+  await screen.findByRole('heading',{level:1,name:/^All files/});
   expect(screen.getByRole('navigation',{name:'Folders'}).className).toContain('md:hidden');
   expect(screen.queryByRole('link',{name:/^Chemistry/})).toBeNull();
   expect(screen.getByText(/drag files onto a folder in the sidebar/)).toBeTruthy();
@@ -255,7 +291,7 @@ describe('one library for files and folders',()=>{
  it('moves selected files dropped on a sidebar folder and deselects them',async()=>{
   const user=userEvent.setup();
   render(<MemoryRouter initialEntries={['/files']}><LibraryProvider><SidebarProvider open onOpenChange={()=>{}}><Sidebar/><Routes><Route path="/files" element={<Files/>}/></Routes></SidebarProvider></LibraryProvider></MemoryRouter>);
-  await screen.findByRole('heading',{level:1,name:'All files'});
+  await screen.findByRole('heading',{level:1,name:/^All files/});
   await user.click(screen.getByLabelText('Select Atoms.pdf'));
   expect(screen.getByText('1 selected')).toBeTruthy();
   const data={};
@@ -268,11 +304,11 @@ describe('one library for files and folders',()=>{
 
  it('hides the Folder column inside a folder',async()=>{
   const {unmount}=show('/files');
-  await screen.findByRole('heading',{level:1,name:'All files'});
+  await screen.findByRole('heading',{level:1,name:/^All files/});
   expect(screen.getByRole('columnheader',{name:'Folder'})).toBeTruthy();
   unmount();
   show('/files/7');
-  await screen.findByRole('heading',{level:1,name:'Physics'});
+  await screen.findByRole('heading',{level:1,name:/^Physics/});
   expect(screen.queryByRole('columnheader',{name:'Folder'})).toBeNull();
   expect(within(screen.getByRole('table')).queryByText(/Physics/)).toBeNull();
  });
@@ -281,7 +317,7 @@ describe('one library for files and folders',()=>{
   wide();
   const user=userEvent.setup();
   show('/files');
-  await screen.findByRole('heading',{level:1,name:'All files'});
+  await screen.findByRole('heading',{level:1,name:/^All files/});
   const rows=()=>screen.getAllByRole('row').slice(1);
   expect(rows()[0].getAttribute('data-cursor')).toBeNull();
   await user.click(rows()[1]);
@@ -297,7 +333,7 @@ describe('one library for files and folders',()=>{
  it('aims row shortcuts at the file whose link has focus, not the previous cursor row',async()=>{
   const user=userEvent.setup();
   show('/files');
-  await screen.findByRole('heading',{level:1,name:'All files'});
+  await screen.findByRole('heading',{level:1,name:/^All files/});
   const second=screen.getAllByRole('row').slice(1)[1];
   const link=within(second).getAllByRole('link')[0];
   link.focus();
@@ -309,7 +345,7 @@ describe('one library for files and folders',()=>{
  it('sorts by a column header and reports the order',async()=>{
   const user=userEvent.setup();
   show('/files');
-  await screen.findByRole('heading',{level:1,name:'All files'});
+  await screen.findByRole('heading',{level:1,name:/^All files/});
   expect(names()).toEqual(['Waves','Atoms','Bonds']);
   await user.click(screen.getByRole('button',{name:'Name'}));
   expect(names()).toEqual(['Atoms','Bonds','Waves']);
@@ -321,7 +357,7 @@ describe('one library for files and folders',()=>{
  it('works from the keyboard while focus is in the list',async()=>{
   const user=userEvent.setup();
   show('/files');
-  await screen.findByRole('heading',{level:1,name:'All files'});
+  await screen.findByRole('heading',{level:1,name:/^All files/});
   const rows=screen.getAllByRole('row').slice(1);
   rows[0].focus();
   await user.keyboard('j');
@@ -338,7 +374,7 @@ describe('one library for files and folders',()=>{
  it('returns focus to the current row when a dialog opened by a shortcut closes',async()=>{
   const user=userEvent.setup();
   show('/files');
-  await screen.findByRole('heading',{level:1,name:'All files'});
+  await screen.findByRole('heading',{level:1,name:/^All files/});
   screen.getAllByRole('row')[1].focus();
   await user.keyboard('j?');
   await screen.findByRole('dialog',{name:'Keyboard shortcuts'});
@@ -352,7 +388,7 @@ describe('one library for files and folders',()=>{
  it('ignores shortcuts while typing in the filter',async()=>{
   const user=userEvent.setup();
   show('/files');
-  await screen.findByRole('heading',{level:1,name:'All files'});
+  await screen.findByRole('heading',{level:1,name:/^All files/});
   await user.type(screen.getByLabelText('Filter files by name'),'xmn');
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(screen.getByText(/No file names contain/)).toBeTruthy();
@@ -365,7 +401,7 @@ describe('one library for files and folders',()=>{
   });
   const user=userEvent.setup();
   show('/files');
-  await screen.findByRole('heading',{level:1,name:'All files'});
+  await screen.findByRole('heading',{level:1,name:/^All files/});
   await user.click(screen.getByLabelText('Select all files shown'));
   await user.click(screen.getByRole('button',{name:'Delete'}));
   await user.click(within(screen.getByRole('dialog',{name:'Delete 3 files?'})).getByRole('button',{name:'Delete files'}));
@@ -376,7 +412,7 @@ describe('one library for files and folders',()=>{
  it('names the first two files in a bulk delete, counts the rest, and focuses Cancel',async()=>{
   const user=userEvent.setup();
   show('/files');
-  await screen.findByRole('heading',{level:1,name:'All files'});
+  await screen.findByRole('heading',{level:1,name:/^All files/});
   await user.click(screen.getByLabelText('Select all files shown'));
   await user.click(screen.getByRole('button',{name:'Delete'}));
   const dialog=screen.getByRole('dialog',{name:'Delete 3 files?'});
@@ -395,7 +431,7 @@ describe('file preview',()=>{
  let router;
  function Probe(){ router={location:useLocation(),navigate:useNavigate()}; return null; }
  const open=(path='/files')=>render(<MemoryRouter initialEntries={[path]}><LibraryProvider><Routes><Route path="/files/:folder_id?" element={<><Files/><Probe/></>}/></Routes></LibraryProvider></MemoryRouter>);
- const ready=()=>screen.findByRole('heading',{level:1,name:'All files'});
+ const ready=()=>screen.findByRole('heading',{level:1,name:/^All files/});
  const rowFor=id=>document.querySelector(`tr[data-file-id="${id}"]`);
  const frame=()=>document.querySelector('iframe');
  const cell=id=>rowFor(id).querySelectorAll('td')[3];
