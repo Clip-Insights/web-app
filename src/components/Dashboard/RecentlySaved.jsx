@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import PropTypes from 'prop-types';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { ExternalLink, PanelRight, Pin } from 'lucide-react';
 import CardActions from '../Cards/CardActions';
 import ConfirmDeleteDialog from '../Cards/ConfirmDeleteDialog';
@@ -25,6 +25,21 @@ function FolderName({ folder }) {
     : <span>Not in a folder</span>;
 }
 FolderName.propTypes = { folder: PropTypes.object };
+
+function FileTitleLink({ file, className, children }) {
+  const navigate = useNavigate();
+  const openHere = (event) => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    navigate(`/files?file=${encodeURIComponent(file.id)}`);
+  };
+  return (
+    <a href={file.path} target="_blank" rel="noopener noreferrer" title={file.name} aria-label={fileTitle(file.name)} onClick={openHere} className={className}>
+      {children}
+    </a>
+  );
+}
+FileTitleLink.propTypes = { file: PropTypes.object.isRequired, className: PropTypes.string, children: PropTypes.node };
 
 /** A sheet of paper with a captured frame and a few lines of notes. Decorative. */
 function Paper() {
@@ -70,13 +85,13 @@ function SavedRows({ entries, library, accountId, actions, pinned = false }) {
         return (
           <li key={entry.id} data-recent={entry.id} className={cn('relative flex min-h-12 items-center gap-3 border-b py-2 pr-12 pl-4 last:border-0 hover:bg-muted/40', !pinned && index >= NEXT_ON_PHONES && 'max-sm:hidden', !pinned && index === NEXT_ON_PHONES - 1 && 'max-sm:border-b-0')}>
             <PdfCover accountId={accountId} file={entry} className="aspect-[3/4] w-8 bg-muted"><FileTypeIcon name={entry.name} size="sm" /></PdfCover>
-            <a href={entry.path} target="_blank" rel="noopener noreferrer" title={entry.name} aria-label={fileTitle(entry.name)} className="flex min-w-0 flex-1 flex-col justify-center rounded-sm outline-none hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50 [@media(pointer:coarse)]:min-h-11">
+            <FileTitleLink file={entry} className="flex min-w-0 flex-1 flex-col justify-center rounded-sm outline-none after:absolute after:inset-0 hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50 [@media(pointer:coarse)]:min-h-11">
               <span className="truncate text-sm font-medium">{fileTitle(entry.name)}</span>
               <span className="truncate text-xs text-muted-foreground">{folder?.name ?? 'Not in a folder'}</span>
-            </a>
+            </FileTitleLink>
             {pinned && <span className="text-primary" title="Pinned"><Pin aria-hidden="true" className="size-3.5 fill-current" /><span className="sr-only">Pinned</span></span>}
             <span className="w-14 shrink-0 text-right text-xs tabular-nums text-muted-foreground">{formatShortDate(entry.created_date)}</span>
-            <div className="absolute inset-y-0 right-0 w-12 [&>div]:top-1/2 [&>div]:right-1 [&>div]:-translate-y-1/2 [@media(pointer:coarse)]:[&>div]:top-1/2">
+            <div className="absolute inset-y-0 right-0 z-10 w-12 [&>div]:top-1/2 [&>div]:right-1 [&>div]:-translate-y-1/2 [@media(pointer:coarse)]:[&>div]:top-1/2">
               <CardActions name={entry.name} actions={actions(entry)} />
             </div>
           </li>
@@ -138,15 +153,15 @@ export default function RecentlySaved({ library }) {
               {pins.isPinned(featured.id)
                 ? <p className="flex items-center gap-1 text-xs font-medium text-primary"><Pin aria-hidden="true" className="size-3 fill-current" />Pinned</p>
                 : <p className="text-xs font-medium text-muted-foreground">Last saved</p>}
-              <h3 id="featured-title" title={featured.name} className="mt-1 line-clamp-2 pr-10 text-lg font-semibold leading-snug tracking-tight wrap-anywhere">{fileTitle(featured.name)}</h3>
+              <h3 id="featured-title" title={featured.name} className="mt-1 line-clamp-2 pr-10 text-lg font-semibold leading-snug tracking-tight wrap-anywhere"><FileTitleLink file={featured} className="rounded-sm hover:text-primary focus-visible:outline-2 focus-visible:outline-ring">{fileTitle(featured.name)}</FileTitleLink></h3>
               <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                 <FolderName folder={library.folderById(featured.folder_id)} />
                 <span>Saved {formatLongDate(featured.created_date)}</span>
                 <span className="tabular-nums">{formatBytes(featured.size)}</span>
               </p>
               <div className="mt-auto flex flex-wrap gap-2 pt-4">
-                <Button asChild className="[@media(pointer:coarse)]:min-h-11"><a href={featured.path} target="_blank" rel="noopener noreferrer"><ExternalLink aria-hidden="true" />Open PDF<span className="sr-only"> (opens in a new tab)</span></a></Button>
-                <Button asChild variant="outline" className="[@media(pointer:coarse)]:min-h-11"><Link to={`/files?file=${encodeURIComponent(featured.id)}`}><PanelRight aria-hidden="true" />Show in library</Link></Button>
+                <Button asChild className="[@media(pointer:coarse)]:min-h-11"><Link to={`/files?file=${encodeURIComponent(featured.id)}`}><PanelRight aria-hidden="true" />Open</Link></Button>
+                <Button asChild variant="outline" size="icon" className="[@media(pointer:coarse)]:size-11"><a href={featured.path} target="_blank" rel="noopener noreferrer" title="Open in new tab" aria-label="Open in new tab"><ExternalLink aria-hidden="true" /></a></Button>
               </div>
             </div>
             <CardActions name={featured.name} actions={actions(featured)} />

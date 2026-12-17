@@ -35,7 +35,7 @@ export default function PdfCover({ accountId, file, children, className }) {
   }, [accountId, key, url]);
 
   return (
-    <span ref={frame} aria-hidden="true" className={cn('relative flex shrink-0 items-center justify-center overflow-hidden rounded-md', className)}>
+    <span ref={frame} aria-hidden="true" className={cn('relative flex shrink-0 items-center justify-center overflow-hidden rounded-md ring-1 ring-foreground/10', className)}>
       {cover?.key === key
         ? <img src={cover.src} alt="" onError={() => setCover(null)} className="absolute inset-0 size-full object-cover object-top dark:brightness-[.85]" />
         : children}

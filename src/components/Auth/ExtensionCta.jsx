@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import PropTypes from 'prop-types';
-import { Check, Chrome, Copy, ExternalLink } from 'lucide-react';
+import { Check, Copy, ExternalLink } from 'lucide-react';
+import ChromeLogo from './ChromeLogo';
 import { Button } from '@/components/ui/button';
 import { STORE_URL } from '@/lib/onboarding';
 import { cn } from '@/lib/utils';
@@ -29,7 +30,7 @@ export default function ExtensionCta({ campaign, label, variant = 'outline', siz
   return (
     <div className={cn('min-w-0', className)}>
       <Button asChild variant={variant} size={size} className="[@media(hover:none)_and_(pointer:coarse)]:hidden">
-        <a href={storeLink(campaign)} target="_blank" rel="noopener noreferrer"><Chrome aria-hidden="true" />{label}<ExternalLink aria-hidden="true" /><span className="sr-only">(opens in a new tab)</span></a>
+        <a href={storeLink(campaign)} target="_blank" rel="noopener noreferrer"><ChromeLogo />{label}<ExternalLink aria-hidden="true" /><span className="sr-only">(opens in a new tab)</span></a>
       </Button>
       <div className="hidden [@media(hover:none)_and_(pointer:coarse)]:block">
         {explain && <p className="mb-3 text-sm leading-6">Chrome extensions can’t be installed on a phone. Open Clip Insights on your computer to add it to Chrome.</p>}

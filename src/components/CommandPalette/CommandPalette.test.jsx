@@ -38,6 +38,8 @@ beforeEach(() => {
 describe('CommandPalette', () => {
   it('lists the newest five files, folders and pages before anything is typed', () => {
     const { dialog } = show();
+    const groups = ['Recent files', 'Folders', 'Actions', 'Pages'].map(name => within(dialog).getByRole('group', { name }));
+    expect(within(dialog).getAllByRole('group')).toEqual(groups);
     const recent = within(dialog).getByRole('group', { name: 'Recent files' });
     const names = within(recent).getAllByRole('option').map(option => option.textContent);
     expect(names).toHaveLength(5);
@@ -56,6 +58,28 @@ describe('CommandPalette', () => {
     expect(screen.getByTestId('where').textContent).toBe('/files?file=1');
     expect(window.open).not.toHaveBeenCalled();
     expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it.each([['sat', '/files?file=8'], ['set', '/settings']])('opens the best match for %s with Enter', async (query, path) => {
+    library.files = [...files, { id: 8, name: 'Saturn and its rings.pdf' }];
+    const user = userEvent.setup();
+    const { dialog } = show();
+    await user.type(within(dialog).getByRole('combobox'), query);
+    await user.keyboard('{Enter}');
+    expect(screen.getByTestId('where').textContent).toBe(path);
+  });
+
+  it('resets the selection to the best match when replacing a query', async () => {
+    const user = userEvent.setup();
+    const { dialog } = show();
+    const input = within(dialog).getByRole('combobox');
+    await user.type(input, 'dark');
+    expect(within(dialog).getByRole('option', { name: /Theme: Dark/, selected: true })).toBeTruthy();
+    await user.clear(input);
+    await user.type(input, 'theme');
+    await user.type(input, '{Control>}a{/Control}set');
+    await user.keyboard('{Enter}');
+    expect(screen.getByTestId('where').textContent).toBe('/settings');
   });
 
   it('opens a folder or page in the app', async () => {

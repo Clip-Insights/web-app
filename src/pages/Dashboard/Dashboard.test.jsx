@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, useLocation } from 'react-router';
 import Dashboard from './Dashboard';
 import { AccountProfileProvider } from '../../context/AccountProfileContext';
 import { AccountUsageProvider } from '../../context/AccountUsageContext';
@@ -43,7 +43,11 @@ const respond = async (config) => {
   if (config.url.includes('folders/')) return { data: library.folders };
   return { data: { files: library.files } };
 };
-const show = () => render(<MemoryRouter><AccountUsageProvider><LibraryProvider><AccountProfileProvider><Dashboard /></AccountProfileProvider></LibraryProvider></AccountUsageProvider></MemoryRouter>);
+function CurrentRoute() {
+  const { pathname, search } = useLocation();
+  return <output aria-label="Current route">{pathname + search}</output>;
+}
+const show = () => render(<MemoryRouter><CurrentRoute /><AccountUsageProvider><LibraryProvider><AccountProfileProvider><Dashboard /></AccountProfileProvider></LibraryProvider></AccountUsageProvider></MemoryRouter>);
 const strip = async (name = 'Free plan') => (await screen.findByRole('heading', { name })).closest('section');
 const openDetails = async (user) => user.click(within(await strip()).getByRole('button', { name: 'Details' }));
 const ledgerRow = async (name) => (await screen.findByRole('rowheader', { name: new RegExp(`^${name}`) })).closest('tr');
@@ -64,15 +68,34 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe('continue studying', () => {
   it('features the most recently saved PDF with its details and both actions', async () => {
+    const user = userEvent.setup();
     show();
     const card = await screen.findByRole('article', { name: 'Cells' });
     expect(card.textContent).toMatch(/Biology/);
     expect(card.textContent).toMatch(/Saved Mar 3, 2026/);
     expect(card.textContent).toMatch(/3\.0 MB/);
-    const open = within(card).getByRole('link', { name: /Open PDF/ });
+    const open = within(card).getByRole('link', { name: 'Open in new tab' });
     expect(open.getAttribute('href')).toBe('/c.pdf');
     expect(open.getAttribute('target')).toBe('_blank');
-    expect(within(card).getByRole('link', { name: 'Show in library' }).getAttribute('href')).toBe('/files?file=11');
+    await user.click(within(card).getByRole('link', { name: 'Open' }));
+    expect(screen.getByLabelText('Current route').textContent).toBe('/files?file=11');
+  });
+
+  it('opens file titles in the reader on plain clicks and leaves modified clicks to the browser', async () => {
+    const user = userEvent.setup();
+    show();
+    const route = screen.getByLabelText('Current route');
+    const featured = await screen.findByRole('link', { name: 'Cells' });
+    const recent = screen.getByRole('link', { name: 'Loose notes' });
+    expect(recent.getAttribute('href')).toBe('/l.pdf');
+    expect(recent.getAttribute('target')).toBe('_blank');
+    expect(fireEvent.click(recent, { ctrlKey: true })).toBe(true);
+    expect(fireEvent(recent, new MouseEvent('auxclick', { button: 1, bubbles: true, cancelable: true }))).toBe(true);
+    expect(route.textContent).toBe('/');
+    await user.click(recent);
+    expect(route.textContent).toBe('/files?file=12');
+    await user.click(featured);
+    expect(route.textContent).toBe('/files?file=11');
   });
 
   it('lists the next files newest first, four at most and three on phones', async () => {

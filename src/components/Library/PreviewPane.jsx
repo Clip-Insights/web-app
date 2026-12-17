@@ -83,12 +83,12 @@ export default function PreviewPane({
       <div data-preview-actions className="flex items-start gap-2 py-2 pr-1.5 pl-4">
         <div className="min-w-0 flex-1 pt-1.5">
           <Title {...(!mobile && { id: 'preview-title' })} title={file.name} className="line-clamp-2 text-sm font-semibold leading-snug tracking-tight wrap-anywhere">{fileTitle(file.name)}</Title>
-          <p className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground">
+          <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
             {folder
               ? <span className="inline-flex min-w-0 items-center gap-1.5"><span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ background: folder.tone }} /><span className="truncate">{folder.name}</span></span>
               : <span>Not in a folder</span>}
-            <span aria-hidden="true">·</span><span>Saved {formatLongDate(file.created_date)}</span>
-            <span aria-hidden="true">·</span><span className="tabular-nums">{formatBytes(file.size)}</span>
+            <span>Saved {formatLongDate(file.created_date)}</span>
+            <span className="tabular-nums">{formatBytes(file.size)}</span>
           </p>
         </div>
         <div role="group" aria-label="File navigation" className="flex">

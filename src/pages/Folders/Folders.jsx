@@ -110,7 +110,7 @@ export default function Folders() {
                       </Link>
                     </td>
                     <td className="hidden px-2 text-right tabular-nums sm:table-cell">{unfiled.items}</td>
-                    <td className="hidden px-3 sm:table-cell"><Share size={unfiled.size} total={total} /></td>
+                    <td className="hidden px-3 sm:table-cell"><Share size={unfiled.size} total={total} tone="var(--muted-foreground)" /></td>
                     <td className="hidden px-2 text-right tabular-nums text-muted-foreground sm:table-cell">{formatBytes(unfiled.size)}</td>
                     <td />
                   </tr>
