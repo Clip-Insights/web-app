@@ -7,17 +7,16 @@ export function planSavingsPercent(monthlyPrice, annualPrice) {
   return Math.max(0, Math.floor(((12 * monthly - annual) / (12 * monthly)) * 100 + 1e-9));
 }
 
-/**
- * The best saving from paying yearly, as a whole percent rounded down, across the
- * plans a learner can buy: 1 - annual / (12 x monthly). Null when no plan has both
- * prices, so the page never shows a made-up or zero saving.
- */
-export function annualSavingsPercent(plans, catalog) {
-  let best = 0;
+/** Label the best saving, qualifying it when eligible plans differ. */
+export function annualSaveLabel(plans, catalog) {
+  const savings = [];
   for (const plan of plans ?? []) {
     const purchase = catalog?.[plan.slug];
-    if (!purchase?.paddle_price_id_annual) continue;
-    best = Math.max(best, planSavingsPercent(plan.monthly_price_usd, purchase.annual_price_usd));
+    if (Number(plan.monthly_price_usd) > 0 && purchase?.paddle_price_id_annual && Number(purchase.annual_price_usd) > 0) {
+      savings.push(planSavingsPercent(plan.monthly_price_usd, purchase.annual_price_usd));
+    }
   }
-  return best > 0 ? best : null;
+  const best = Math.max(0, ...savings);
+  if (!best) return null;
+  return savings.every(saving => saving === best) ? `Save ${best}%` : `Save up to ${best}%`;
 }
