@@ -4,7 +4,7 @@ Setup, configuration, build, and verification instructions for the web app.
 
 ## Prerequisites
 
-- Node.js 22 and npm
+- Node.js, npm and prek at the versions pinned in `.nvmrc`, `package.json` (`packageManager`) and `.tool-versions`
 - A running [Clip Insights backend](https://github.com/Clip-Insights/backend) (local or deployed) to point `VITE_API_URL` at
 
 ## Setup
@@ -12,14 +12,14 @@ Setup, configuration, build, and verification instructions for the web app.
 ```bash
 git clone https://github.com/Clip-Insights/web-app.git
 cd web-app
-npm ci
+./scripts/bootstrap   # npm ci + Git hooks
 ```
 
 Create `.env.local` with a public Google OAuth client ID for local sign-in. For production builds, set both variables below; `.env.production.local` can hold local build configuration without changing the committed placeholders.
 
 | Variable | Purpose |
 |---|---|
-| `VITE_API_URL` | Production backend base URL, without `/api` or a trailing slash. Development uses `http://localhost:8000`. |
+| `VITE_API_URL` | Production backend origin (`https://host`), without `/api` or a trailing slash. A production build fails if it is missing, malformed, or a localhost or test origin. Development uses `http://localhost:8000`. |
 | `VITE_GOOGLE_CLIENT_ID` | Google OAuth **Web application** client ID for Google sign-in |
 
 Vite embeds these values in the browser bundle. Use public configuration only; backend credentials belong on the server. See [Architecture](../ARCHITECTURE.md) for session handling and API configuration.
@@ -31,7 +31,11 @@ npm run dev      # Vite dev server (http://localhost:5173)
 npm run build    # production build -> dist/
 npm run preview  # preview the production build locally
 npm run lint     # ESLint over the project
+npm test         # Vitest
+./scripts/verify # lint, tests and build checks (also runs on push)
 ```
+
+Run one group with `./scripts/verify --only fast|test|build`. See [Validation](VALIDATION.md#running-the-checks).
 
 ## Project structure
 

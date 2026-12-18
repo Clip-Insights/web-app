@@ -1,14 +1,17 @@
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
+import { validateBuildEnv } from './src/config/buildEnv.js'
+
+const root = path.dirname(fileURLToPath(import.meta.url))
 
 // https://vitejs.dev/config/
-export default defineConfig({
+const config = {
   plugins: [react()],
   resolve: {
     alias: {
-      '@': path.resolve(path.dirname(fileURLToPath(import.meta.url)), './src'),
+      '@': path.resolve(root, './src'),
     },
   },
   server: {
@@ -33,4 +36,9 @@ export default defineConfig({
       },
     },
   },
+}
+
+export default defineConfig(({ command, mode }) => {
+  if (command === 'build') validateBuildEnv(loadEnv(mode, root), mode)
+  return config
 })
