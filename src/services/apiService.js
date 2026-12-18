@@ -1,6 +1,17 @@
 import axios from "axios";
 
-// Function to fetch data from an API endpoint
+/**
+ * @typedef {import('axios').AxiosRequestConfig} RequestConfig
+ * @typedef {{ data: any, status?: number }} ApiResponse
+ * The authenticated request function AuthContext provides (refreshes expired tokens).
+ * @typedef {(config: RequestConfig) => Promise<ApiResponse>} AuthRequest
+ */
+
+/**
+ * Function to fetch data from an API endpoint
+ * @param {string} url
+ * @returns {Promise<{ data: any, error: string | null }>}
+ */
 export const getData = async (url) => {
     try {
         // Making the GET request using fetch
@@ -31,6 +42,10 @@ export const getData = async (url) => {
     }
 };
 
+/**
+ * @param {string} fileName
+ * @param {number} [maxLength]
+ */
 export function truncateFileName(fileName, maxLength = 30) {
   if (fileName.length > maxLength) {
     return `${fileName.substring(0, maxLength)}...`;
@@ -39,6 +54,7 @@ export function truncateFileName(fileName, maxLength = 30) {
 }
 
 
+/** @param {string} endpoint path under /api/, e.g. 'plans/me/' */
 export const getApiUrl = (endpoint) => {
     // Dynamically set the API URL based on the environment
     const url =
@@ -52,15 +68,21 @@ export const getApiUrl = (endpoint) => {
 // Axios calls for the session lifecycle. AuthContext uses these rather than axios
 // directly so every request goes through this file. They resolve to full axios
 // responses and reject with axios errors (error.response.status), as callers expect.
+/** @param {RequestConfig} config */
 export const apiRequest = (config) => axios(config);
 
 // The app waits for this call on startup (the access token is kept in memory
 // only), so a hung request must not leave it on the loading screen forever.
 const REFRESH_TIMEOUT_MS = 15_000;
 
+/** @param {string} refreshToken */
 export const refreshSession = (refreshToken) =>
   axios.post(getApiUrl("account/refresh-token/"), { refresh: refreshToken }, { timeout: REFRESH_TIMEOUT_MS });
 
+/**
+ * @param {string} refreshToken
+ * @param {string} accessToken
+ */
 export const logoutSession = (refreshToken, accessToken) =>
   axios.post(
     getApiUrl("account/logout/"),
@@ -68,6 +90,12 @@ export const logoutSession = (refreshToken, accessToken) =>
     { headers: { Authorization: `Bearer ${accessToken}` } }
   );
 
+/**
+ * @param {string} endpoint
+ * @param {unknown} [body] sends a POST when given, a GET otherwise
+ * @param {AbortSignal} [signal]
+ * @returns {Promise<any>}
+ */
 export async function accountRequest(endpoint, body, signal) {
   let response;
   try {
@@ -85,9 +113,7 @@ export async function accountRequest(endpoint, body, signal) {
   if (!response.ok) {
     const values = Object.values(data?.errors || {}).flat();
     const message = [data?.message, data?.detail, data?.error, ...values].find(value => typeof value === 'string');
-    const error = new Error(message || 'We couldn’t complete that request. Please try again.');
-    error.status = response.status;
-    throw error;
+    throw Object.assign(new Error(message || 'We couldn’t complete that request. Please try again.'), { status: response.status });
   }
   return data;
 }
