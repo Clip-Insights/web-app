@@ -13,7 +13,8 @@ const FOLDERS_URL = () => getApiUrl('userspace/folders/');
  */
 export async function fetchFolders(authRequest) {
   const response = await authRequest({ method: 'get', url: FOLDERS_URL() });
-  return Array.isArray(response?.data) ? response.data : [];
+  if (!Array.isArray(response?.data)) throw new Error('Unexpected folders response');
+  return response.data;
 }
 
 /**

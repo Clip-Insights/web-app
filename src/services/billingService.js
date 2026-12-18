@@ -3,9 +3,28 @@ import { getApiUrl } from './apiService';
 /**
  * @typedef {import('./apiService').AuthRequest} AuthRequest
  * @typedef {'monthly' | 'annual'} BillingCycle
- * @typedef {{ annual_price?: number, price_ids?: Record<string, string> }} CatalogEntry
- * @typedef {{ status: string, [field: string]: any }} Subscription
- * @typedef {{ [field: string]: any }} Checkout
+ * @typedef {{
+ *   plan_slug: string,
+ *   monthly_price_usd: number,
+ *   annual_price_usd: number,
+ *   paddle_price_id_monthly: string,
+ *   paddle_price_id_annual: string
+ * }} CatalogEntry
+ * @typedef {{
+ *   plan_slug: string,
+ *   status: string,
+ *   billing_cycle: BillingCycle,
+ *   current_period_end: string | null,
+ *   cancel_at_period_end: boolean
+ * }} Subscription
+ * @typedef {{
+ *   environment: string,
+ *   client_token: string,
+ *   price_id: string,
+ *   email: string,
+ *   user_id: string
+ * }} Checkout
+ * @typedef {{ msg: string }} CancelSubscriptionResponse
  */
 
 /**
@@ -16,8 +35,8 @@ import { getApiUrl } from './apiService';
  */
 
 /**
- * Purchase metadata per plan slug: annual price + Paddle price ids.
- * @returns {Promise<Record<string, CatalogEntry>>}
+ * Purchase metadata per plan: monthly/annual prices and Paddle price ids.
+ * @returns {Promise<CatalogEntry[]>}
  */
 export async function fetchBillingCatalog() {
   const response = await fetch(getApiUrl('billing/catalog/'));
@@ -55,7 +74,7 @@ export async function createCheckout(authRequest, planSlug, billingCycle) {
 /**
  * Schedule cancellation at the end of the current billing period.
  * @param {AuthRequest} authRequest
- * @returns {Promise<{ [field: string]: any }>}
+ * @returns {Promise<CancelSubscriptionResponse>}
  */
 export async function cancelSubscription(authRequest) {
   const response = await authRequest({ method: 'post', url: getApiUrl('billing/cancel/') });

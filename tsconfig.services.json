@@ -15,12 +15,14 @@
     "baseUrl": ".",
     "paths": { "@/*": ["./src/*"] }
   },
-  "files": [
+  "include": [
     "src/services/planService.js",
     "src/services/billingService.js",
     "src/services/fileService.js",
     "src/services/folderService.js",
     "src/services/authService.js",
-    "src/services/apiService.js"
+    "src/services/apiService.js",
+    "src/**/*.ts",
+    "src/**/*.tsx"
   ]
 }

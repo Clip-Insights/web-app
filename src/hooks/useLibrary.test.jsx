@@ -62,6 +62,22 @@ describe('library loading', () => {
     expect(result.current.files).toHaveLength(2);
     expect(result.current.folders).toHaveLength(1);
   });
+
+  it('keeps existing folders and does not clear foldersError when a refresh returns a non-array body', async () => {
+    const { result } = renderHook(() => useLibraryState());
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    foldersReply = () => ({ data: '<html>proxy error</html>' });
+    await act(() => result.current.refresh());
+    expect(result.current.folders).toHaveLength(1);
+    expect(result.current.folders[0].id).toBe(7);
+
+    // Also verify initial malformed non-array marks foldersError instead of silently showing empty.
+    const second = renderHook(() => useLibraryState());
+    await waitFor(() => expect(second.result.current.status).toBe('ready'));
+    expect(second.result.current.foldersError).toBe(true);
+    await act(() => second.result.current.refresh());
+    expect(second.result.current.foldersError).toBe(true);
+  });
 });
 
 describe('library operations', () => {
