@@ -24,6 +24,7 @@ This file is **standards and guidelines**. A short project overview is included 
 npm run dev      # Vite dev server
 npm run build    # production build (must pass before done)
 npm run lint     # ESLint over the project (must pass before done)
+npm run typecheck # JSDoc type check of src/services (tsconfig.services.json; must pass before done)
 npx vitest run   # full test suite (must pass before done)
 npm run preview  # preview the production build
 ```
@@ -58,7 +59,7 @@ Both are mounted in `Workspace` (signed-in pages only). Use these hooks instead 
 
 ## Coding standards
 
-- **All HTTP goes through `src/services/*`.** Don't call `axios` or `fetch` directly from components. Add or extend a service function (it takes `authRequest` from `useAuth()`, so auth and the base URL stay centralized), and call it from a hook or context.
+- **All HTTP goes through `src/services/*`** (enforced by ESLint `no-restricted-*` rules and `src/test/architecture.test.js`; `getApiUrl` is service-only). Don't call `axios` or `fetch` directly from components. Add or extend a service function (it takes `authRequest` from `useAuth()`, so auth and the base URL stay centralized), and call it from a hook or context.
 - **Logic in hooks/context, presentation in components.** Keep components focused; lift shared state to a provider.
 - **Auth is centralized** in `AuthContext` — read auth state and actions via `useAuth()`; never duplicate token logic in components.
 - **Style with Tailwind utilities** and the theme tokens in `src/styles/theme.css`; reuse existing `ui/` components before writing new ones.

@@ -2,8 +2,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { toast } from 'sonner';
 import { useAuth } from '../context/useAuth';
 import { useAccountUsage } from '../context/useAccountUsage';
-import { getApiUrl } from '../services/apiService';
-import { applyFileOperation, validateUpload } from '../services/fileService';
+import { applyFileOperation, fetchFiles, renameFile, uploadFile, validateUpload } from '../services/fileService';
+import { createFolderRequest, deleteFolderRequest, fetchFolders, renameFolderRequest } from '../services/folderService';
 import { fetchMyPlan } from '../services/planService';
 import { isUnfiled, sameId, withTones } from '@/lib/library';
 
@@ -37,8 +37,8 @@ export function useLibraryState({ enabled = true } = {}) {
   const [attempt, setAttempt] = useState(0);
 
   const load = useCallback(() => Promise.allSettled([
-    authRequest({ method: 'get', url: getApiUrl('userspace/files/') }),
-    authRequest({ method: 'get', url: getApiUrl('userspace/folders/') }),
+    fetchFiles(authRequest),
+    fetchFolders(authRequest),
   ]), [authRequest]);
 
   useEffect(() => {
@@ -47,9 +47,9 @@ export function useLibraryState({ enabled = true } = {}) {
     setStatus('loading'); setFoldersError(false);
     load().then(([filesResult, foldersResult]) => {
       if (!active) return;
-      if (foldersResult.status === 'fulfilled') setRawFolders(Array.isArray(foldersResult.value?.data) ? foldersResult.value.data : []);
+      if (foldersResult.status === 'fulfilled') setRawFolders(foldersResult.value);
       else setFoldersError(true);
-      if (filesResult.status === 'fulfilled') { setFiles(filesResult.value?.data?.files || []); setStatus('ready'); }
+      if (filesResult.status === 'fulfilled') { setFiles(filesResult.value); setStatus('ready'); }
       else setStatus('error');
     });
     return () => { active = false; };
@@ -63,8 +63,8 @@ export function useLibraryState({ enabled = true } = {}) {
     refreshing.current = true;
     try {
       const [filesResult, foldersResult] = await load();
-      if (filesResult.status === 'fulfilled') setFiles(filesResult.value?.data?.files || []);
-      if (foldersResult.status === 'fulfilled' && Array.isArray(foldersResult.value?.data)) { setRawFolders(foldersResult.value.data); setFoldersError(false); }
+      if (filesResult.status === 'fulfilled') setFiles(filesResult.value);
+      if (foldersResult.status === 'fulfilled') { setRawFolders(foldersResult.value); setFoldersError(false); }
     } finally { refreshing.current = false; }
   }, [enabled, status, load]);
 
@@ -78,7 +78,7 @@ export function useLibraryState({ enabled = true } = {}) {
 
   const rename = useCallback(async (fileId, name) => {
     try {
-      await authRequest({ method: 'patch', url: getApiUrl('userspace/files/'), data: { file_id: fileId, new_name: name } });
+      await renameFile(authRequest, fileId, name);
     } catch (error) {
       toast.error('The name couldn’t be saved. Please try again.');
       throw error;
@@ -119,11 +119,7 @@ export function useLibraryState({ enabled = true } = {}) {
       const plan = accountUsage?.plan?.data ?? (await fetchMyPlan(authRequest)).plan;
       const problem = validateUpload(file, plan);
       if (problem) return problem;
-      const form = new FormData();
-      form.append('file', file);
-      if (folderId != null) form.append('folder_id', folderId);
-      const response = await authRequest({ method: 'post', url: getApiUrl('userspace/files/'), data: form, headers: { 'Content-Type': 'multipart/form-data' } });
-      const saved = response.data.file;
+      const saved = await uploadFile(authRequest, file, folderId);
       setFiles(previous => [{ id: saved.id, name: saved.name, path: saved.path, created_date: saved.created_date, folder_id: saved.folder_id, size: saved.size }, ...previous]);
       accountUsage?.refresh();
       toast.success(`${saved.name} uploaded`);
@@ -136,22 +132,21 @@ export function useLibraryState({ enabled = true } = {}) {
   }, [authRequest, accountUsage]);
 
   const createFolder = useCallback(async (name) => {
-    const response = await authRequest({ method: 'post', url: getApiUrl('userspace/folders/'), data: { name } });
-    if (!response.data?.id) throw new Error('Empty create response');
-    setRawFolders(previous => [...previous, response.data]);
+    const created = await createFolderRequest(authRequest, name);
+    setRawFolders(previous => [...previous, created]);
     toast.success(`Folder “${name}” created`);
-    return response.data;
+    return created;
   }, [authRequest]);
 
   const renameFolder = useCallback(async (folderId, name) => {
-    await authRequest({ method: 'patch', url: getApiUrl('userspace/folders/'), data: { folder_id: folderId, new_name: name } });
+    await renameFolderRequest(authRequest, folderId, name);
     setRawFolders(previous => previous.map(folder => (sameId(folder.id, folderId) ? { ...folder, name } : folder)));
     toast.success(`Folder renamed to ${name}`);
   }, [authRequest]);
 
   // The server deletes the folder's files with it.
   const deleteFolder = useCallback(async (folderId) => {
-    await authRequest({ method: 'delete', url: getApiUrl('userspace/folders/'), data: { folder_id: folderId } });
+    await deleteFolderRequest(authRequest, folderId);
     setRawFolders(previous => previous.filter(folder => !sameId(folder.id, folderId)));
     setFiles(previous => previous.filter(file => !sameId(file.folder_id, folderId)));
     accountUsage?.refresh();
