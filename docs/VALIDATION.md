@@ -72,3 +72,7 @@ The two admins are suggested reviewers. No owner policy was changed.
 ## Deployment and recovery
 
 The app links to `app.clipinsights.org`. `vercel.json` configures SPA rewrites. GitHub returned no deployment records. Vercel project, production branch, deployed SHA, operator permissions and rollback access remain unverified. Proposed recovery is to restore the last known-good compatible deployment through the authorized host controls, then smoke-test sign-in, plan review and file access against the intended backend. Record the exact operator path and rehearsal result before relying on it.
+
+## Pull request review
+
+The [factory review guide](../scripts/factory/README.md) explains the acceptance criteria, risk report and optional AI review. Keep the repository verifier and manual review in place.
