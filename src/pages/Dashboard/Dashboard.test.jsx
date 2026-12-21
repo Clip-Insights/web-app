@@ -190,6 +190,29 @@ describe('continue studying', () => {
     expect(within(screen.getByRole('list', { name: 'More recent files' })).getByRole('link', { name: 'Lesson 7' })).toBeTruthy();
   });
 
+  it('shows the loading skeleton, not an empty-folder form, while retrying folders in the move dialog', async () => {
+    const user = userEvent.setup();
+    let foldersAttempt = 0;
+    let releaseFolders;
+    request.mockImplementation(async (config) => {
+      if (config.url.includes('folders/')) {
+        foldersAttempt += 1;
+        if (foldersAttempt === 1) throw new Error('folders down');
+        return new Promise((resolve) => { releaseFolders = () => resolve({ data: library.folders }); });
+      }
+      return respond(config);
+    });
+    show();
+    await user.click(await screen.findByRole('button', { name: 'Actions for Cells.pdf' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Move to folder' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Move to folder' });
+    await user.click(within(dialog).getByRole('button', { name: 'Retry folders' }));
+    expect(await within(dialog).findByRole('status', { name: 'Loading folder destinations' })).toBeTruthy();
+    expect(within(dialog).queryByText(/No other folders yet/)).toBeNull();
+    releaseFolders();
+    expect(await within(dialog).findByRole('button', { name: 'Physics' })).toBeTruthy();
+  });
+
   it('deletes a recent file after confirmation and returns focus', async () => {
     const user = userEvent.setup();
     show();

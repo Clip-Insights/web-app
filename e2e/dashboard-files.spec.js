@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test as base, expect } from '@playwright/test';
 import {
   K1_STORAGE_LIMIT_429,
   MB,
@@ -6,6 +6,20 @@ import {
   createSyntheticPdfBuffer,
   installDashboardHarness,
 } from './mockApi.js';
+
+// `harness` is a fixture so its teardown always runs, even when a test exits early or
+// leaks a request, console error or page error after its last assertion.
+const test = base.extend({
+  // auto: installed and checked for every test, including ones that never reference it.
+  harness: [
+    async ({ context, page, baseURL }, use) => {
+      const harness = await installDashboardHarness(context, page, { baseURL });
+      await use(harness);
+      harness.assertNoUnexpectedActivity();
+    },
+    { auto: true },
+  ],
+});
 
 // #root has overflow-x: clip, so content wider than the viewport is cut off without
 // growing the document's scroll width. Measure rendered boxes instead. Content inside
@@ -57,12 +71,9 @@ async function uploadPdfThroughButton(page, buttonName, filename, sizeBytes) {
 
 test.describe('E2 dashboard file and error journeys', () => {
   test('loads authenticated library, uploads, renames, moves, rejects quota 429, and recovers cleanly', async ({
-    context,
     page,
-    baseURL,
+    harness,
   }) => {
-    const harness = await installDashboardHarness(context, page, { baseURL });
-
     // 1. Authenticated Dashboard load: files, sidebar counts, and storage/usage meters agree.
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Ada');
@@ -234,19 +245,13 @@ test.describe('E2 dashboard file and error journeys', () => {
     await nav.getByRole('link', { name: 'Dashboard' }).click();
     await expect(page.getByRole('region', { name: /Free plan/ })).toContainText('12 of 100 MB');
     await expect(page.getByRole('region', { name: 'Where your storage goes' })).toContainText('12.0 MB saved');
-
-    harness.assertNoUnexpectedActivity();
   });
 
   test('shows accessible error on failed folder fetch, keeps files usable, and recovers on retry and quiet refresh', async ({
-    context,
     page,
-    baseURL,
+    harness,
   }) => {
-    const harness = await installDashboardHarness(context, page, {
-      baseURL,
-      initialFoldersStatus: 500,
-    });
+    harness.setFoldersStatus(500);
 
     // Initial load with GET /folders/ returning 500 while GET /files/ returns 200.
     await page.goto('/files');
@@ -333,17 +338,11 @@ test.describe('E2 dashboard file and error journeys', () => {
     });
     await expect(nav.getByRole('link', { name: /Seminars/ })).toHaveText('Seminars0');
     await assertNoHorizontalOverflow(page);
-
-    harness.assertNoUnexpectedActivity();
   });
 
   test('maintains clean layout, dark mode toggle, and keyboard-accessible controls across desktop and narrow viewports', async ({
-    context,
     page,
-    baseURL,
   }) => {
-    const harness = await installDashboardHarness(context, page, { baseURL });
-
     // Desktop light mode checks
     await page.goto('/files');
     await expect(page.getByRole('heading', { level: 1 })).toContainText('All files· 2');
@@ -385,16 +384,12 @@ test.describe('E2 dashboard file and error journeys', () => {
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Ada');
     await assertNoHorizontalOverflow(page);
-
-    harness.assertNoUnexpectedActivity();
   });
 
   test('strict host isolation aborts and records unexpected external host requests', async ({
-    context,
     page,
-    baseURL,
+    harness,
   }) => {
-    const harness = await installDashboardHarness(context, page, { baseURL });
     await page.goto('/files');
     await expect(page.getByRole('heading', { level: 1 })).toContainText('All files· 2');
 
@@ -409,13 +404,22 @@ test.describe('E2 dashboard file and error journeys', () => {
 
     expect(failed).toBe(true);
     expect(harness.unexpectedRequests).toEqual(['GET https://unexpected.invalid/probe']);
-    // Clear the intentional probe before verifying zero other unexpected activity.
-    harness.unexpectedRequests.length = 0;
-    harness.consoleErrors.splice(
-      0,
-      harness.consoleErrors.length,
-      ...harness.consoleErrors.filter((text) => !text.includes('ERR_BLOCKED_BY_CLIENT')),
+
+    const closed = await page.evaluate(
+      () =>
+        new Promise((resolve) => {
+          const socket = new WebSocket('wss://unexpected.invalid/socket');
+          socket.onclose = () => resolve(true);
+          socket.onerror = () => {};
+          setTimeout(() => resolve(false), 5000);
+        }),
     );
-    harness.assertNoUnexpectedActivity();
+    expect(closed).toBe(true);
+    await expect
+      .poll(() => harness.unexpectedRequests)
+      .toEqual(['GET https://unexpected.invalid/probe', 'WEBSOCKET wss://unexpected.invalid/socket']);
+
+    // Acknowledge the intentional probes; the fixture teardown then verifies nothing else leaked.
+    harness.acknowledgeBlockedRequests();
   });
 });
