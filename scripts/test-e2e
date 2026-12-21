@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Build the production dashboard into a temp directory with synthetic origins and
+# run the Playwright browser suite against it with zero leftover artifacts.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+require_version() {
+  if [[ "$2" != "$3" ]]; then
+    echo "Expected $1 $2, found ${3:-nothing}. Select the pinned tools and rerun ./scripts/bootstrap." >&2
+    exit 2
+  fi
+}
+require_version Node "v$(cat .nvmrc)" "$(node --version 2>/dev/null || true)"
+require_version npm "$(node -p "require('./package.json').packageManager.split('@')[1]")" "$(npm --version 2>/dev/null || true)"
+[[ -x node_modules/.bin/playwright ]] || { echo 'Missing dependencies. Run ./scripts/bootstrap.' >&2; exit 2; }
+
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/clipinsights-e2e.XXXXXX")
+trap 'rm -rf "$tmp"' EXIT
+
+env -i PATH="$PATH" HOME="${HOME:-/tmp}" TMPDIR="${TMPDIR:-/tmp}" TZ=UTC CI=1 \
+  VITE_API_URL=https://api.e2e.invalid \
+  VITE_GOOGLE_CLIENT_ID=e2e.apps.googleusercontent.com \
+  node_modules/.bin/vite build --outDir "$tmp/dist" --emptyOutDir
+
+port="${E2E_PORT:-$(node -e "
+  const net = require('node:net');
+  const server = net.createServer();
+  server.listen(0, '127.0.0.1', () => {
+    process.stdout.write(String(server.address().port));
+    server.close();
+  });
+")}"
+
+TZ=UTC E2E_DIST_DIR="$tmp/dist" E2E_PORT="$port" \
+  npx --no-install playwright test "$@"
+
+# Keep test-results/ intact on failure (traces & screenshots); clean up Playwright's
+# empty .last-run.json marker on a clean pass so the working tree stays spotless.
+rm -f test-results/.last-run.json
+rmdir test-results 2>/dev/null || true

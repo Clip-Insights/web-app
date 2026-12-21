@@ -105,6 +105,28 @@ describe('library recovery and upload feedback',()=>{
   expect((await screen.findByRole('alert')).textContent).toMatch(/Storage is full/);
   expect(input.value).toBe('');
  });
+
+ it('shows a loading state instead of an empty-folder form while retrying folders inside MovePopup',async()=>{
+  let foldersAttempt=0;
+  let releaseFolders;
+  request.mockImplementation(async config=>{
+   if(!config.url.includes('folders/')) return {data:{files:[{id:1,name:'notes.pdf',path:'#',size:1024,created_date:'2026-01-14T00:00:00Z',folder_id:null}]}};
+   foldersAttempt+=1;
+   if(foldersAttempt===1) throw new Error('folders down');
+   return new Promise(resolve=>{releaseFolders=()=>resolve({data:[{id:7,name:'Physics'}]});});
+  });
+  const user=userEvent.setup();
+  show('/files');
+  await screen.findByRole('link',{name:'notes'});
+  await user.click(screen.getByRole('button',{name:'Actions for notes.pdf'}));
+  await user.click(screen.getByRole('menuitem',{name:'Move to folder'}));
+  const dialog=await screen.findByRole('dialog',{name:'Move to folder'});
+  await user.click(within(dialog).getByRole('button',{name:'Retry folders'}));
+  expect(await within(dialog).findByRole('status',{name:'Loading folder destinations'})).toBeTruthy();
+  expect(within(dialog).queryByText(/No other folders yet/)).toBeNull();
+  releaseFolders();
+  expect(await within(dialog).findByRole('button',{name:'Physics'})).toBeTruthy();
+ });
 });
 describe('empty library',()=>{
  it('shows one focused empty state without the filter, folder navigation or table',async()=>{
