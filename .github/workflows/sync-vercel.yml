@@ -1,0 +1,81 @@
+name: Sync Vercel repository
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: sync-vercel-main
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.repository == 'Clip-Insights/web-app' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Publish the latest main snapshot
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.VERCEL_REPO_TOKEN }}
+          SOURCE_TOKEN: ${{ github.token }}
+          OWNER_AUTHOR: ${{ vars.VERCEL_OWNER_AUTHOR }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$GH_TOKEN" ]]; then
+            echo "::warning::Set VERCEL_REPO_TOKEN in Actions secrets and run this workflow again."
+            exit 0
+          fi
+          source_private=$(GH_TOKEN="$SOURCE_TOKEN" gh api repos/Clip-Insights/web-app --jq .private)
+          target_private=$(gh api repos/zubayr-ahmad/clip-insights-fe --jq .private)
+          if [[ "$target_private" == true ]]; then
+            OWNER_AUTHOR=true
+          elif [[ "$source_private" != false || "$target_private" != false ]]; then
+            echo "::error::Refusing to publish without confirmed compatible repository visibility."
+            exit 1
+          fi
+          authenticated_git() {
+            local token=$1
+            shift
+            SYNC_TOKEN="$token" git -c 'credential.helper=!f() { echo username=x-access-token; echo "password=$SYNC_TOKEN"; }; f' "$@"
+          }
+          git init -q
+          git remote add source https://github.com/Clip-Insights/web-app.git
+          git remote add target https://github.com/zubayr-ahmad/clip-insights-fe.git
+
+          # Resolve main at execution time so a queued rerun cannot publish an old SHA.
+          authenticated_git "$SOURCE_TOKEN" fetch -q --no-tags --depth=1 source main
+          authenticated_git "$GH_TOKEN" fetch -q --no-tags --depth=1 target main
+          source_sha=$(git rev-parse source/main)
+          parent=$(git rev-parse target/main)
+          # Accept the original baseline or a previous automated deployment only.
+          if [[ "$parent" != adbbc406eabfa90de4252636ad3206fd773ba484 ]] &&
+             ! git log -1 --format=%s "$parent" | grep -Eq '^Deploy Clip-Insights/web-app@[0-9a-f]{40}$'; then
+            echo "::error::Personal main changed independently. Review it before resuming sync."
+            exit 1
+          fi
+
+          # Work only with Git objects. Never run app code or copy workflows.
+          git read-tree "$source_sha"
+          git rm -qr --cached --ignore-unmatch -- .github/workflows
+          if git cat-file -e "$parent:.github/workflows" 2>/dev/null; then
+            git read-tree --prefix=.github/workflows/ "$parent:.github/workflows"
+          fi
+          tree=$(git write-tree)
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if [[ "$OWNER_AUTHOR" == true ]]; then
+            export GIT_AUTHOR_NAME='Muhammad Zubair'
+            export GIT_AUTHOR_EMAIL='96572607+zubayr-ahmad@users.noreply.github.com'
+          fi
+          if [[ "$tree" == "$(git rev-parse "$parent^{tree}")" ]] &&
+             [[ "$OWNER_AUTHOR" != true || "$(git log -1 --format=%ae "$parent")" == "$GIT_AUTHOR_EMAIL" ]]; then
+            echo "Already synchronized."
+            exit 0
+          fi
+          commit=$(git commit-tree "$tree" -p "$parent" -m "Deploy Clip-Insights/web-app@$source_sha")
+          # A concurrent change fails without a force push.
+          authenticated_git "$GH_TOKEN" push target "$commit:refs/heads/main"

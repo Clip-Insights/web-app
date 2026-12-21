@@ -20,22 +20,21 @@ id = "eslint"
 name = "eslint"
 language = "system"
 entry = "npx --no-install eslint --no-warn-ignored"
-files = '\.(js|jsx)$'
+files = '\.(js|jsx|ts|tsx)$'
 
 [[repos.hooks]]
-id = "test"
-name = "test"
+id = "typecheck"
+name = "typecheck (services)"
 language = "system"
-entry = "npm test"
+entry = "npm run typecheck"
 pass_filenames = false
-always_run = true
-stages = ["pre-push"]
+files = '(^src/services/|tsconfig.*\.json$|package\.json$)'
 
 [[repos.hooks]]
-id = "build"
-name = "build"
+id = "verify"
+name = "Full verification"
 language = "system"
-entry = "npm run build"
+entry = "./scripts/verify"
 pass_filenames = false
 always_run = true
 stages = ["pre-push"]

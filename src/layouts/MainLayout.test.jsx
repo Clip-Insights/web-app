@@ -3,6 +3,10 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import MainLayout from './MainLayout';
+// Preload the chunk MainLayout imports lazily. Otherwise the first render has to wait
+// for Vite to transform the whole workspace inside waitFor's 1 s, which times out on a
+// busy machine. A static import does that work while the file is collected, untimed.
+import './Workspace';
 
 const logout = vi.fn();
 // Stable like the real (useCallback) authRequest. A new function on every render
