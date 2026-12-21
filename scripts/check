@@ -37,6 +37,8 @@ case "${1:-}" in
     # Half the cores: as fast as the default here, without oversubscribing a busy machine.
     npm test -- --maxWorkers=50%
     node --test scripts/release.test.mjs
+    python3 -B -m unittest discover -s scripts/factory -p 'test_*.py'
+    python3 -B scripts/factory/metrics.py validate
     ;;
   build)
     tmp=$(mktemp -d "${TMPDIR:-/tmp}/clipinsights-build.XXXXXX")

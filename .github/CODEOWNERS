@@ -10,4 +10,7 @@
 /.tool-versions @zubayr-ahmad
 /docs/VALIDATION.md @zubayr-ahmad
 /docs/RELEASE_AND_RECOVERY.md @zubayr-ahmad @anaswaleedtahir
+/docs/OPERATIONS.md @zubayr-ahmad @anaswaleedtahir
+/AGENTS.md @zubayr-ahmad @anaswaleedtahir
+/scripts/factory/governance.json @zubayr-ahmad @anaswaleedtahir
 /src/test/ @zubayr-ahmad

@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "repository": "web-app",
+  "github_repository": "Clip-Insights/web-app",
+  "release_approvers": [
+    "anaswaleedtahir",
+    "zubayr-ahmad"
+  ],
+  "verification_contact": "zubayr-ahmad",
+  "required_check": "web-app-verify",
+  "targets_status": "establish_after_first_two_weeks",
+  "flake_policy": {
+    "retry_until_green_allowed": false,
+    "preserve_first_attempt_failures": true,
+    "require_owner_repro_expiry_replacement": true
+  },
+  "critical_scenarios": {
+    "Email and Google sign-in, 401 refresh, legacy token migration, auth guards, and password recovery": [
+      "src/context/AuthContext.test.jsx",
+      "src/services/authService.test.js",
+      "src/components/Auth/AuthGuard.test.jsx",
+      "src/components/Auth/GoogleAuthButton.test.jsx",
+      "src/pages/Signup/Signup.test.jsx",
+      "src/pages/ResetPassword/Recovery.test.jsx"
+    ],
+    "Pro annual handoff preservation, explicit checkout confirmation, duplicate-checkout protection, and paused/past-due billing alignment": [
+      "src/pages/Pricing/Handoff.test.jsx",
+      "src/pages/Pricing/Pricing.test.jsx",
+      "src/pages/Login/PlanFlow.test.jsx",
+      "src/hooks/usePlanActivation.test.jsx",
+      "src/services/billingService.test.js",
+      "src/services/paddle.test.js",
+      "src/utils/planSelection.test.js"
+    ],
+    "File and folder CRUD, keyboard retry on failed delete, sidebar counts, storage usage, and AI allowance display": [
+      "src/pages/Files/Files.test.jsx",
+      "src/pages/Folders/Folders.test.jsx",
+      "src/services/fileService.test.js",
+      "src/hooks/useLibrary.test.jsx",
+      "src/context/AccountUsageContext.test.jsx",
+      "src/components/Sidebar/Sidebar.test.jsx"
+    ],
+    "Pinned backend HTTP contracts, service-layer HTTP isolation, and production build environment guards": [
+      "src/services/httpContracts.test.jsx",
+      "src/services/httpContracts.typecheck.test.ts",
+      "src/test/architecture.test.js",
+      "src/config/buildEnv.test.js"
+    ],
+    "Real-browser Playwright verification of sign-in, library, error recovery, and layout against the built SPA": [
+      "e2e/dashboard-files.spec.js"
+    ],
+    "Offline release qualification, sync-vercel promotion gate, read-only live probe classification, and factory governance": [
+      "scripts/release.test.mjs",
+      "scripts/factory/test_review.py",
+      "scripts/factory/test_metrics.py"
+    ]
+  },
+  "active_exceptions": [],
+  "intermittent_tests": [],
+  "escaped_incidents": [],
+  "runbooks": [
+    "README.md",
+    "AGENTS.md",
+    "docs/DEVELOPMENT.md",
+    "docs/VALIDATION.md",
+    "docs/RELEASE_AND_RECOVERY.md",
+    "docs/OPERATIONS.md",
+    ".github/pull_request_template.md",
+    "scripts/factory/README.md",
+    "contracts/http/README.md"
+  ]
+}
