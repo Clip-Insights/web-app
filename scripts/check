@@ -30,6 +30,7 @@ expect_rejected() {
 case "${1:-}" in
   fast)
     npm run lint
+    npm run typecheck
     ;;
   test)
     # Half the cores: as fast as the default here, without oversubscribing a busy machine.
