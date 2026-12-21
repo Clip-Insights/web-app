@@ -419,3 +419,7 @@ test.describe('E2 dashboard file and error journeys', () => {
     harness.assertNoUnexpectedActivity();
   });
 });
+
+test('red probe: a required E2E failure must block merge', () => {
+  expect(1, 'Deliberate failure; this PR is never merged').toBe(2);
+});
