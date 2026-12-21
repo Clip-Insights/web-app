@@ -276,10 +276,9 @@ function buildInitialState() {
  * Installs strict host isolation, console/pageerror guards, auth bootstrap, and
  * a stateful K1-accurate synthetic backend on the given browser context + page.
  */
-export async function installDashboardHarness(context, page, { baseURL, initialFoldersStatus = 200 } = {}) {
+export async function installDashboardHarness(context, page, { baseURL } = {}) {
   const allowedAppOrigin = new URL(baseURL).origin;
   const state = buildInitialState();
-  state.foldersGetStatus = initialFoldersStatus;
 
   const refreshToken = createSyntheticJwt();
   const accessToken = createSyntheticJwt();
@@ -288,7 +287,11 @@ export async function installDashboardHarness(context, page, { baseURL, initialF
   const unexpectedRequests = [];
   const pageErrors = [];
   const consoleErrors = [];
-  const expectedHttpErrors = new Set();
+  // Each entry is one HTTP error response the mock deliberately served. A console error
+  // consumes exactly one matching entry (same status and same request URL), so a later
+  // failure from another URL, or a repeat beyond what was served, still fails the test.
+  const expectedHttpErrors = [];
+  const expectHttpError = (status, request) => expectedHttpErrors.push({ status, url: request.url() });
 
   await context.addInitScript((token) => {
     window.localStorage.setItem('refresh', token);
@@ -302,7 +305,15 @@ export async function installDashboardHarness(context, page, { baseURL, initialF
     if (message.type() !== 'error') return;
     const text = message.text();
     const statusMatch = /responded with a status of (\d{3})/.exec(text);
-    if (statusMatch && expectedHttpErrors.has(Number(statusMatch[1]))) return;
+    if (statusMatch) {
+      const status = Number(statusMatch[1]);
+      const url = message.location().url;
+      const index = expectedHttpErrors.findIndex((entry) => entry.status === status && entry.url === url);
+      if (index !== -1) {
+        expectedHttpErrors.splice(index, 1);
+        return;
+      }
+    }
     consoleErrors.push(text);
   });
 
@@ -346,6 +357,13 @@ export async function installDashboardHarness(context, page, { baseURL, initialF
       };
     });
   }
+
+  // The app opens no WebSockets in these journeys. Close any that appear and record
+  // them so a future socket fails the suite instead of reaching the network.
+  await context.routeWebSocket(/.*/, (ws) => {
+    unexpectedRequests.push(`WEBSOCKET ${ws.url()}`);
+    ws.close({ code: 1008, reason: 'WebSockets are blocked by the e2e harness' });
+  });
 
   await context.route('**/*', async (route) => {
     const request = route.request();
@@ -434,7 +452,7 @@ export async function installDashboardHarness(context, page, { baseURL, initialF
         if (state.nextUploadError) {
           const failure = state.nextUploadError;
           state.nextUploadError = null;
-          expectedHttpErrors.add(failure.status);
+          expectHttpError(failure.status, request);
           return jsonResponse(route, request, failure.status, failure.body);
         }
 
@@ -459,7 +477,7 @@ export async function installDashboardHarness(context, page, { baseURL, initialF
         const body = request.postDataJSON() || {};
         const target = state.files.find((file) => String(file.id) === String(body.file_id));
         if (!target) {
-          expectedHttpErrors.add(404);
+          expectHttpError(404, request);
           return jsonResponse(route, request, 404, { error: 'File not found' });
         }
         if (body.new_name !== undefined) target.name = body.new_name;
@@ -476,7 +494,7 @@ export async function installDashboardHarness(context, page, { baseURL, initialF
         const before = state.files.length;
         state.files = state.files.filter((file) => String(file.id) !== String(body.file_id));
         if (state.files.length === before) {
-          expectedHttpErrors.add(404);
+          expectHttpError(404, request);
           return jsonResponse(route, request, 404, { error: 'File not found' });
         }
         return jsonResponse(route, request, 200, { message: 'File deleted successfully' });
@@ -491,7 +509,7 @@ export async function installDashboardHarness(context, page, { baseURL, initialF
           await gate;
         }
         if (state.foldersGetStatus !== 200) {
-          expectedHttpErrors.add(state.foldersGetStatus);
+          expectHttpError(state.foldersGetStatus, request);
           return jsonResponse(route, request, state.foldersGetStatus, {
             error: 'Temporary folder service failure',
           });
@@ -517,7 +535,7 @@ export async function installDashboardHarness(context, page, { baseURL, initialF
         const body = request.postDataJSON() || {};
         const target = state.folders.find((folder) => String(folder.id) === String(body.folder_id));
         if (!target) {
-          expectedHttpErrors.add(404);
+          expectHttpError(404, request);
           return jsonResponse(route, request, 404, { error: 'Folder not found' });
         }
         target.name = body.new_name;
@@ -578,6 +596,17 @@ export async function installDashboardHarness(context, page, { baseURL, initialF
       return requests.filter(
         (entry) => entry.method === method.toUpperCase() && pathPattern.test(entry.pathname),
       ).length;
+    },
+    // For a test that triggers blocked traffic on purpose: returns the recorded blocked
+    // requests and clears them, together with the console errors Chromium logged for them.
+    acknowledgeBlockedRequests() {
+      const acknowledged = [...unexpectedRequests];
+      unexpectedRequests.length = 0;
+      const remaining = consoleErrors.filter(
+        (text) => !text.includes('ERR_BLOCKED_BY_CLIENT') && !text.includes('WebSocket connection to'),
+      );
+      consoleErrors.splice(0, consoleErrors.length, ...remaining);
+      return acknowledged;
     },
     assertNoUnexpectedActivity() {
       expect(unexpectedRequests, 'Unexpected outbound or unhandled requests').toEqual([]);

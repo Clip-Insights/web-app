@@ -89,3 +89,5 @@ Both are mounted in `Workspace` (signed-in pages only). Use these hooks instead 
 - Still do a manual click-through of affected screens, including the error and empty states.
 
 Pricing handoff: preserve Pro annual through sign-in and require explicit confirmation before checkout. Run `npx vitest run src/pages/Pricing/Handoff.test.jsx` with an optional PRICING_HANDOFF_URL from the public site. All external services are mocked.
+
+For file mutation changes, run src/pages/Files/Files.test.jsx. Check sidebar counts and storage after keyboard retry, including a failed delete.

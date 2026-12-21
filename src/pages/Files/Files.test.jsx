@@ -1,3 +1,4 @@
+import { AccountUsageProvider } from '../../context/AccountUsageContext';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -207,6 +208,47 @@ describe('files that share a name',()=>{
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(mutations('delete')).toEqual([]);
   expect(screen.getAllByRole('button',{name:`Actions for ${name}`})).toHaveLength(2);
+ });
+ it('keeps sidebar counts and storage unchanged on failure and updates both on keyboard retry',async()=>{
+  const user=userEvent.setup();
+  const mb=1024*1024;
+  let attempts=0;
+  request.mockImplementation(async config=>{
+   if(config.method==='delete'){
+    if(++attempts===1) throw new Error('offline');
+    return {data:{message:'success'}};
+   }
+   if(config.url.includes('storage-info/')) return {data:{message:'success',allowed_space:10*mb,used_space:(attempts===2?9:10)*mb}};
+   return {data:config.url.includes('folders/')?[]:{files:twins.map(file=>({...file,size:mb}))}};
+  });
+  render(<MemoryRouter initialEntries={['/files']}>
+   <AccountUsageProvider><LibraryProvider><SidebarProvider open onOpenChange={()=>{}}>
+    <Sidebar/><Routes><Route path="/files" element={<Files/>}/></Routes>
+   </SidebarProvider></LibraryProvider></AccountUsageProvider>
+  </MemoryRouter>);
+  const sidebar=within(screen.getByRole('complementary'));
+  await sidebar.findByText('Storage full');
+  const count=await sidebar.findByRole('link',{name:/All files/});
+  await user.click((await screen.findAllByRole('button',{name:`Actions for ${name}` }))[1]);
+  await user.click(screen.getByRole('menuitem',{name:'Delete'}));
+  const dialog=screen.getByRole('dialog',{name:'Delete file?'});
+  const retry=within(dialog).getByRole('button',{name:'Delete file'});
+  await user.click(retry);
+  await within(dialog).findByRole('alert');
+  expect(count.textContent).toMatch(/All files2/);
+  expect(sidebar.getByText('Storage full')).toBeTruthy();
+  for(let step=0;step<4;step++){
+   await user.tab();
+   expect(dialog.contains(document.activeElement)).toBe(true);
+   if(document.activeElement===retry) break;
+  }
+  expect(document.activeElement).toBe(retry);
+  await user.keyboard('{Enter}');
+  await waitFor(()=>expect(screen.queryByRole('dialog')).toBeNull());
+  await sidebar.findByText('1 MB free in storage');
+  expect(count.textContent).toMatch(/All files1/);
+  expect(screen.getAllByRole('button',{name:`Actions for ${name}`})).toHaveLength(1);
+  expect(mutations('delete').map(call=>call.data.file_id)).toEqual([2,2]);
  });
  it('keeps the confirmation open with a retry when the delete fails',async()=>{
   const user=userEvent.setup();
