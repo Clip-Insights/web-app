@@ -29,6 +29,7 @@ expect_rejected() {
 
 case "${1:-}" in
   fast)
+    node scripts/http-contract.mjs
     npm run lint
     npm run typecheck
     ;;
