@@ -16,6 +16,10 @@
     "paths": { "@/*": ["./src/*"] }
   },
   "include": [
+    "src/lib/timestamp.js",
+    "src/lib/allowance.js",
+    "src/services/httpContracts.js",
+    "src/services/accountService.js",
     "src/services/planService.js",
     "src/services/billingService.js",
     "src/services/fileService.js",

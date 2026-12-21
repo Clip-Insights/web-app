@@ -1,15 +1,10 @@
 import { getApiUrl } from './apiService';
+import { parseBillingCatalogResponse } from './httpContracts';
 
 /**
  * @typedef {import('./apiService').AuthRequest} AuthRequest
  * @typedef {'monthly' | 'annual'} BillingCycle
- * @typedef {{
- *   plan_slug: string,
- *   monthly_price_usd: number,
- *   annual_price_usd: number,
- *   paddle_price_id_monthly: string,
- *   paddle_price_id_annual: string
- * }} CatalogEntry
+ * @typedef {import('./httpContracts').CatalogEntry} CatalogEntry
  * @typedef {{
  *   plan_slug: string,
  *   status: string,
@@ -42,7 +37,7 @@ export async function fetchBillingCatalog() {
   const response = await fetch(getApiUrl('billing/catalog/'));
   if (!response.ok) throw new Error(`Failed to load billing catalog (${response.status})`);
   const data = await response.json();
-  return data.catalog;
+  return parseBillingCatalogResponse(data);
 }
 
 /**

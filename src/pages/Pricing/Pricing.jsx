@@ -472,7 +472,7 @@ function PlansAndBilling() {
       </div>
 
       {selectedPlan && <div className="mb-6 flex justify-end text-sm"><Link className="text-muted-foreground underline underline-offset-4" to={`/pricing?billing=${cycle}`}>Compare all plans</Link></div>}
-      {selection && plans && !selectedPlan && <p role="status" className="mb-6 text-sm text-muted-foreground">That plan is no longer available. Choose from the current plans below.</p>}
+      {selection && plans && purchasable.length > 0 && !selectedPlan && <p role="status" className="mb-6 text-sm text-muted-foreground">That plan is no longer available. Choose from the current plans below.</p>}
 
       {error && (
         <div className="text-center py-16">
@@ -485,7 +485,14 @@ function PlansAndBilling() {
       {!plans && !error && <PricingSkeleton />}
       {(billingError || accountError) && !error && <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-card p-4 text-sm text-muted-foreground ring-1 ring-foreground/10"><p>Some billing details couldn’t be loaded. Please retry before choosing a plan.</p><Button variant="outline" onClick={retryBilling}>Retry billing</Button></div>}
 
-      {plans && (
+      {plans && purchasable.length === 0 && !error && (
+        <div className="text-center py-16">
+          <p className="text-muted-foreground">Plans are currently unavailable. Please try again shortly.</p>
+          <Button onClick={retryBilling} className="mt-4">Retry</Button>
+        </div>
+      )}
+
+      {plans && purchasable.length > 0 && (
         <>
           {selectedPlan ? (
             <div className="mx-auto w-full max-w-xl">

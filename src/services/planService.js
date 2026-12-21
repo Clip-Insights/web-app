@@ -1,11 +1,13 @@
 import { getApiUrl } from './apiService';
+import { parseMyPlanResponse, parsePlanListResponse } from './httpContracts';
+import { parseUtcIsoTimestamp } from '../lib/timestamp';
 
 /**
  * @typedef {import('./apiService').AuthRequest} AuthRequest
- * @typedef {{ slug: string, name: string, description: string, monthly_price_usd: string | number, daily_summaries: number, daily_chat_messages: number, max_chat_query_chars: number, transcript_token_budget: number, storage_limit_mb: number, max_file_size_mb: number, max_note_chars: number, max_notes_per_video: number, max_screenshots_per_video: number, cloud_sync: boolean }} Plan
- * @typedef {{ used: number, limit: number, remaining: number, resets_at: string | null }} UsageMeter
- * @typedef {{ summary: UsageMeter, chat: UsageMeter }} UsageSummary
- * @typedef {{ plan: Plan, usage: UsageSummary }} MyPlanResponse
+ * @typedef {import('./httpContracts').Plan} Plan
+ * @typedef {import('./httpContracts').UsageCounter} UsageMeter
+ * @typedef {import('./httpContracts').Usage} UsageSummary
+ * @typedef {import('./httpContracts').MyPlanResponse} MyPlanResponse
  */
 
 /**
@@ -19,7 +21,7 @@ export async function fetchPlans() {
   const response = await fetch(getApiUrl('plans/'));
   if (!response.ok) throw new Error(`Failed to load plans (${response.status})`);
   const data = await response.json();
-  return data.plans;
+  return parsePlanListResponse(data);
 }
 
 /**
@@ -29,7 +31,7 @@ export async function fetchPlans() {
  */
 export async function fetchMyPlan(authRequest) {
   const response = await authRequest({ method: 'get', url: getApiUrl('plans/me/') });
-  return response.data;
+  return parseMyPlanResponse(response?.data);
 }
 
 /** @param {number} mb */
@@ -40,7 +42,7 @@ export function formatStorage(mb) {
 
 /**
  * Phrase for when a plan limit next resets, in the viewer's local timezone
- * (the backend sends `resets_at` as UTC ISO; `Date` converts on parse).
+ * (the backend sends `resets_at` as UTC ISO-8601 with `+00:00` or `Z`).
  * Relative within 24 hours — "in about 3 hours" — otherwise the local date
  * and time. Returns null for missing/unparsable input.
  * @param {string | null | undefined} isoUtc
@@ -48,8 +50,8 @@ export function formatStorage(mb) {
  * @returns {string | null}
  */
 export function formatResetTime(isoUtc, nowMs = Date.now()) {
-  const resetsAt = new Date(isoUtc ?? NaN);
-  if (Number.isNaN(resetsAt.getTime())) return null;
+  const resetsAt = parseUtcIsoTimestamp(isoUtc);
+  if (!resetsAt) return null;
   const diffMs = resetsAt.getTime() - nowMs;
   if (diffMs <= 0) return 'any moment now';
   const minutes = Math.ceil(diffMs / 60_000);
