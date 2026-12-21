@@ -7,9 +7,11 @@ Select the pinned tools, run `./scripts/bootstrap` once (`--no-hooks` skips `pre
 | Command | Runs |
 | --- | --- |
 | `./scripts/verify` | All groups below, in order |
-| `./scripts/verify --only fast` (or `--fast`) | Conflict-marker, private-key and large-file checks, ESLint |
-| `./scripts/verify --only test` | Vitest, with workers on half the cores |
+| `./scripts/verify --only fast` (or `--fast`) | Conflict-marker, private-key and large-file checks, HTTP contract pin, ESLint, JSDoc typecheck |
+| `./scripts/verify --only test` | Vitest (half the cores) and offline release-qualification / promotion-gate negative tests (`scripts/release.test.mjs`) |
 | `./scripts/verify --only build` | Production build into a temp directory with synthetic public settings, then checks that builds with a missing, malformed, path-bearing or localhost `VITE_API_URL` fail |
+| `node scripts/release-qualify.mjs` | Ties a merged SHA to required verification results, runtime/contract pins, Vercel target checks, and optional built `dist/` artifact qualification (see [RELEASE_AND_RECOVERY.md](RELEASE_AND_RECOVERY.md)) |
+| `./scripts/verify-live` | Scheduled / pre-release bounded read-only availability probe against `app.clipinsights.org` (never run in `./scripts/verify` or required PR checks) |
 
 A failing group prints the command that reproduces it. A wrong Node, npm or prek version exits 2.
 
@@ -71,7 +73,9 @@ The two admins are suggested reviewers. No owner policy was changed.
 
 ## Deployment and recovery
 
-The app links to `app.clipinsights.org`. `vercel.json` configures SPA rewrites. GitHub returned no deployment records. Vercel project, production branch, deployed SHA, operator permissions and rollback access remain unverified. Proposed recovery is to restore the last known-good compatible deployment through the authorized host controls, then smoke-test sign-in, plan review and file access against the intended backend. Record the exact operator path and rehearsal result before relying on it.
+The app links to `app.clipinsights.org`. `vercel.json` configures SPA rewrites. `.github/workflows/verify.yml` records `release-evidence.json` on `main`, `.github/workflows/sync-vercel.yml` gates mirroring to `zubayr-ahmad/clip-insights-fe` on green `web-app-verify` and `web-app-e2e` check runs for the exact resolved SHA, and `.github/workflows/scheduled-advisory.yml` separates scheduled read-only availability, dependency advisories, and seeded randomized Vitest runs from required PR checks.
+
+Vercel project ID, production `VITE_*` values in Vercel, deployed SHA, operator permissions, and rollback deployment ID remain unverified until confirmed by an authorized operator. See [RELEASE_AND_RECOVERY.md](RELEASE_AND_RECOVERY.md) for the distinct target inventory, executable release qualification command, open release risks, and rollback rehearsal procedure.
 
 ## Pull request review
 

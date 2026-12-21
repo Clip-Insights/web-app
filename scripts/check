@@ -36,6 +36,7 @@ case "${1:-}" in
   test)
     # Half the cores: as fast as the default here, without oversubscribing a busy machine.
     npm test -- --maxWorkers=50%
+    node --test scripts/release.test.mjs
     ;;
   build)
     tmp=$(mktemp -d "${TMPDIR:-/tmp}/clipinsights-build.XXXXXX")

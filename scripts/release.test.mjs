@@ -1,0 +1,533 @@
+// Offline positive and negative tests for web-app L1 release qualification,
+// sync-vercel promotion gating, and L2 scheduled read-only availability checks.
+// Zero external network requests: live probes are tested strictly against loopback 127.0.0.1.
+
+import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import http from "node:http";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { describe, it } from "node:test";
+import { fileURLToPath } from "node:url";
+import {
+  CANONICAL_ORIGIN,
+  evaluateCheckRunsGate,
+  FORBIDDEN_CROSS_TARGET_PROJECT_IDS,
+  qualifyWebAppRelease,
+  validateReleaseBuildConfig,
+} from "./release-qualify.mjs";
+import { runWebAppLiveCheck, validateLiveOrigin } from "./check-live.mjs";
+
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const VALID_SHA = "a".repeat(40);
+const PREV_SHA = "b".repeat(40);
+const PROD_API = "https://clipinsights-159611886407.europe-west1.run.app";
+const PROD_CLIENT_ID = "1234567890-abcdefg.apps.googleusercontent.com";
+
+function makeSyntheticDist(baseDir, { html, assetContent, assetName = "app-abc123.js" } = {}) {
+  const distDir = path.join(baseDir, "dist");
+  mkdirSync(path.join(distDir, "assets"), { recursive: true });
+  writeFileSync(
+    path.join(distDir, "index.html"),
+    html ??
+      `<!doctype html><html><head><title>Clip Insights</title></head><body><div id="root"></div><script type="module" src="/assets/${assetName}"></script></body></html>`,
+    "utf8"
+  );
+  if (assetContent !== null) {
+    writeFileSync(
+      path.join(distDir, "assets", assetName),
+      assetContent ?? `const API="${PROD_API}";const G="${PROD_CLIENT_ID}";console.warn(API,G);`,
+      "utf8"
+    );
+  }
+  return distDir;
+}
+
+function makeTempWorkspace(fn) {
+  const dir = mkdtempSync(path.join(tmpdir(), "clipinsights-webapp-release-test-"));
+  try {
+    return fn(dir);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+async function withLoopbackServer(handler, body) {
+  const server = http.createServer(handler);
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address();
+  const origin = `http://127.0.0.1:${port}`;
+  try {
+    return await body(origin);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+}
+
+describe("L1 release qualification (web-app)", () => {
+  it("qualifies a verified merged SHA in CI mode without inventing Vercel IDs or deploy evidence", () => {
+    const evidence = qualifyWebAppRelease({
+      repoRoot: REPO_ROOT,
+      sourceSha: VALID_SHA,
+      checkResults: { "web-app-verify": "success", "web-app-e2e": "success" },
+    });
+
+    assert.equal(evidence.promotable, true);
+    assert.equal(evidence.strict_ready, false);
+    assert.equal(evidence.source_sha, VALID_SHA);
+    assert.deepEqual(evidence.release_approvers, ["anaswaleedtahir", "zubayr-ahmad"]);
+    assert.equal(
+      evidence.live_qualification_policy,
+      "existing_approved_test_accounts_where_configured_no_paid_calls"
+    );
+    assert.equal(evidence.all_required_checks_passed, true);
+    assert.equal(evidence.target.canonical_origin, CANONICAL_ORIGIN);
+    assert.equal(evidence.target.vercel_project_id, null);
+    assert.equal(evidence.target.vercel_project_status, "unverified");
+    assert.equal(evidence.target.deployment_id, null);
+    assert.equal(evidence.target.previous_known_good_deployment_id, null);
+    assert.equal(evidence.target.vercel_config_valid, true);
+    assert.equal(evidence.artifact.qualified, false);
+    assert.equal(evidence.runtime_pins.node, "22.24.0");
+    assert.ok(evidence.contract_pin?.revision?.length === 40);
+    assert.ok(evidence.open_risks.length >= 3);
+  });
+
+  it("qualifies a strict release with valid production dist/ artifact and operator target metadata", () => {
+    makeTempWorkspace((dir) => {
+      const distDir = makeSyntheticDist(dir);
+      const evidence = qualifyWebAppRelease({
+        repoRoot: REPO_ROOT,
+        sourceSha: VALID_SHA,
+        checkResults: { "web-app-verify": "success", "web-app-e2e": "success" },
+        distDir,
+        apiUrl: PROD_API,
+        googleClientId: PROD_CLIENT_ID,
+        vercelProjectId: "prj_TestWebAppTarget1234",
+        deploymentId: "dpl_NewReleaseDeploy1234",
+        previousKnownGoodDeploymentId: "dpl_PrevGoodDeploy5678",
+        previousKnownGoodSha: PREV_SHA,
+        strictRelease: true,
+      });
+
+      assert.equal(evidence.promotable, true);
+      assert.equal(evidence.strict_ready, true);
+      assert.equal(evidence.artifact.qualified, true);
+      assert.match(evidence.artifact.artifact_sha256, /^[0-9a-f]{64}$/);
+      assert.equal(evidence.target.vercel_project_status, "operator_supplied");
+    });
+  });
+
+  it("rejects failed, cancelled, skipped, or missing required checks", () => {
+    for (const checkResults of [
+      { "web-app-verify": "failure", "web-app-e2e": "success" },
+      { "web-app-verify": "success", "web-app-e2e": "failure" },
+      { "web-app-verify": "success", "web-app-e2e": "cancelled" },
+      { "web-app-verify": "success", "web-app-e2e": "skipped" },
+      { "web-app-verify": "success" },
+      {},
+    ]) {
+      const evidence = qualifyWebAppRelease({
+        repoRoot: REPO_ROOT,
+        sourceSha: VALID_SHA,
+        checkResults,
+      });
+      assert.equal(evidence.promotable, false, `Expected failure for ${JSON.stringify(checkResults)}`);
+      assert.equal(evidence.all_required_checks_passed, false);
+    }
+  });
+
+  it("rejects synthetic CI/E2E .invalid origins and placeholder Google client IDs for release builds", () => {
+    for (const badApi of [
+      "https://api.validation.invalid",
+      "https://api.e2e.invalid",
+      "BACKEND_HOST_URL",
+      "http://localhost:8000",
+      "https://api.clipinsights.org/api",
+      "https://app.clipinsights.org",
+      "https://clipinsights.org",
+    ]) {
+      const res = validateReleaseBuildConfig({ apiUrl: badApi, googleClientId: PROD_CLIENT_ID });
+      assert.equal(res.valid, false, `Expected release build config to reject API URL ${badApi}`);
+    }
+
+    for (const badClient of [
+      "",
+      "GOOGLE_CLIENT_ID.apps.googleusercontent.com",
+      "validation.apps.googleusercontent.com",
+      "e2e.apps.googleusercontent.com",
+      "not-a-google-client-id",
+      "123456.apps.googleusercontent.com ",
+    ]) {
+      const res = validateReleaseBuildConfig({ apiUrl: PROD_API, googleClientId: badClient });
+      assert.equal(res.valid, false, `Expected release build config to reject client ID ${badClient}`);
+    }
+  });
+
+  it("rejects built dist/ artifacts that embed synthetic/placeholder values or miss assets", () => {
+    makeTempWorkspace((dir) => {
+      const badDist = makeSyntheticDist(dir, {
+        assetContent: `const API="https://api.validation.invalid";const G="${PROD_CLIENT_ID}";`,
+      });
+      const res = qualifyWebAppRelease({
+        repoRoot: REPO_ROOT,
+        sourceSha: VALID_SHA,
+        checkResults: { "web-app-verify": "success", "web-app-e2e": "success" },
+        distDir: badDist,
+        apiUrl: PROD_API,
+        googleClientId: PROD_CLIENT_ID,
+      });
+      assert.equal(res.promotable, false);
+      assert.ok(res.errors.some((err) => err.includes("api.validation.invalid")));
+    });
+
+    makeTempWorkspace((dir) => {
+      const missingAssetDist = makeSyntheticDist(dir, { assetContent: null });
+      const res = qualifyWebAppRelease({
+        repoRoot: REPO_ROOT,
+        sourceSha: VALID_SHA,
+        checkResults: { "web-app-verify": "success", "web-app-e2e": "success" },
+        distDir: missingAssetDist,
+        apiUrl: PROD_API,
+        googleClientId: PROD_CLIENT_ID,
+      });
+      assert.equal(res.promotable, false);
+      assert.ok(res.errors.some((err) => err.includes("missing or empty asset")));
+    });
+  });
+
+  it("rejects cross-target main-site project ID or origin and rejects incomplete strict release", () => {
+    const wrongOrigin = qualifyWebAppRelease({
+      repoRoot: REPO_ROOT,
+      sourceSha: VALID_SHA,
+      checkResults: { "web-app-verify": "success", "web-app-e2e": "success" },
+      targetOrigin: "https://clipinsights.org",
+    });
+    assert.equal(wrongOrigin.promotable, false);
+    assert.ok(wrongOrigin.errors.some((err) => err.includes("Cross-target")));
+
+    const wrongProject = qualifyWebAppRelease({
+      repoRoot: REPO_ROOT,
+      sourceSha: VALID_SHA,
+      checkResults: { "web-app-verify": "success", "web-app-e2e": "success" },
+      vercelProjectId: FORBIDDEN_CROSS_TARGET_PROJECT_IDS[0],
+    });
+    assert.equal(wrongProject.promotable, false);
+    assert.ok(wrongProject.errors.some((err) => err.includes("Cross-target")));
+
+    const incompleteStrict = qualifyWebAppRelease({
+      repoRoot: REPO_ROOT,
+      sourceSha: VALID_SHA,
+      checkResults: { "web-app-verify": "success", "web-app-e2e": "success" },
+      strictRelease: true,
+    });
+    assert.equal(incompleteStrict.promotable, false);
+    assert.ok(incompleteStrict.errors.some((err) => err.includes("Vercel project ID")));
+    assert.ok(incompleteStrict.errors.some((err) => err.includes("Previous known-good")));
+  });
+
+  it("rejects tampered contract lock files", () => {
+    makeTempWorkspace((dir) => {
+      for (const rel of [".nvmrc", "package.json", ".tool-versions", "vercel.json", "contracts"]) {
+        cpSync(path.join(REPO_ROOT, rel), path.join(dir, rel), { recursive: true });
+      }
+      writeFileSync(path.join(dir, "contracts/http/profile.json"), '{"tampered":true}\n', "utf8");
+      const res = qualifyWebAppRelease({
+        repoRoot: dir,
+        sourceSha: VALID_SHA,
+        checkResults: { "web-app-verify": "success", "web-app-e2e": "success" },
+      });
+      assert.equal(res.promotable, false);
+      assert.ok(res.errors.some((err) => err.includes("Contract digest mismatch")));
+    });
+  });
+
+  it("exits non-zero via CLI when a required check failed while still writing release-evidence.json", () => {
+    makeTempWorkspace((dir) => {
+      const jsonPath = path.join(dir, "evidence.json");
+      const summaryPath = path.join(dir, "summary.md");
+      const run = spawnSync(
+        process.execPath,
+        [
+          path.join(REPO_ROOT, "scripts/release-qualify.mjs"),
+          "--sha",
+          VALID_SHA,
+          "--verify-result",
+          "success",
+          "--e2e-result",
+          "failure",
+          "--json",
+          jsonPath,
+          "--summary",
+          summaryPath,
+        ],
+        { encoding: "utf8" }
+      );
+      assert.equal(run.status, 1);
+      const written = JSON.parse(readFileSync(jsonPath, "utf8"));
+      assert.equal(written.promotable, false);
+      assert.equal(written.required_checks["web-app-e2e"].result, "failure");
+      const summary = readFileSync(summaryPath, "utf8");
+      assert.match(summary, /HELD \(promotion blocked\)/);
+    });
+  });
+});
+
+describe("sync-vercel.yml promotion gate (web-app)", () => {
+  const workflowPath = path.join(REPO_ROOT, ".github/workflows/sync-vercel.yml");
+  const workflowText = readFileSync(workflowPath, "utf8");
+  const jqMatch = workflowText.match(
+    /# BEGIN REQUIRED_CHECKS_JQ\n([\s\S]*?)\n\s*# END REQUIRED_CHECKS_JQ/
+  );
+
+  it("does not trigger unguarded on push to main and preserves Git-object-only safety", () => {
+    assert.ok(jqMatch, "sync-vercel.yml must contain REQUIRED_CHECKS_JQ markers");
+    assert.doesNotMatch(workflowText, /^\s*push:\s*$/m);
+    assert.match(workflowText, /workflow_run:/);
+    assert.match(workflowText, /head_repository\.full_name\s*==\s*github\.repository/);
+    assert.match(workflowText, /workflows:\s*\["Verify"\]/);
+    assert.match(workflowText, /workflow_dispatch:/);
+    assert.match(workflowText, /checks:\s*read/);
+    assert.doesNotMatch(workflowText, /actions\/checkout/);
+    assert.doesNotMatch(workflowText, /\bnpm\s+(ci|install|run)\b/);
+    assert.match(workflowText, /zubayr-ahmad\/clip-insights-fe/);
+    assert.match(workflowText, /adbbc406eabfa90de4252636ad3206fd773ba484/);
+    assert.match(workflowText, /VERCEL_REPO_TOKEN/);
+  });
+
+  const mkRun = (id, name, extra = {}) => ({
+    id,
+    name,
+    head_sha: VALID_SHA,
+    status: "completed",
+    conclusion: "success",
+    app: { slug: "github-actions" },
+    ...extra,
+  });
+
+  const gateCases = [
+    {
+      name: "allows when both required GitHub Actions checks completed with success",
+      expected: true,
+      payload: [
+        { check_runs: [mkRun(10, "web-app-verify")] },
+        { check_runs: [mkRun(11, "web-app-e2e")] },
+      ],
+    },
+    {
+      name: "blocks when web-app-verify failed",
+      expected: false,
+      payload: [
+        { check_runs: [mkRun(10, "web-app-verify", { conclusion: "failure" }), mkRun(11, "web-app-e2e")] },
+      ],
+    },
+    {
+      name: "blocks when web-app-e2e failed",
+      expected: false,
+      payload: [
+        { check_runs: [mkRun(10, "web-app-verify"), mkRun(11, "web-app-e2e", { conclusion: "failure" })] },
+      ],
+    },
+    {
+      name: "blocks when a required check is still in_progress",
+      expected: false,
+      payload: [
+        { check_runs: [mkRun(10, "web-app-verify"), mkRun(11, "web-app-e2e", { status: "in_progress", conclusion: null })] },
+      ],
+    },
+    {
+      name: "blocks when a queued rerun started after an earlier success",
+      expected: false,
+      payload: [
+        {
+          check_runs: [
+            mkRun(10, "web-app-verify"),
+            mkRun(11, "web-app-e2e"),
+            mkRun(25, "web-app-verify", { status: "queued", conclusion: null }),
+          ],
+        },
+      ],
+    },
+    {
+      name: "blocks when a required check was skipped or cancelled",
+      expected: false,
+      payload: [
+        { check_runs: [mkRun(10, "web-app-verify"), mkRun(11, "web-app-e2e", { conclusion: "skipped" })] },
+      ],
+    },
+    {
+      name: "blocks when a newer rerun failed after an earlier pass",
+      expected: false,
+      payload: [
+        {
+          check_runs: [
+            mkRun(10, "web-app-verify"),
+            mkRun(11, "web-app-e2e"),
+            mkRun(25, "web-app-verify", { conclusion: "failure" }),
+          ],
+        },
+      ],
+    },
+    {
+      name: "allows when a newer rerun succeeded after an earlier failure",
+      expected: true,
+      payload: [
+        {
+          check_runs: [
+            mkRun(10, "web-app-verify", { conclusion: "failure" }),
+            mkRun(11, "web-app-e2e"),
+            mkRun(25, "web-app-verify", { conclusion: "success" }),
+          ],
+        },
+      ],
+    },
+    {
+      name: "blocks spoofed check runs not owned by github-actions",
+      expected: false,
+      payload: [
+        { check_runs: [mkRun(10, "web-app-verify", { app: { slug: "third-party-app" } }), mkRun(11, "web-app-e2e")] },
+      ],
+    },
+    {
+      name: "blocks check runs attached to a different head_sha",
+      expected: false,
+      payload: [
+        { check_runs: [mkRun(10, "web-app-verify", { head_sha: PREV_SHA }), mkRun(11, "web-app-e2e")] },
+      ],
+    },
+    {
+      name: "blocks when a required check is missing entirely",
+      expected: false,
+      payload: [{ check_runs: [] }],
+    },
+  ];
+
+  const hasJq = spawnSync("jq", ["--version"], { stdio: "ignore" }).status === 0;
+
+  for (const testCase of gateCases) {
+    it(`gate ${testCase.name}`, () => {
+      const jsResult = evaluateCheckRunsGate(testCase.payload, VALID_SHA);
+      assert.equal(jsResult.ok, testCase.expected);
+
+      // Also execute the exact jq filter from .github/workflows/sync-vercel.yml when jq is installed.
+      if (hasJq) {
+        const jqFilter = jqMatch[1];
+        const merged = execFileSync("jq", ["-s", "{check_runs: [.[].check_runs[]]}"], {
+          input: testCase.payload.map((page) => JSON.stringify(page)).join("\n"),
+          encoding: "utf8",
+        });
+        const evaluated = JSON.parse(
+          execFileSync("jq", ["--arg", "sha", VALID_SHA, jqFilter], { input: merged, encoding: "utf8" })
+        );
+        const jqOk = evaluated.every((item) => item.ok === true);
+        assert.equal(jqOk, testCase.expected);
+      }
+    });
+  }
+});
+
+describe("L2 scheduled advisory checks and offline read-only live probe (web-app)", () => {
+  it("refuses unapproved non-loopback hosts before making any network request", () => {
+    assert.throws(() => validateLiveOrigin("https://evil.example.net"), /unapproved host/);
+    assert.throws(() => validateLiveOrigin("https://clipinsights.org"), /unapproved host/);
+    assert.throws(() => validateLiveOrigin("http://app.clipinsights.org"), /must use https/);
+    assert.equal(validateLiveOrigin("https://app.clipinsights.org"), "https://app.clipinsights.org");
+    assert.equal(validateLiveOrigin("http://127.0.0.1:4123"), "http://127.0.0.1:4123");
+  });
+
+  it("passes against a healthy loopback SPA server with immutable assets", async () => {
+    const html =
+      '<!doctype html><html><body><div id="root"></div><script type="module" src="/assets/index-123.js"></script></body></html>';
+    await withLoopbackServer(
+      (req, res) => {
+        if (req.url === "/assets/index-123.js") {
+          res.writeHead(200, {
+            "content-type": "application/javascript; charset=utf-8",
+            "cache-control": "public, max-age=31536000, immutable",
+          });
+          res.end("export default {};");
+          return;
+        }
+        res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+        res.end(html);
+      },
+      async (origin) => {
+        const report = await runWebAppLiveCheck({ origin, timeoutMs: 2000 });
+        assert.equal(report.ok, true);
+        assert.equal(report.read_only, true);
+        assert.equal(report.request_count, 4);
+      }
+    );
+  });
+
+  it("classifies 404 SPA deep-link as app_regression and 503 as provider_or_availability", async () => {
+    const html =
+      '<!doctype html><html><body><div id="root"></div><script type="module" src="/assets/index-123.js"></script></body></html>';
+    await withLoopbackServer(
+      (req, res) => {
+        if (req.url?.startsWith("/signup")) {
+          res.writeHead(404, { "content-type": "text/html" });
+          res.end("Not Found");
+          return;
+        }
+        if (req.url === "/assets/index-123.js") {
+          res.writeHead(200, {
+            "content-type": "application/javascript",
+            "cache-control": "public, max-age=31536000, immutable",
+          });
+          res.end("export default {};");
+          return;
+        }
+        res.writeHead(200, { "content-type": "text/html" });
+        res.end(html);
+      },
+      async (origin) => {
+        const report = await runWebAppLiveCheck({ origin, timeoutMs: 2000 });
+        assert.equal(report.ok, false);
+        assert.deepEqual(report.failure_categories, ["app_regression"]);
+      }
+    );
+
+    await withLoopbackServer(
+      (_req, res) => {
+        res.writeHead(503, { "content-type": "text/plain" });
+        res.end("Service Unavailable");
+      },
+      async (origin) => {
+        const report = await runWebAppLiveCheck({ origin, timeoutMs: 2000 });
+        assert.equal(report.ok, false);
+        assert.deepEqual(report.failure_categories, ["provider_or_availability"]);
+      }
+    );
+  });
+
+  it("keeps scheduled-advisory.yml strictly separated from required PR workflows", () => {
+    const advisory = readFileSync(
+      path.join(REPO_ROOT, ".github/workflows/scheduled-advisory.yml"),
+      "utf8"
+    );
+    assert.match(advisory, /schedule:/);
+    assert.match(advisory, /workflow_dispatch:/);
+    assert.doesNotMatch(advisory, /\bpull_request\b/);
+    assert.doesNotMatch(advisory, /\bmerge_group\b/);
+    assert.doesNotMatch(advisory, /VERCEL_REPO_TOKEN/);
+    assert.match(advisory, /contents:\s*read/);
+    assert.doesNotMatch(advisory, /name:\s*web-app-verify\b/);
+    assert.doesNotMatch(advisory, /name:\s*web-app-e2e\b/);
+    assert.match(advisory, /--sequence\.shuffle\s+--sequence\.seed/);
+    assert.match(advisory, /steps\.audit\.outcome\s*!=\s*'success'/);
+
+    const verify = readFileSync(path.join(REPO_ROOT, ".github/workflows/verify.yml"), "utf8");
+    assert.match(verify, /release-evidence:/);
+    assert.match(verify, /needs:\s*\[web-app-verify,\s*web-app-e2e\]/);
+    assert.match(verify, /steps\.qualify\.outcome\s*!=\s*'success'/);
+  });
+});

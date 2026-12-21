@@ -1,8 +1,13 @@
 # Verification mechanism ownership
 /.github/ @zubayr-ahmad
+/.github/workflows/sync-vercel.yml @zubayr-ahmad @anaswaleedtahir
 /scripts/ @zubayr-ahmad
+/scripts/release-qualify.mjs @zubayr-ahmad @anaswaleedtahir
+/scripts/check-live.mjs @zubayr-ahmad @anaswaleedtahir
+/scripts/verify-live @zubayr-ahmad @anaswaleedtahir
 /prek.toml @zubayr-ahmad
 /.nvmrc @zubayr-ahmad
 /.tool-versions @zubayr-ahmad
 /docs/VALIDATION.md @zubayr-ahmad
+/docs/RELEASE_AND_RECOVERY.md @zubayr-ahmad @anaswaleedtahir
 /src/test/ @zubayr-ahmad

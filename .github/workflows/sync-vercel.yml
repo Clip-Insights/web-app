@@ -1,23 +1,38 @@
 name: Sync Vercel repository
 
 on:
-  push:
+  workflow_run:
+    workflows: ["Verify"]
+    types: [completed]
     branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
+  checks: read
+
 concurrency:
   group: sync-vercel-main
   cancel-in-progress: false
 
 jobs:
   sync:
-    if: github.repository == 'Clip-Insights/web-app' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    if: >-
+      github.repository == 'Clip-Insights/web-app' &&
+      (
+        (github.event_name == 'workflow_run' &&
+         github.event.workflow_run.head_repository.full_name == github.repository &&
+         github.event.workflow_run.head_branch == 'main' &&
+         (github.event.workflow_run.event == 'push' ||
+          github.event.workflow_run.event == 'workflow_dispatch') &&
+         github.event.workflow_run.conclusion == 'success') ||
+        (github.event_name == 'workflow_dispatch' &&
+         github.ref == 'refs/heads/main')
+      )
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - name: Publish the latest main snapshot
+      - name: Verify required checks and publish the latest main snapshot
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.VERCEL_REPO_TOKEN }}
@@ -25,10 +40,72 @@ jobs:
           OWNER_AUTHOR: ${{ vars.VERCEL_OWNER_AUTHOR }}
         run: |
           set -euo pipefail
+          authenticated_git() {
+            local token=$1
+            shift
+            SYNC_TOKEN="$token" git -c 'credential.helper=!f() { echo username=x-access-token; echo "password=$SYNC_TOKEN"; }; f' "$@"
+          }
+
+          # Work only with Git objects. Never run app code or copy workflows.
+          git init -q
+          git remote add source https://github.com/Clip-Insights/web-app.git
+          git remote add target https://github.com/zubayr-ahmad/clip-insights-fe.git
+
+          # Resolve main at execution time so a queued rerun cannot publish an old SHA.
+          authenticated_git "$SOURCE_TOKEN" fetch -q --no-tags --depth=1 source main
+          source_sha=$(git rev-parse source/main)
+
+          # Gate promotion on required GitHub Actions checks for the exact resolved SHA.
+          read -r -d '' required_checks_jq <<'JQ' || true
+          # BEGIN REQUIRED_CHECKS_JQ
+          . as $root |
+          def latest_status($name):
+            [ $root.check_runs[]
+              | select(
+                  .name == $name
+                  and ((.app.slug // "") == "github-actions")
+                  and (.head_sha == $sha)
+                  and ((.id | type) == "number" and .id > 0)
+                )
+            ]
+            | sort_by(.id)
+            | last
+            | if . == null then { name: $name, ok: false, reason: "missing" }
+              elif .status != "completed" then { name: $name, ok: false, reason: ("status=" + (.status // "unknown")) }
+              elif .conclusion != "success" then { name: $name, ok: false, reason: ("conclusion=" + (.conclusion // "none")) }
+              else { name: $name, ok: true, id: .id, status: .status, conclusion: .conclusion }
+              end;
+          ["web-app-verify", "web-app-e2e"] | map(latest_status(.))
+          # END REQUIRED_CHECKS_JQ
+          JQ
+
+          check_runs_json=$(
+            GH_TOKEN="$SOURCE_TOKEN" gh api --paginate "repos/Clip-Insights/web-app/commits/${source_sha}/check-runs?per_page=100" \
+              | jq -s '{check_runs: [.[].check_runs[]]}'
+          )
+          gate_json=$(printf '%s\n' "$check_runs_json" | jq --arg sha "$source_sha" "$required_checks_jq")
+          if ! printf '%s\n' "$gate_json" | jq -e 'all(.[]; .ok == true)' >/dev/null; then
+            reasons=$(printf '%s\n' "$gate_json" | jq -r '.[] | select(.ok != true) | "\(.name): \(.reason)"' | paste -sd ', ' -)
+            echo "::error::Refusing to promote Clip-Insights/web-app@${source_sha}: required checks not green (${reasons})."
+            {
+              echo "### Vercel Mirror Promotion HELD"
+              echo "- **Source SHA:** \`${source_sha}\`"
+              echo "- **Target mirror:** \`zubayr-ahmad/clip-insights-fe\`"
+              echo "- **Blocking checks:** ${reasons}"
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
           if [[ -z "$GH_TOKEN" ]]; then
             echo "::warning::Set VERCEL_REPO_TOKEN in Actions secrets and run this workflow again."
+            {
+              echo "### Vercel Mirror Promotion Skipped (Token Unset)"
+              echo "- **Verified source SHA:** \`${source_sha}\`"
+              echo "- **Required checks:** \`web-app-verify=success\`, \`web-app-e2e=success\`"
+            } >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
+
           source_private=$(GH_TOKEN="$SOURCE_TOKEN" gh api repos/Clip-Insights/web-app --jq .private)
           target_private=$(gh api repos/zubayr-ahmad/clip-insights-fe --jq .private)
           if [[ "$target_private" == true ]]; then
@@ -37,19 +114,8 @@ jobs:
             echo "::error::Refusing to publish without confirmed compatible repository visibility."
             exit 1
           fi
-          authenticated_git() {
-            local token=$1
-            shift
-            SYNC_TOKEN="$token" git -c 'credential.helper=!f() { echo username=x-access-token; echo "password=$SYNC_TOKEN"; }; f' "$@"
-          }
-          git init -q
-          git remote add source https://github.com/Clip-Insights/web-app.git
-          git remote add target https://github.com/zubayr-ahmad/clip-insights-fe.git
 
-          # Resolve main at execution time so a queued rerun cannot publish an old SHA.
-          authenticated_git "$SOURCE_TOKEN" fetch -q --no-tags --depth=1 source main
           authenticated_git "$GH_TOKEN" fetch -q --no-tags --depth=1 target main
-          source_sha=$(git rev-parse source/main)
           parent=$(git rev-parse target/main)
           # Accept the original baseline or a previous automated deployment only.
           if [[ "$parent" != adbbc406eabfa90de4252636ad3206fd773ba484 ]] &&
@@ -58,7 +124,6 @@ jobs:
             exit 1
           fi
 
-          # Work only with Git objects. Never run app code or copy workflows.
           git read-tree "$source_sha"
           git rm -qr --cached --ignore-unmatch -- .github/workflows
           if git cat-file -e "$parent:.github/workflows" 2>/dev/null; then
@@ -74,8 +139,20 @@ jobs:
           if [[ "$tree" == "$(git rev-parse "$parent^{tree}")" ]] &&
              [[ "$OWNER_AUTHOR" != true || "$(git log -1 --format=%ae "$parent")" == "$GIT_AUTHOR_EMAIL" ]]; then
             echo "Already synchronized."
+            {
+              echo "### Vercel Mirror Already Synchronized"
+              echo "- **Verified source SHA:** \`${source_sha}\`"
+              echo "- **Mirror HEAD:** \`${parent}\`"
+            } >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           commit=$(git commit-tree "$tree" -p "$parent" -m "Deploy Clip-Insights/web-app@$source_sha")
           # A concurrent change fails without a force push.
           authenticated_git "$GH_TOKEN" push target "$commit:refs/heads/main"
+          {
+            echo "### Vercel Mirror Promoted"
+            echo "- **Verified source SHA:** \`${source_sha}\`"
+            echo "- **Mirror commit:** \`${commit}\` (\`zubayr-ahmad/clip-insights-fe@main\`)"
+            echo "- **Previous mirror HEAD:** \`${parent}\`"
+            echo "- **Required checks:** \`web-app-verify=success\`, \`web-app-e2e=success\`"
+          } >> "$GITHUB_STEP_SUMMARY"
