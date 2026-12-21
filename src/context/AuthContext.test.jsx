@@ -272,4 +272,61 @@ describe('401 recovery', () => {
     await screen.findByText('Signed out');
     expect(pendingPlanSelection()).toEqual({ plan: 'pro', billing: 'monthly' });
   });
+
+  it('does not retry an older session request under a newer signed-in account', async () => {
+    const userAAccess = token(400);
+    axios.post.mockResolvedValue({ data: { access: userAAccess } });
+    renderApp();
+    await screen.findByText('Signed in');
+    axios.post.mockReset();
+    axios.post.mockResolvedValue({ data: {} }); // logout endpoint
+    axios.mockReset();
+
+    const inflightA = deferred();
+    axios.mockImplementationOnce(() => inflightA.promise);
+
+    // User A starts a write, waits until it is in flight, then signs out and User B signs in before A's 401 arrives.
+    const requestA = api({ method: 'post', url: '/save-as-a', data: { owner: 'A' } });
+    await waitFor(() => expect(axios).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+    await screen.findByText('Signed out');
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    await screen.findByText('Signed in');
+
+    axios.post.mockReset();
+    await act(async () => {
+      inflightA.reject(unauthorized());
+      await expect(requestA).rejects.toMatchObject({ response: { status: 401 } });
+    });
+
+    // Must never retry User A's write with User B's token, refresh, or expire User B's session.
+    expect(axios).toHaveBeenCalledTimes(1);
+    expect(bearerOf(axios.mock.calls[0])).toBe(`Bearer ${userAAccess}`);
+    expect(axios.post).not.toHaveBeenCalled();
+    expect(screen.getByText('Signed in')).toBeTruthy();
+  });
+
+  it('does not flip Signed out to Session expired when an in-flight request 401s after logout', async () => {
+    axios.post.mockResolvedValue({ data: { access: token(400) } });
+    renderApp();
+    await screen.findByText('Signed in');
+    axios.post.mockReset();
+    axios.post.mockResolvedValue({ data: {} });
+    axios.mockReset();
+
+    const inflight = deferred();
+    axios.mockImplementationOnce(() => inflight.promise);
+
+    const request = api({ method: 'post', url: '/late' });
+    await waitFor(() => expect(axios).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+    await screen.findByText('Signed out');
+
+    await act(async () => {
+      inflight.reject(unauthorized());
+      await expect(request).rejects.toMatchObject({ response: { status: 401 } });
+    });
+
+    expect(screen.getByText('Signed out')).toBeTruthy();
+  });
 });
