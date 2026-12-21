@@ -832,6 +832,8 @@ describe('file preview',()=>{
    const user=userEvent.setup();
    open('/files?file=2');
    const sheet=await screen.findByRole('dialog',{name:'Atoms'});
+   // The reader falls back to the basic viewer, which remounts More; open it after that.
+   expect(await screen.findByText('Showing the basic viewer')).toBeTruthy();
    await user.click(within(sheet).getByRole('button',{name:'More'}));
    await user.click(screen.getByRole('menuitem',{name:'Rename'}));
    const input=await screen.findByLabelText('File name');
