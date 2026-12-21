@@ -32,6 +32,7 @@ npm run build    # production build -> dist/
 npm run preview  # preview the production build locally
 npm run lint     # ESLint over the project
 npm test         # Vitest
+npm run test:e2e # Playwright browser journeys against the built app (requires `npx playwright install chromium`)
 ./scripts/verify # lint, tests and build checks (also runs on push)
 ```
 

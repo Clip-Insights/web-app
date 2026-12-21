@@ -57,6 +57,13 @@ Every commit is also checked for private keys, merge conflict markers and files 
 
 Run `npm ci` first, since the hooks use the repo's own packages.
 
+To run the real-browser Playwright journeys against the production bundle (offline, with a synthetic local API harness):
+
+```bash
+npx --no-install playwright install chromium   # once per machine / Playwright version
+npm run test:e2e
+```
+
 ## Explore further
 
 [Detailed architecture](./ARCHITECTURE.md) · [Development and verification](./docs/DEVELOPMENT.md) · [Contributing](./AGENTS.md)

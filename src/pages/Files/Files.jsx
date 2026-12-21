@@ -444,7 +444,7 @@ export default function Files() {
         <MovePopup
           folders={library.folders.filter(entry => !dialog.ids.every(id => sameId(library.files.find(file => sameId(file.id, id))?.folder_id, entry.id)))}
           description={dialog.ids.length === 1 ? 'Choose a home for this file.' : `Choose a home for these ${dialog.ids.length} files.`}
-          foldersError={library.foldersError} onRetryFolders={library.retry} onCreateFolder={library.createFolder} error={moveError} isLoading={busy}
+          foldersLoading={library.status === 'loading'} foldersError={library.foldersError} onRetryFolders={library.retry} onCreateFolder={library.createFolder} error={moveError} isLoading={busy}
           onSelect={(folderId) => moveFiles(dialog.ids, folderId)} onCancel={() => setDialog(null)}
         />
       )}
