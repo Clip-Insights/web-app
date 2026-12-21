@@ -87,3 +87,5 @@ Both are mounted in `Workspace` (signed-in pages only). Use these hooks instead 
 - Test behaviour, not implementation. Mock network calls (services, `authRequest`) so tests stay fast and offline.
 - Lint must be clean: `npx eslint src` (or `npm run lint`).
 - Still do a manual click-through of affected screens, including the error and empty states.
+
+Pricing handoff: preserve Pro annual through sign-in and require explicit confirmation before checkout. Run `npx vitest run src/pages/Pricing/Handoff.test.jsx` with an optional PRICING_HANDOFF_URL from the public site. All external services are mocked.
