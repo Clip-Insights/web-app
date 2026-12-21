@@ -7,15 +7,35 @@ import {
   installDashboardHarness,
 } from './mockApi.js';
 
+// #root has overflow-x: clip, so content wider than the viewport is cut off without
+// growing the document's scroll width. Measure rendered boxes instead. Content inside
+// a horizontal scroller or truncation box is skipped; that box is measured itself.
 async function assertNoHorizontalOverflow(page) {
-  const metrics = await page.evaluate(() => ({
-    scrollWidth: document.documentElement.scrollWidth,
-    clientWidth: document.documentElement.clientWidth,
-  }));
+  const metrics = await page.evaluate(() => {
+    const viewport = document.documentElement.clientWidth;
+    const contains = (el) => ['auto', 'scroll', 'hidden'].includes(getComputedStyle(el).overflowX);
+    const clipped = [];
+    for (const el of document.body.querySelectorAll('*')) {
+      const rect = el.getBoundingClientRect();
+      if (!rect.width || !rect.height || rect.right <= viewport + 1) continue;
+      if (getComputedStyle(el).visibility === 'hidden') continue;
+      let parent = el.parentElement;
+      while (parent && parent !== document.body && !contains(parent)) parent = parent.parentElement;
+      if (parent && parent !== document.body) continue;
+      const label = (el.getAttribute('aria-label') || el.textContent || '').trim().slice(0, 40);
+      clipped.push(`<${el.tagName.toLowerCase()}> right=${Math.round(rect.right)} "${label}"`);
+    }
+    return {
+      scrollWidth: document.documentElement.scrollWidth,
+      clientWidth: viewport,
+      clipped: clipped.slice(0, 5),
+    };
+  });
   expect(
     metrics.scrollWidth,
     `Horizontal overflow detected (${metrics.scrollWidth}px > ${metrics.clientWidth}px)`,
   ).toBeLessThanOrEqual(metrics.clientWidth);
+  expect(metrics.clipped, `Content extends past the ${metrics.clientWidth}px viewport`).toEqual([]);
 }
 
 async function assertFocusInsideDialog(page, dialog) {
@@ -346,7 +366,7 @@ test.describe('E2 dashboard file and error journeys', () => {
     await page.keyboard.press('Escape');
     await expect(shortcutsDialog).toHaveCount(0);
 
-    // Narrow mobile viewport checks (dark mode & light mode)
+    // Narrow mobile viewport checks (dark mode)
     await page.setViewportSize({ width: 375, height: 812 });
     await expect(page.getByRole('button', { name: 'Folder: All files' })).toBeVisible();
     await assertNoHorizontalOverflow(page);
