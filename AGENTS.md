@@ -16,7 +16,7 @@ This file is **standards and guidelines**. A short project overview is included 
 - **Auth:** `src/context/AuthContext.jsx` (provider) and `src/context/useAuth.js` (hook); Google sign-in via `@react-oauth/google`.
 - **Billing:** Paddle, loaded by `src/services/paddle.js` and driven from `src/services/billingService.js` and `src/pages/Pricing`.
 - **UX:** `sonner` for toasts (`src/services/Utils.jsx`), `lucide-react` icons, `@vercel/analytics`.
-- **Lint:** ESLint (`eslint.config.js`). **Tests:** Vitest + React Testing Library (`vitest.config.js`).
+- **Lint:** ESLint (`eslint.config.js`). **Tests:** Vitest + React Testing Library (`vitest.config.js`), Playwright browser journeys (`playwright.config.js`, `e2e/`).
 
 ## Commands
 
@@ -25,7 +25,8 @@ npm run dev      # Vite dev server
 npm run build    # production build (must pass before done)
 npm run lint     # ESLint over the project (must pass before done)
 npm run typecheck # JSDoc type check of src/services (tsconfig.services.json; must pass before done)
-npx vitest run   # full test suite (must pass before done)
+npx vitest run   # full unit/component test suite (must pass before done)
+npm run test:e2e # real-browser Playwright journeys against the built app (offline, synthetic API)
 npm run preview  # preview the production build
 ```
 

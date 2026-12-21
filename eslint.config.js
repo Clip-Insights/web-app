@@ -27,7 +27,7 @@ const HTTP_BOUNDARY_RESTRICTED_SYNTAX = [
 export default [
   // On its own so it applies globally: inside the block below it only narrowed
   // that block, and `npm run lint` after a build linted the minified bundle.
-  { ignores: ['dist'] },
+  { ignores: ['dist', 'dist-e2e', 'test-results', 'playwright-report'] },
   {
     files: ['**/*.{js,jsx,ts,tsx}'],
     languageOptions: {
@@ -145,6 +145,21 @@ export default [
         { object: 'self', property: 'fetch', message: 'Call HTTP through a function in src/services/*.' },
       ],
       'no-restricted-syntax': ['error', ...HTTP_BOUNDARY_RESTRICTED_SYNTAX],
+    },
+  },
+  {
+    // Playwright config and browser E2E specs run in Node alongside browser-evaluated
+    // callbacks; keep them outside React Hooks / Refresh rules without relaxing src/.
+    files: ['playwright.config.js', 'e2e/**/*.{js,mjs}'],
+    languageOptions: {
+      globals: {
+        ...globals.node,
+        ...globals.browser,
+      },
+    },
+    rules: {
+      'react-hooks/rules-of-hooks': 'off',
+      'react-refresh/only-export-components': 'off',
     },
   },
 ]
