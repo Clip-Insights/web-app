@@ -196,8 +196,14 @@ export function AuthProvider({ children }) {
   // Always resolves to a full axios response (never a bare payload).
   const authRequest = useCallback(
     async (requestConfig) => {
+      const generation = sessionGeneration.current;
       const accessToken = await ensureAccessToken();
       if (!accessToken) {
+        const error = new Error("Your session has expired. Please log in again.");
+        error.isAuthError = true;
+        throw error;
+      }
+      if (generation !== sessionGeneration.current) {
         const error = new Error("Your session has expired. Please log in again.");
         error.isAuthError = true;
         throw error;
@@ -213,11 +219,21 @@ export function AuthProvider({ children }) {
         return await send(accessToken);
       } catch (error) {
         if (error.response?.status !== 401) throw error;
-        const freshToken = await refreshTokens();
-        if (!freshToken) throw error;
+        // Never refresh or retry a request that belongs to an older session
+        // (e.g. after sign-out or switching accounts while the call was in flight).
+        if (generation !== sessionGeneration.current) throw error;
+        // Another request in the same session already replaced the token this
+        // one was sent with: retry with that one instead of refreshing again.
+        const current = accessTokenRef.current;
+        const freshToken = current && current !== accessToken && !isTokenExpired(current)
+          ? current
+          : await refreshTokens();
+        if (!freshToken || generation !== sessionGeneration.current) throw error;
         try { return await send(freshToken); }
         catch (retryError) {
-          if (retryError.response?.status === 401) clearSession(true);
+          if (retryError.response?.status === 401 && generation === sessionGeneration.current) {
+            clearSession(true);
+          }
           throw retryError;
         }
       }
