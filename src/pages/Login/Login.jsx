@@ -1,8 +1,8 @@
-import { readPlanSelection, withPlanSelection, planDestination, clearPendingPlanSelection } from "../../utils/planSelection";
+import { paidPlanSelection, readPlanSelection, withPlanSelection, planDestination, clearPendingPlanSelection } from "../../utils/planSelection";
 import { useEffect, useRef, useState } from "react";
 import Ink from '../../components/Brand/Ink';
 import { Stars } from '../../components/Brand/Sketches';
-import { AuthDivider, AuthSubmit } from '../../components/Auth/AuthActions';
+import { AuthSubmit } from '../../components/Auth/AuthActions';
 import { Link, Navigate, useLocation, useNavigate } from "react-router";
 import AuthLayout from "../../components/Auth/AuthLayout";
 import Notice from "../../components/Feedback/Notice";
@@ -16,7 +16,10 @@ const GOOGLE_FAILED = "Google sign-in didn’t work. Try again, or sign in with 
 const Login = () => {
   const location = useLocation();
   const selection = readPlanSelection(location.search);
+  const paid = paidPlanSelection(selection);
   const from = location.state?.from;
+  // Pricing sends a signed-out visitor here without a plan, so say why they landed on sign-in.
+  const fromPricing = !paid && location.state?.reason !== 'expired' && typeof from === 'string' && /^\/pricing(?:[/?#]|$)/.test(from);
   const destination = selection ? planDestination(selection) : typeof from === 'string' && /^\/(?!\/)/.test(from) && !from.includes('\\') && !from.startsWith('/login') ? from : '/';
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -84,26 +87,25 @@ const Login = () => {
     <AuthLayout>
       <div className="mb-8">
         <h1 className="text-4xl font-semibold tracking-[-.05em] sm:text-5xl">Welcome <Ink>back.</Ink><Stars className="twinkle ml-2 inline-block w-[.75em] align-top" /></h1>
-        <p className="mt-3 text-sm leading-6 text-muted-foreground">{location.state?.reason === 'expired' ? 'You were signed out after a while away. Sign in to pick up where you left off.' : 'Your library is where you left it.'}</p>
+        <p className="mt-3 text-sm leading-6 text-muted-foreground">{location.state?.reason === 'expired' ? 'You were signed out after a while away. Sign in to pick up where you left off.' : paid ? `Sign in to continue with ${paid.name} · ${paid.billing === 'annual' ? 'Annual' : 'Monthly'}. You’ll see the total before you pay.` : 'Your library is where you left it.'}</p>
       </div>
       {location.state?.passwordUpdated && <div className="mb-6"><Notice tone="success">Your password was updated. Sign in with your new password.</Notice></div>}
-      {selection && <p className="mb-6 rounded-lg border bg-background p-4 text-sm text-muted-foreground">Your selected plan and {selection.billing} billing will be kept while you sign in. You can review the total before payment.</p>}
+      {fromPricing && <div className="mb-6"><Notice>Sign in to see plans for your account.</Notice></div>}
       {errors.form && <div className="mb-6"><Notice tone="error">{errors.form}</Notice></div>}
-      <GoogleAuthButton text="continue_with" onSuccess={handleGoogleLogin} onError={() => setErrors({ form: GOOGLE_FAILED })} />
-      <AuthDivider>or sign in with email</AuthDivider>
+      <GoogleAuthButton text="continue_with" divider="or sign in with email" onSuccess={handleGoogleLogin} onError={() => setErrors({ form: GOOGLE_FAILED })} />
       <form onSubmit={handleLogin} aria-label="Sign in" noValidate>
         <fieldset disabled={loading} className="space-y-5">
           <AuthField ref={emailInput} label="Email address" id="email" type="email" autoComplete="email" placeholder="you@example.com" error={errors.email} value={email} onChange={(e) => { setEmail(e.target.value); clear('email'); }} />
           <div className="space-y-2">
             <AuthField ref={passwordInput} label="Password" id="password" type="password" autoComplete="current-password" placeholder="Enter your password" error={errors.password} value={password} onChange={(e) => { setPassword(e.target.value); clear('password'); }} />
             <div className="flex justify-end">
-              <Link to="/reset-password" className={`text-sm text-muted-foreground hover:text-primary ${linkClass}`}>Forgot password?</Link>
+              <Link to="/reset-password" className={`auth-inline-link text-sm text-muted-foreground hover:text-primary ${linkClass}`}>Forgot password?</Link>
             </div>
           </div>
           <AuthSubmit busy={loading}>{loading ? 'Signing in…' : 'Sign in'}</AuthSubmit>
         </fieldset>
       </form>
-      <p className="mt-8 text-center text-sm text-muted-foreground">New to Clip Insights? <Link to={withPlanSelection("/signup", selection)} className={`font-semibold text-primary ${linkClass}`}>Create a free account</Link></p>
+      <p className="mt-8 text-center text-sm text-muted-foreground">New to Clip Insights? <Link to={withPlanSelection("/signup", selection)} className={`auth-inline-link font-semibold text-primary ${linkClass}`}>{paid ? 'Create an account' : 'Create a free account'}</Link></p>
     </AuthLayout>
   );
 };

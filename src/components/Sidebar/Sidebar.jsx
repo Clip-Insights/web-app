@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import PropTypes from 'prop-types';
 import { NavLink, useNavigate } from 'react-router';
-import { ArrowUpRight, CircleHelp, FileText, Folder, FolderPlus, LayoutDashboard, Library, X } from 'lucide-react';
-import { useAccountUsage } from '../../context/useAccountUsage';
+import { ArrowUpRight, CircleHelp, FileText, Folder, FolderPlus, Folders, LayoutDashboard, Library, X } from 'lucide-react';
 import useLibrary from '../../hooks/useLibrary';
 import RenamePopup from '../Cards/RenamePopup';
-import { AllowanceLine } from '../Usage/Allowance';
+import BrandMark from '@/components/Brand/BrandMark';
+import AllowanceSummary from '../Usage/AllowanceSummary';
 import { Button } from '@/components/ui/button';
 import {
   Sidebar as SidebarRoot,
@@ -14,7 +14,6 @@ import {
   SidebarGroup,
   SidebarGroupAction,
   SidebarGroupContent,
-  SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
@@ -29,7 +28,7 @@ import { cn } from '@/lib/utils';
 // Rows are 44px on phones (easy touch targets) and 36px with a mouse.
 const itemClass = 'h-11 gap-3 px-3 text-sidebar-foreground/80 md:h-9 [&_svg]:size-[18px]';
 const current = 'aria-[current=page]:bg-sidebar-accent aria-[current=page]:font-medium aria-[current=page]:text-sidebar-primary';
-const count = (value) => <span className="ml-auto shrink-0 pl-1 text-xs tabular-nums text-muted-foreground">{value}</span>;
+const count = (value) => value == null ? null : <span className="ml-auto shrink-0 pl-1 text-xs tabular-nums text-muted-foreground">{value}</span>;
 const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' });
 
 // Must render inside <SidebarProvider> (see MainLayout). On desktop it is a fixed
@@ -37,18 +36,18 @@ const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true
 // closes on Escape and returns focus to the menu button.
 export default function Sidebar() {
   const navigate = useNavigate();
-  const { isMobile, setOpenMobile } = useSidebar();
+  const { isMobile, setOpenMobile, state } = useSidebar();
   const library = useLibrary();
-  const account = useAccountUsage();
   const [creating, setCreating] = useState(false);
   const close = () => setOpenMobile(false);
   const signedIn = library && library.status !== 'idle';
 
+  // A collapsed sidebar is only moved off screen, so `inert` takes it out of the tab order.
   return (
-    <SidebarRoot label="Workspace" description="Move between the pages of your workspace.">
+    <SidebarRoot label="Workspace" description="Move between the pages of your workspace." inert={!isMobile && state === 'collapsed'}>
       <SidebarHeader className="min-h-16 flex-row items-center justify-between px-6 py-0">
-        <a href="https://clipinsights.org" aria-label="Clip Insights home" className="rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
-          <img src="/Logo/wordmark.svg" alt="Clip Insights" className="w-40" />
+        <a href="https://clipinsights.org" className="rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+          <BrandMark label="Clip Insights home" />
         </a>
         {isMobile && (
           <Button variant="ghost" size="icon" aria-label="Close navigation" onClick={close} className="-mr-3 text-muted-foreground">
@@ -70,10 +69,10 @@ export default function Sidebar() {
 
           {signedIn && (
             <SidebarGroup className="px-3 py-2">
-              <SidebarGroupLabel asChild className="h-8 px-3 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-                <NavLink to="/folders" end onClick={close} className="outline-none hover:text-foreground aria-[current=page]:text-sidebar-primary">Folders</NavLink>
-              </SidebarGroupLabel>
-              <SidebarGroupAction aria-label="New folder" title="New folder" onClick={() => setCreating(true)} className="top-3.5 right-4 size-7 md:size-6">
+              <SidebarMenu className="mb-0.5">
+                <Item to="/folders" end icon={Folders} label="Folders" onNavigate={close} className="sidebar-folders-link pr-12" />
+              </SidebarMenu>
+              <SidebarGroupAction aria-label="New folder" title="New folder" onClick={() => setCreating(true)} className="sidebar-new-folder top-3.5 right-4 size-6">
                 <FolderPlus aria-hidden="true" />
               </SidebarGroupAction>
               <SidebarGroupContent>
@@ -85,7 +84,7 @@ export default function Sidebar() {
       </SidebarContent>
 
       <SidebarFooter className="gap-0 px-3 pt-0 pb-5">
-        <Allowances account={account} onNavigate={close} />
+        <AllowanceSummary onNavigate={close} />
         <SidebarSeparator className="mx-0 my-1" />
         <SidebarMenu className="gap-0.5">
           <SidebarMenuItem>
@@ -110,11 +109,11 @@ export default function Sidebar() {
   );
 }
 
-function Item({ to, end, icon: Icon, label, extra, onNavigate }) {
+function Item({ to, end, icon: Icon, label, extra, onNavigate, className }) {
   return (
     <SidebarMenuItem>
       {/* NavLink marks the current page with aria-current="page"; style from that. */}
-      <SidebarMenuButton asChild className={cn(itemClass, current)}>
+      <SidebarMenuButton asChild className={cn(itemClass, current, className)}>
         <NavLink to={to} end={end} onClick={onNavigate}>
           <Icon strokeWidth={1.6} aria-hidden="true" />
           <span className="truncate">{label}</span>
@@ -131,7 +130,9 @@ function FolderList({ library, onNavigate }) {
   if (library.status === 'loading') {
     return <SidebarMenu role="status" aria-label="Loading folders">{[0, 1, 2].map(row => <SidebarMenuItem key={row}><SidebarMenuSkeleton showIcon /></SidebarMenuItem>)}</SidebarMenu>;
   }
-  if (library.status === 'error' || library.foldersError) {
+  // A failed files request alone keeps the folders listed (without counts); the
+  // folder error is only for the folders request itself.
+  if (library.foldersError) {
     return <p className="px-3 py-1 text-xs text-muted-foreground">Folders couldn’t load. <button type="button" onClick={library.retry} className="font-medium text-foreground underline underline-offset-2">Try again</button></p>;
   }
   const drop = (folderId) => ({
@@ -163,29 +164,6 @@ function FolderList({ library, onNavigate }) {
   );
 }
 
-/** What's left of each allowance, always in view, plus the plan and a way to change it. */
-function Allowances({ account, onNavigate }) {
-  const usage = account?.usage.data;
-  const storage = account?.storage.data;
-  const plan = account?.plan.data;
-  if (!account) return null;
-  const free = plan?.slug === 'free';
-  return (
-    <section aria-label="Allowances" className="space-y-3 px-3 pt-3 pb-3">
-      {usage?.summary && <AllowanceLine label="Summaries" allowance={usage.summary} />}
-      {usage?.chat && <AllowanceLine label="Chat" allowance={usage.chat} />}
-      {storage && <AllowanceLine label="Storage" allowance={storage} />}
-      {/* Always present, so the plans page is reachable even if the plan didn't load. */}
-      <NavLink to="/pricing" onClick={onNavigate} className="flex min-h-9 items-center justify-between gap-2 rounded-md bg-secondary px-2.5 text-xs font-medium text-secondary-foreground outline-none hover:bg-secondary/70 focus-visible:ring-3 focus-visible:ring-ring/50">
-        <span className="truncate">{plan ? `${plan.name} plan` : 'Plans and pricing'}</span>
-        <span aria-hidden="true" className="shrink-0">{free ? 'Upgrade →' : '→'}</span>
-        {free && <span className="sr-only">: see plans and upgrade</span>}
-      </NavLink>
-    </section>
-  );
-}
-
 const iconType = PropTypes.elementType;
-Item.propTypes = { to: PropTypes.string.isRequired, end: PropTypes.bool, icon: iconType.isRequired, label: PropTypes.string.isRequired, extra: PropTypes.node, onNavigate: PropTypes.func };
+Item.propTypes = { to: PropTypes.string.isRequired, end: PropTypes.bool, icon: iconType.isRequired, label: PropTypes.string.isRequired, extra: PropTypes.node, onNavigate: PropTypes.func, className: PropTypes.string };
 FolderList.propTypes = { library: PropTypes.object.isRequired, onNavigate: PropTypes.func };
-Allowances.propTypes = { account: PropTypes.object, onNavigate: PropTypes.func };

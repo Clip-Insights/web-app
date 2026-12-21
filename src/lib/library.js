@@ -34,6 +34,13 @@ export function visibleFiles(files, { view = null, query = '', sort = 'latest' }
 /** A file's name without its .pdf extension, as people think of it. */
 export const fileTitle = (name = '') => name.replace(/\.pdf$/i, '');
 
+/** “A”, “B” and 3 more: what a bulk action will touch, named so nobody has to guess. */
+export function namedFiles(files, shown = 2) {
+  const titles = files.map(file => `“${fileTitle(file.name)}”`);
+  if (titles.length <= shown) return titles.length > 1 ? `${titles.slice(0, -1).join(', ')} and ${titles.at(-1)}` : titles[0] ?? '';
+  return `${titles.slice(0, shown).join(', ')} and ${titles.length - shown} more`;
+}
+
 /** Keeps the original extension when a file is renamed by its title. */
 export function withExtension(newTitle, originalName) {
   const match = /\.[a-z0-9]+$/i.exec(originalName);
@@ -77,4 +84,22 @@ export function draggedIds(event) {
     const ids = JSON.parse(event.dataTransfer.getData(DRAG_TYPE) || '[]');
     return Array.isArray(ids) ? ids : [];
   } catch { return []; }
+}
+
+/**
+ * How the library's space is split: one entry per folder, plus the files that aren't
+ * in one, and the total they are all shares of. The dashboard and the Folders page
+ * both use it, so their percentages match.
+ */
+export function storageBreakdown(folders, files) {
+  const unfiledFiles = files.filter(isUnfiled);
+  const unfiled = { items: unfiledFiles.length, size: unfiledFiles.reduce((sum, file) => sum + (Number(file.size) || 0), 0) };
+  const total = folders.reduce((sum, folder) => sum + (folder.size || 0), unfiled.size);
+  return { unfiled, total };
+}
+
+/** A whole percent of the total. Anything that takes space shows at least 1%. */
+export function sharePercent(size, total) {
+  if (!(size > 0) || !(total > 0)) return 0;
+  return Math.max(1, Math.round((size / total) * 100));
 }

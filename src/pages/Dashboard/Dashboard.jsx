@@ -1,22 +1,22 @@
-import { useCallback, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import Ink from '../../components/Brand/Ink';
 import { Plane } from '../../components/Brand/Sketches';
 import { Spinner } from '@/components/ui/spinner';
 import { Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { Skeleton } from '../../components/Loading/Skeletons';
-import { useAuth } from '../../context/useAuth';
+import { useAccountProfile } from '../../context/useAccountProfile';
 import { useAccountUsage } from '../../context/useAccountUsage';
 import useLibrary from '../../hooks/useLibrary';
 import useAsyncResource from '../../hooks/useAsyncResource';
-import { fetchProfile } from '../../services/accountService';
 import { fetchPlans } from '../../services/planService';
-import UsageLedger from '../../components/Dashboard/UsageLedger';
+import UsageStrip from '../../components/Dashboard/UsageStrip';
 import RecentlySaved from '../../components/Dashboard/RecentlySaved';
 import StorageByFolder from '../../components/Dashboard/StorageByFolder';
 import SetupChecklist from '../../components/Dashboard/SetupChecklist';
 import ResourceError from '../../components/Feedback/ResourceError';
 import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 
 const greetingForNow = () => {
   const hour = new Date().getHours();
@@ -26,15 +26,16 @@ const greetingForNow = () => {
 };
 
 const Dashboard = () => {
-  const { authRequest } = useAuth();
   const account = useAccountUsage();
   const library = useLibrary();
-  const profile = useAsyncResource(useCallback(() => fetchProfile(authRequest), [authRequest]));
+  const profile = useAccountProfile();
   // The plan catalogue only adds the "next plan up" column, so a failure just hides it.
   const plans = useAsyncResource(fetchPlans);
   const uploadInput = useRef(null);
   const [uploading, setUploading] = useState(false);
-  const name = profile.data?.name || '';
+  const name = profile.name;
+  const noFiles = library.status === 'ready' && library.files.length === 0;
+  const emptyLibrary = noFiles && library.folders?.length === 0 && !library.foldersError;
   const today = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
 
   const upload = async (file) => {
@@ -58,22 +59,23 @@ const Dashboard = () => {
           {profile.status === 'error' && <Button variant="link" onClick={profile.retry} className="mt-2 px-0 text-muted-foreground underline">Your profile couldn’t load. Try again</Button>}
         </div>
         <input ref={uploadInput} type="file" accept=".pdf,application/pdf" className="hidden" onChange={(event) => { upload(event.target.files?.[0]); event.target.value = ''; }} />
-        <Button onClick={() => uploadInput.current?.click()} aria-busy={uploading} disabled={uploading || library.status !== 'ready'}>{uploading ? <Spinner aria-hidden="true" /> : <Upload aria-hidden="true" />}{uploading ? 'Uploading…' : 'Upload PDF'}</Button>
+        {!emptyLibrary && <Button className="[@media(pointer:coarse)]:min-h-11" onClick={() => uploadInput.current?.click()} aria-busy={uploading} disabled={uploading || library.status !== 'ready'}>{uploading ? <Spinner aria-hidden="true" /> : <Upload aria-hidden="true" />}{uploading ? 'Uploading…' : 'Upload PDF'}</Button>}
       </div>
 
-      <UsageLedger account={account} plans={plans.data} />
-
-      <div className="mt-8">
-        {library.status === 'error' ? <ResourceError title="Your files couldn’t load" onRetry={library.retry} />
-          : library.status === 'ready' && library.files.length === 0 ? (
-            <SetupChecklist fileCount={0} folderCount={library.folders.length} onUpload={() => uploadInput.current?.click()} />
-          ) : (
-            <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
-              <RecentlySaved library={library} />
-              <StorageByFolder library={library} />
-            </div>
-          )}
-      </div>
+      {/* A new account gets its next step and nothing else; quotas mean nothing yet. */}
+      {noFiles ? (
+        <SetupChecklist uploading={uploading} onUpload={() => uploadInput.current?.click()} />
+      ) : (
+        <div className={cn('grid gap-8', library.status !== 'error' && 'lg:grid-cols-[minmax(0,1fr)_240px] xl:grid-cols-[minmax(0,1fr)_260px] xl:gap-10')}>
+          <div className="min-w-0 space-y-6">
+            {library.status === 'error'
+              ? <ResourceError title="Your files couldn’t load" onRetry={library.retry} />
+              : <RecentlySaved library={library} />}
+            <UsageStrip account={account} plans={plans.data} />
+          </div>
+          {library.status !== 'error' && <StorageByFolder library={library} />}
+        </div>
+      )}
     </div>
   );
 };

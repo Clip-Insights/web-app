@@ -1,15 +1,21 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, useLocation } from 'react-router';
 import Dashboard from './Dashboard';
+import { AccountProfileProvider } from '../../context/AccountProfileContext';
 import { AccountUsageProvider } from '../../context/AccountUsageContext';
 import { LibraryProvider } from '../../context/LibraryContext';
 import { fetchMyPlan, fetchPlans } from '../../services/planService';
+import { getDocument } from 'pdfjs-dist';
+import { STORE_URL } from '@/lib/onboarding';
 
 const request = vi.fn();
-vi.mock('../../context/useAuth', () => ({ useAuth: () => ({ authRequest: request, isAuthenticated: true }) }));
+let userId;
+vi.mock('../../context/useAuth', () => ({ useAuth: () => ({ authRequest: request, isAuthenticated: true, userId }) }));
 vi.mock('../../services/planService', async (importOriginal) => ({ ...(await importOriginal()), fetchMyPlan: vi.fn(), fetchPlans: vi.fn() }));
+
+vi.mock('pdfjs-dist', () => ({ GlobalWorkerOptions: {}, getDocument: vi.fn() }));
 
 const MB = 1024 * 1024;
 const catalogue = [
@@ -17,8 +23,9 @@ const catalogue = [
   { slug: 'free', name: 'Free', monthly_price_usd: 0, daily_summaries: 5, daily_chat_messages: 20, storage_limit_mb: 100, max_file_size_mb: 5 },
   { slug: 'pro', name: 'Pro', monthly_price_usd: 5, daily_summaries: 25, daily_chat_messages: 100, storage_limit_mb: 2048, max_file_size_mb: 20 },
 ];
-const myPlan = (summary = { used: 1, limit: 5, remaining: 4, resets_at: '2099-01-01T15:40:00Z' }) => ({
-  plan: { name: 'Free', slug: 'free' },
+const RESET = '2099-01-01T15:40:00Z';
+const myPlan = ({ summary = { used: 1, limit: 5, remaining: 4, resets_at: RESET }, plan = { name: 'Free', slug: 'free' } } = {}) => ({
+  plan,
   usage: { summary, chat: { used: 0, limit: 20, remaining: 20, resets_at: null } },
 });
 const folders = [{ id: 2, name: 'Physics', created_date: '2026-01-01' }, { id: 4, name: 'Biology', created_date: '2026-01-02' }];
@@ -28,108 +35,350 @@ const files = [
   { id: 12, name: 'Loose notes.pdf', path: '/l.pdf', size: 2 * MB, folder_id: null, created_date: '2026-03-02T10:00:00Z' },
 ];
 let library;
+let usedMb;
 const respond = async (config) => {
   if (config.method === 'delete') return { data: { ok: true } };
   if (config.url.includes('profile')) return { data: { name: 'Sam Learner' } };
-  if (config.url.includes('storage-info')) return { data: { message: 'success', allowed_space: 100 * MB, used_space: 95 * MB } };
+  if (config.url.includes('storage-info')) return { data: { message: 'success', allowed_space: 100 * MB, used_space: usedMb * MB } };
   if (config.url.includes('folders/')) return { data: library.folders };
   return { data: { files: library.files } };
 };
-const show = () => render(<MemoryRouter><AccountUsageProvider><LibraryProvider><Dashboard /></LibraryProvider></AccountUsageProvider></MemoryRouter>);
+function CurrentRoute() {
+  const { pathname, search } = useLocation();
+  return <output aria-label="Current route">{pathname + search}</output>;
+}
+const show = () => render(<MemoryRouter><CurrentRoute /><AccountUsageProvider><LibraryProvider><AccountProfileProvider><Dashboard /></AccountProfileProvider></LibraryProvider></AccountUsageProvider></MemoryRouter>);
+const strip = async (name = 'Free plan') => (await screen.findByRole('heading', { name })).closest('section');
+const openDetails = async (user) => user.click(within(await strip()).getByRole('button', { name: 'Details' }));
 const ledgerRow = async (name) => (await screen.findByRole('rowheader', { name: new RegExp(`^${name}`) })).closest('tr');
+const warnings = (region) => [...region.querySelectorAll('[data-slot="usage-warning"]')].map(chip => chip.textContent);
 
 beforeEach(() => {
   vi.resetAllMocks();
+  localStorage.clear();
+  userId = undefined;
   library = { folders, files };
+  usedMb = 40;
   request.mockImplementation(respond);
   fetchMyPlan.mockResolvedValue(myPlan());
   fetchPlans.mockResolvedValue(catalogue);
 });
 
-describe('usage ledger', () => {
-  it('shows what is left of each allowance and what the next plan up gives', async () => {
-    show();
-    expect(await screen.findByRole('heading', { name: 'Usage on the Free plan' })).toBeTruthy();
-    const summaries = await ledgerRow('Summaries');
-    expect(summaries.textContent).toMatch(/4 of 5 left/);
-    expect(summaries.textContent).toMatch(/1 of 5 used/);
-    expect(summaries.textContent).toMatch(/25 · 5×/);
-    const chat = await ledgerRow('Chat messages');
-    expect(chat.textContent).toMatch(/All 20 available/);
-    const storage = await ledgerRow('Storage');
-    await waitFor(() => expect(storage.textContent).toMatch(/Running low/));
-    expect(storage.textContent).toMatch(/5 MB free/);
-    expect(storage.textContent).toMatch(/Kept until you delete · 5 MB per file/);
-    expect(storage.textContent).toMatch(/Doesn’t refill: delete files to free space/);
-    expect(storage.textContent).toMatch(/2 GB · 20×/);
-    expect(screen.getByRole('columnheader', { name: 'On Pro · $5/mo' })).toBeTruthy();
-  });
+afterEach(() => vi.unstubAllGlobals());
 
-  it('names a used-up allowance, says when it is back, and offers the next plan', async () => {
-    fetchMyPlan.mockResolvedValue(myPlan({ used: 5, limit: 5, remaining: 0, resets_at: '2099-01-01T15:40:00Z' }));
-    show();
-    const summaries = await ledgerRow('Summaries');
-    expect(within(summaries).getByText('Used up')).toBeTruthy();
-    expect(summaries.textContent).toMatch(/0 of 5 left/);
-    expect(summaries.textContent).toMatch(/Next one back: \d{1,2}:40/);
-    expect(await screen.findByText('Summaries used up. Pro is $5 a month.')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Upgrade to Pro' }).getAttribute('href')).toBe('/pricing');
-  });
-
-  it('keeps storage when usage fails, and retries only the usage', async () => {
-    fetchMyPlan.mockRejectedValueOnce(new Error('Offline'));
+describe('continue studying', () => {
+  it('features the most recently saved PDF with its details and both actions', async () => {
     const user = userEvent.setup();
     show();
-    const summaries = await ledgerRow('Summaries');
-    await within(summaries).findByText(/Couldn’t load/);
-    expect((await ledgerRow('Storage')).textContent).toMatch(/5 MB free/);
-    const storageCalls = () => request.mock.calls.filter(([config]) => config.url.includes('storage-info')).length;
-    const before = storageCalls();
-    await user.click(within(summaries).getByRole('button', { name: /^Try again.*Summaries$/ }));
-    await waitFor(() => expect((screen.getByRole('rowheader', { name: /^Summaries/ }).closest('tr')).textContent).toMatch(/4 of 5 left/));
-    expect(fetchMyPlan).toHaveBeenCalledTimes(2);
-    expect(storageCalls()).toBe(before);
+    const card = await screen.findByRole('article', { name: 'Cells' });
+    expect(card.textContent).toMatch(/Biology/);
+    expect(card.textContent).toMatch(/Saved Mar 3, 2026/);
+    expect(card.textContent).toMatch(/3\.0 MB/);
+    const open = within(card).getByRole('link', { name: 'Open in new tab' });
+    expect(open.getAttribute('href')).toBe('/c.pdf');
+    expect(open.getAttribute('target')).toBe('_blank');
+    await user.click(within(card).getByRole('link', { name: 'Open' }));
+    expect(screen.getByLabelText('Current route').textContent).toBe('/files?file=11');
   });
 
-  it('leaves out the next-plan column when the plan list fails', async () => {
-    fetchPlans.mockRejectedValue(new Error('Offline'));
+  it('opens file titles in the reader on plain clicks and leaves modified clicks to the browser', async () => {
+    const user = userEvent.setup();
     show();
-    expect((await ledgerRow('Summaries')).textContent).toMatch(/4 of 5 left/);
-    expect(screen.queryByRole('columnheader', { name: /On Pro/ })).toBeNull();
+    const route = screen.getByLabelText('Current route');
+    const featured = await screen.findByRole('link', { name: 'Cells' });
+    const recent = screen.getByRole('link', { name: 'Loose notes' });
+    expect(recent.getAttribute('href')).toBe('/l.pdf');
+    expect(recent.getAttribute('target')).toBe('_blank');
+    expect(fireEvent.click(recent, { ctrlKey: true })).toBe(true);
+    expect(fireEvent(recent, new MouseEvent('auxclick', { button: 1, bubbles: true, cancelable: true }))).toBe(true);
+    expect(route.textContent).toBe('/');
+    await user.click(recent);
+    expect(route.textContent).toBe('/files?file=12');
+    await user.click(featured);
+    expect(route.textContent).toBe('/files?file=11');
   });
-});
 
-describe('library on the dashboard', () => {
-  it('lists the newest files first and where the storage goes, largest first', async () => {
+  it('lists the next files newest first, four at most and three on phones', async () => {
+    library = { folders, files: [...files, ...['13', '14', '15'].map(id => ({ id: Number(id), name: `Old ${id}.pdf`, path: '#', size: MB, folder_id: null, created_date: `2026-02-${id}T10:00:00Z` }))] };
     show();
-    const recent = await screen.findByRole('region', { name: 'Recently saved' });
-    await waitFor(() => expect(within(recent).getAllByRole('listitem')).toHaveLength(3));
-    expect(within(recent).getAllByRole('link', { name: /pdf$|Cells|Waves|Loose/ }).map(link => link.textContent).filter(Boolean).slice(0, 3)).toEqual(['Cells', 'Loose notes', 'Waves']);
-    const space = screen.getByRole('region', { name: 'Where your storage goes' });
+    const rows = within(await screen.findByRole('list', { name: 'More recent files' })).getAllByRole('listitem');
+    expect(rows.map(row => row.querySelector('a').getAttribute('aria-label'))).toEqual(['Loose notes', 'Waves', 'Old 15', 'Old 14']);
+    expect(rows.map(row => row.classList.contains('max-sm:hidden'))).toEqual([false, false, false, true]);
+    expect(screen.getByRole('link', { name: 'See all files' }).getAttribute('href')).toBe('/files');
+  });
+
+  it('comes before the usage strip', async () => {
+    show();
+    const card = await screen.findByRole('article', { name: 'Cells' });
+    expect(card.compareDocumentPosition(await strip()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('shows the storage summary and reveals folders largest first when expanded', async () => {
+    const user = userEvent.setup();
+    show();
+    const space = await screen.findByRole('region', { name: 'Where your storage goes' });
+    const details = await within(space).findByRole('button', { name: 'Details' });
+    expect(space.textContent).toContain('6.0 MB saved');
+    expect(details.getAttribute('aria-expanded')).toBe('false');
+    expect(within(space).queryByRole('link', { name: 'Biology' })).toBeNull();
+    await user.click(details);
+    expect(details.getAttribute('aria-expanded')).toBe('true');
     expect(within(space).getAllByRole('link').map(link => link.textContent)).toEqual(['Biology', 'Not in a folder', 'Physics']);
     expect(space.textContent).toMatch(/Biology3\.0 MB · 50%/);
+  });
+
+  it('keeps the featured illustration when a visible PDF cover fails to load', async () => {
+    userId = 101;
+    const visible = [];
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(callback) { this.notify = callback; }
+      observe(target) { visible.push(() => this.notify([{ target, isIntersecting: true }])); }
+      disconnect() {}
+    });
+    const destroy = vi.fn().mockResolvedValue();
+    getDocument.mockImplementation(() => ({ promise: Promise.reject(new Error('PDF unavailable')), destroy }));
+    show();
+    const featured = await screen.findByRole('article', { name: 'Cells' });
+    const illustration = featured.querySelector('[data-slot="pdf-cover-illustration"]');
+    expect(illustration).toBeTruthy();
+    expect(getDocument).not.toHaveBeenCalled();
+    act(() => visible.forEach(reveal => reveal()));
+    await waitFor(() => expect(destroy).toHaveBeenCalled());
+    expect(featured.querySelector('[data-slot="pdf-cover-illustration"]')).toBe(illustration);
+    expect(featured.querySelector('img')).toBeNull();
+  });
+
+  it('persists pins across visits, isolated by account, and excludes pins from recent rows', async () => {
+    const user = userEvent.setup();
+    userId = 101;
+    let dashboard = show();
+    await user.click(await screen.findByRole('button', { name: 'Actions for Waves.pdf' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Pin' }));
+    expect((await screen.findByRole('article', { name: 'Waves' })).textContent).toContain('Pinned');
+    expect(within(screen.getByRole('list', { name: 'More recent files' })).queryByRole('link', { name: 'Waves' })).toBeNull();
+    dashboard.unmount();
+
+    userId = 202;
+    dashboard = show();
+    expect((await screen.findByRole('article', { name: 'Cells' })).textContent).toContain('Last saved');
+    dashboard.unmount();
+
+    userId = 101;
+    show();
+    expect((await screen.findByRole('article', { name: 'Waves' })).textContent).toContain('Pinned');
+    await user.click(screen.getByRole('button', { name: 'Actions for Waves.pdf' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Unpin' }));
+    expect(await screen.findByRole('article', { name: 'Cells' })).toBeTruthy();
+  });
+
+  it('keeps all six pinned files and leaves a seventh file in Recently saved', async () => {
+    const user = userEvent.setup();
+    userId = 101;
+    library = {
+      folders,
+      files: Array.from({ length: 7 }, (_, index) => ({
+        ...files[0], id: index + 1, name: `Lesson ${index + 1}.pdf`, created_date: `2026-03-0${7 - index}T10:00:00Z`,
+      })),
+    };
+    show();
+    for (let number = 1; number <= 7; number += 1) {
+      await user.click(await screen.findByRole('button', { name: `Actions for Lesson ${number}.pdf` }));
+      await user.click(screen.getByRole('menuitem', { name: 'Pin' }));
+    }
+    expect((await screen.findByRole('article', { name: 'Lesson 1' })).textContent).toContain('Pinned');
+    expect(within(screen.getByRole('list', { name: 'More pinned files' })).getAllByRole('listitem')).toHaveLength(5);
+    expect(within(screen.getByRole('list', { name: 'More recent files' })).getByRole('link', { name: 'Lesson 7' })).toBeTruthy();
   });
 
   it('deletes a recent file after confirmation and returns focus', async () => {
     const user = userEvent.setup();
     show();
-    const recent = await screen.findByRole('region', { name: 'Recently saved' });
-    await user.click(await within(recent).findByRole('button', { name: 'Actions for Cells.pdf' }));
+    await user.click(await screen.findByRole('button', { name: 'Actions for Cells.pdf' }));
     await user.click(screen.getByRole('menuitem', { name: 'Delete' }));
     const dialog = await screen.findByRole('dialog', { name: 'Delete file?' });
     await user.click(within(dialog).getByRole('button', { name: 'Delete file' }));
-    await waitFor(() => expect(within(recent).queryByRole('link', { name: 'Cells' })).toBeNull());
+    await screen.findByRole('article', { name: 'Loose notes' });
+    expect(screen.queryByText('Cells')).toBeNull();
     expect(request).toHaveBeenCalledWith(expect.objectContaining({ method: 'delete', data: { file_id: 11 } }));
-    await waitFor(() => expect(document.activeElement.textContent).toMatch(/View all files/));
+    await waitFor(() => expect(document.activeElement.textContent).toMatch(/See all files/));
   });
 
-  it('walks a new account through setup instead of an empty list', async () => {
-    library = { folders: [], files: [] };
+  it('keeps the usage strip when the files fail to load', async () => {
+    request.mockImplementation(async (config) => {
+      if (config.url.includes('userspace/files/')) throw new Error('Offline');
+      return respond(config);
+    });
     show();
-    const setup = await screen.findByRole('region', { name: /Get set up/ });
-    expect(setup.textContent).toMatch(/0 of 3 done/);
+    expect(await screen.findByRole('heading', { name: 'Your files couldn’t load' })).toBeTruthy();
+    expect((await strip()).textContent).toMatch(/4 of 5 left/);
+    expect(screen.queryByRole('region', { name: 'Where your storage goes' })).toBeNull();
+  });
+});
+
+describe('an empty library', () => {
+  beforeEach(() => { library = { folders: [], files: [] }; });
+
+  it('shows the checklist and nothing else', async () => {
+    show();
+    const setup = await screen.findByRole('region', { name: /Keep your first study PDF/ });
+    expect(screen.queryByRole('region', { name: 'Continue studying' })).toBeNull();
+    expect(screen.queryByRole('region', { name: /plan$|Usage/ })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Where your storage goes' })).toBeNull();
+    expect(within(setup).getAllByRole('listitem')).toHaveLength(3);
+    expect(screen.queryByRole('button', { name: 'Upload PDF' })).toBeNull();
+  });
+
+  it('opens one step at a time, starting with the extension', async () => {
+    const user = userEvent.setup();
+    show();
+    const setup = await screen.findByRole('region', { name: /Keep your first study PDF/ });
+    const current = () => setup.querySelectorAll('[aria-current="step"]');
+    expect(current()).toHaveLength(1);
+    expect(current()[0].textContent).toMatch(/Install the extension/);
+    const store = within(setup).getByRole('link', { name: /Get the extension/ });
+    expect(store.getAttribute('href')).toBe(`${STORE_URL}?utm_source=app.clipinsights.org&utm_medium=app&utm_campaign=dashboard-checklist`);
+    expect(within(setup).getByRole('button', { name: /Copy link|Share link/ })).toBeTruthy();
+    expect(within(setup).queryByRole('button', { name: 'Upload a PDF' })).toBeNull();
+
+    await user.click(within(setup).getByRole('button', { name: 'I already have it' }));
+    expect(current()).toHaveLength(1);
+    expect(current()[0].textContent).toMatch(/Export a PDF from a video.*five days/);
+    expect(within(setup).getByRole('link', { name: /How to export a PDF/ })).toBeTruthy();
+
+    await user.click(within(setup).getByRole('button', { name: 'I have a PDF' }));
+    expect(current()[0].textContent).toMatch(/Upload the PDF here/);
     expect(within(setup).getByRole('button', { name: 'Upload a PDF' })).toBeTruthy();
-    expect(within(setup).getByRole('link', { name: 'Make a folder' }).getAttribute('href')).toBe('/folders');
-    expect(screen.queryByRole('region', { name: 'Recently saved' })).toBeNull();
+    expect(within(setup).queryByRole('link', { name: /Get the extension/ })).toBeNull();
+  });
+});
+
+describe('usage strip', () => {
+  it('shows the plan, storage and both AI allowances while collapsed', async () => {
+    show();
+    const usage = await strip();
+    await waitFor(() => expect(usage.textContent).toMatch(/40 of 100 MB/));
+    expect(usage.textContent).toMatch(/4 of 5 left/);
+    expect(usage.textContent).toMatch(/20 of 20 left/);
+    expect(within(usage).getByRole('button', { name: 'Details' }).getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(warnings(usage)).toEqual([]);
+  });
+
+  it('warns at 80% used, with the reset time, while collapsed', async () => {
+    fetchMyPlan.mockResolvedValue(myPlan({ summary: { used: 4, limit: 5, remaining: 1, resets_at: RESET } }));
+    show();
+    const usage = await strip();
+    expect(warnings(usage)).toHaveLength(1);
+    expect(warnings(usage)[0]).toMatch(/^Summaries running low · next back \d{1,2}:40/);
+    expect(within(usage).getByRole('button', { name: 'Details' }).getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('names a used-up allowance and when it is back', async () => {
+    fetchMyPlan.mockResolvedValue(myPlan({ summary: { used: 5, limit: 5, remaining: 0, resets_at: RESET } }));
+    show();
+    expect(warnings(await strip())[0]).toMatch(/^Summaries used up · back \d{1,2}:40/);
+  });
+
+  it('warns about storage at 80%', async () => {
+    usedMb = 95;
+    show();
+    const usage = await strip();
+    await waitFor(() => expect(warnings(usage)).toEqual(['Storage running low · 5 MB free']));
+  });
+
+  it('does not warn below 80%', async () => {
+    usedMb = 79;
+    show();
+    const usage = await strip();
+    await waitFor(() => expect(usage.textContent).toMatch(/79 of 100 MB/));
+    expect(warnings(usage)).toEqual([]);
+  });
+
+  it('offers a quiet upgrade link on the Free plan', async () => {
+    show();
+    expect((await within(await strip()).findByRole('link', { name: 'Upgrade to Pro' })).getAttribute('href')).toBe('/pricing');
+  });
+
+  it('has no upgrade link on a paid plan with room to spare', async () => {
+    fetchMyPlan.mockResolvedValue(myPlan({ plan: { name: 'Pro', slug: 'pro' } }));
+    show();
+    const usage = await strip('Pro plan');
+    await waitFor(() => expect(usage.textContent).toMatch(/40 of 100 MB/));
+    expect(within(usage).queryByRole('link')).toBeNull();
+  });
+
+  it('offers the next plan up on a paid plan that is running low', async () => {
+    fetchMyPlan.mockResolvedValue(myPlan({ plan: { name: 'Pro', slug: 'pro' }, summary: { used: 5, limit: 5, remaining: 0, resets_at: RESET } }));
+    show();
+    expect(await within(await strip('Pro plan')).findByRole('link', { name: 'Upgrade to Premium' })).toBeTruthy();
+  });
+
+  it('has no upgrade link on the top plan', async () => {
+    fetchMyPlan.mockResolvedValue(myPlan({ plan: { name: 'Premium', slug: 'premium' }, summary: { used: 5, limit: 5, remaining: 0, resets_at: RESET } }));
+    show();
+    const usage = await strip('Premium plan');
+    await waitFor(() => expect(within(usage).queryByRole('link')).toBeNull());
+  });
+
+  it('reveals the full ledger from the Details disclosure, and hides it again', async () => {
+    const user = userEvent.setup();
+    usedMb = 95;
+    show();
+    await openDetails(user);
+    const details = within(await strip()).getByRole('button', { name: 'Details' });
+    expect(details.getAttribute('aria-expanded')).toBe('true');
+    expect(within(await strip()).getByRole('group', { name: 'Last 24 hours' })).toBeTruthy();
+    const summaries = await ledgerRow('Summaries');
+    expect(summaries.textContent).toMatch(/4 of 5 left/);
+    expect(summaries.textContent).toMatch(/1 of 5 used/);
+    expect(summaries.textContent).toMatch(/Next one back: \d{1,2}:40/);
+    expect(summaries.textContent).toMatch(/25 · 5×/);
+    expect((await ledgerRow('AI chat')).textContent).toMatch(/All 20 available/);
+    const storage = await ledgerRow('Storage');
+    await waitFor(() => expect(storage.textContent).toMatch(/Running low/));
+    expect(storage.textContent).toMatch(/Kept until you delete · 5 MB per file/);
+    expect(storage.textContent).toMatch(/Doesn’t refill: delete files to free space/);
+    expect(storage.textContent).toMatch(/2 GB · 20×/);
+    expect(screen.getByRole('columnheader', { name: 'On Pro · $5/mo' })).toBeTruthy();
+    await user.click(details);
+    expect(details.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByRole('table')).toBeNull();
+  });
+
+  it('leaves out the next-plan column when the plan list fails', async () => {
+    fetchPlans.mockRejectedValue(new Error('Offline'));
+    const user = userEvent.setup();
+    show();
+    await openDetails(user);
+    expect((await ledgerRow('Summaries')).textContent).toMatch(/4 of 5 left/);
+    expect(screen.queryByRole('columnheader', { name: /On Pro/ })).toBeNull();
+    expect(within(await strip()).getByRole('link', { name: 'See plans' })).toBeTruthy();
+  });
+
+  it('keeps the notes and storage when usage fails, and retries only the usage', async () => {
+    fetchMyPlan.mockRejectedValueOnce(new Error('Offline'));
+    const user = userEvent.setup();
+    show();
+    const usage = await strip('Usage');
+    await within(usage).findByText(/AI allowances couldn’t load/);
+    expect(await screen.findByRole('article', { name: 'Cells' })).toBeTruthy();
+    await waitFor(() => expect(usage.textContent).toMatch(/40 of 100 MB/));
+    const storageCalls = () => request.mock.calls.filter(([config]) => config.url.includes('storage-info')).length;
+    const before = storageCalls();
+    await user.click(within(usage).getByRole('button', { name: /^Try again.*AI allowances$/ }));
+    await waitFor(async () => expect((await strip()).textContent).toMatch(/4 of 5 left/));
+    expect(fetchMyPlan).toHaveBeenCalledTimes(2);
+    expect(storageCalls()).toBe(before);
+  });
+
+  it('shows one error with a retry when usage and storage both fail', async () => {
+    fetchMyPlan.mockRejectedValue(new Error('Offline'));
+    request.mockImplementation(async (config) => {
+      if (config.url.includes('storage-info')) throw new Error('Offline');
+      return respond(config);
+    });
+    show();
+    expect(await screen.findByRole('heading', { name: 'Your usage couldn’t load' })).toBeTruthy();
+    expect(await screen.findByRole('article', { name: 'Cells' })).toBeTruthy();
   });
 });

@@ -15,7 +15,7 @@ const render = ui => rtlRender(<>{ui}<Toaster /></>);
 const auth = {isAuthenticated:false,authRequest:vi.fn()};
 vi.mock('../../services/planService', () => ({fetchPlans:vi.fn(),fetchMyPlan:vi.fn(),formatStorage:value=>`${value} MB`}));
 vi.mock('../../services/billingService', () => ({fetchBillingCatalog:vi.fn(),fetchSubscription:vi.fn(),createCheckout:vi.fn(),cancelSubscription:vi.fn()}));
-vi.mock('../../services/paddle', () => ({ openCheckout: vi.fn() }));
+vi.mock('../../services/paddle', () => ({ openCheckout: vi.fn(), isPaddleLoadError: error => error?.code === 'PADDLE_LOAD_FAILED' }));
 const plan = {slug:'pro',name:'Pro',description:'For regular learning.',monthly_price_usd:10,daily_summaries:25,daily_chat_messages:100,transcript_token_budget:16000,storage_limit_mb:1024,max_file_size_mb:25,max_note_chars:5000,max_notes_per_video:300,max_screenshots_per_video:100};
 beforeEach(() => { vi.resetAllMocks();account=loaded();window.innerWidth=1280;auth.isAuthenticated=true;fetchSubscription.mockResolvedValue(null);fetchPlans.mockResolvedValue([plan]);fetchBillingCatalog.mockResolvedValue([]); });
 
@@ -51,29 +51,106 @@ describe('pricing catalogue', () => {
   auth.isAuthenticated=true;
   fetchSubscription.mockResolvedValue(null);
   fetchBillingCatalog.mockResolvedValue([{plan_slug:'pro',annual_price_usd:90,paddle_price_id_annual:'pri_year'}]);
-  createCheckout.mockRejectedValue(new Error('Checkout unavailable. Please retry.'));
+  createCheckout.mockRejectedValue({message:'Request failed with status code 500',response:{data:{error:'Checkout unavailable. Please retry.'}}});
   render(<MemoryRouter initialEntries={['/pricing?plan=pro&billing=annual']}><Pricing/></MemoryRouter>);
   fireEvent.click(await screen.findByRole('button',{name:'Continue to checkout'}));
   expect(await screen.findByRole('alert')).toBeTruthy();
   expect(screen.getByText('Checkout unavailable. Please retry.')).toBeTruthy();
-  expect(screen.getByRole('button',{name:'Continue to checkout'}).disabled).toBe(false);
+  expect(screen.getByRole('button',{name:'Try again'}).disabled).toBe(false);
   expect(screen.getByRole('heading',{name:'Your Pro plan'})).toBeTruthy();
   expect(openCheckout).not.toHaveBeenCalled();
+ });
+ it('words a blocked checkout script for the learner and retries the same plan', async () => {
+  const log=vi.spyOn(console,'error').mockImplementation(()=>{});
+  fetchBillingCatalog.mockResolvedValue([{plan_slug:'pro',annual_price_usd:90,paddle_price_id_annual:'pri_year'}]);
+  createCheckout.mockResolvedValue({price_id:'pri_year'});
+  openCheckout.mockRejectedValueOnce(Object.assign(new Error('Failed to load Paddle.js'),{code:'PADDLE_LOAD_FAILED'})).mockResolvedValue();
+  render(<MemoryRouter initialEntries={['/pricing?plan=pro&billing=annual']}><Pricing/></MemoryRouter>);
+  fireEvent.click(await screen.findByRole('button',{name:'Continue to checkout'}));
+  const alert=await screen.findByRole('alert');
+  expect(alert.textContent).toMatch(/Checkout couldn’t load\. An ad blocker or a school or work network may be blocking our payment provider, Paddle\. Allow paddle\.com or try another network, then try again\./);
+  expect(alert.textContent).not.toMatch(/Paddle\.js/);
+  fireEvent.click(screen.getByRole('button',{name:'Try again'}));
+  await vi.waitFor(()=>expect(openCheckout).toHaveBeenCalledTimes(2));
+  expect(createCheckout).toHaveBeenLastCalledWith(auth.authRequest,'pro','annual');
+  await vi.waitFor(()=>expect(screen.queryByRole('alert')).toBeNull());
+  log.mockRestore();
+ });
+ it.each([375, 1280])('focuses the retry in the tapped plan at width %i and prevents concurrent retry', async width => {
+  window.innerWidth = width;
+  fetchBillingCatalog.mockResolvedValue([{ plan_slug: 'pro', paddle_price_id_monthly: 'pri_month' }]);
+  createCheckout.mockResolvedValue({ price_id: 'pri_month' });
+  openCheckout.mockImplementationOnce(async (_config, { onError }) => onError(false));
+  let finishOpening;
+  openCheckout.mockImplementationOnce(() => new Promise(resolve => { finishOpening = resolve; }));
+  render(<MemoryRouter><Pricing /></MemoryRouter>);
+  const upgrade = await screen.findByRole('button', { name: 'Upgrade to Pro' });
+  const tappedPlan = upgrade.closest(width < 768 ? '#plan-pro' : 'th');
+  fireEvent.click(upgrade);
+  const retry = await within(tappedPlan).findByRole('button', { name: 'Try again' });
+  expect(within(tappedPlan).getByRole('alert').textContent).toMatch(/couldn’t start/);
+  expect(screen.getAllByRole('alert')).toHaveLength(1);
+  expect(document.activeElement).toBe(retry);
+  fireEvent.click(retry);
+  expect(retry.disabled).toBe(true);
+  fireEvent.click(retry);
+  await vi.waitFor(() => expect(openCheckout).toHaveBeenCalledTimes(2));
+  expect(createCheckout).toHaveBeenCalledTimes(2);
+  await act(async () => finishOpening());
+ });
+ it('keeps an unconfirmed payment separate from a checkout that can be reopened', async () => {
+  fetchBillingCatalog.mockResolvedValue([{ plan_slug: 'pro', paddle_price_id_monthly: 'pri_month' }]);
+  createCheckout.mockResolvedValue({ price_id: 'pri_month' });
+  openCheckout.mockImplementationOnce(async (_config, { onClose }) => onClose(true));
+  render(<MemoryRouter><Pricing /></MemoryRouter>);
+  fireEvent.click(await screen.findByRole('button', { name: 'Upgrade to Pro' }));
+  expect((await screen.findByRole('alert')).textContent).toMatch(/couldn’t confirm your payment/);
+  expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+  expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Contact support' }));
+ });
+ it('never shows a raw library error when checkout fails to start', async () => {
+  const log=vi.spyOn(console,'error').mockImplementation(()=>{});
+  fetchBillingCatalog.mockResolvedValue([{plan_slug:'pro',annual_price_usd:90,paddle_price_id_annual:'pri_year'}]);
+  createCheckout.mockRejectedValue(new Error('Request failed with status code 500'));
+  render(<MemoryRouter initialEntries={['/pricing?plan=pro&billing=annual']}><Pricing/></MemoryRouter>);
+  fireEvent.click(await screen.findByRole('button',{name:'Continue to checkout'}));
+  expect((await screen.findByRole('alert')).textContent).toBe('Checkout couldn’t start. Please try again.');
+  log.mockRestore();
  });
  it('calculates savings from the catalogue and requires a price ID before checkout', async () => {
   fetchBillingCatalog.mockResolvedValue([{plan_slug:'pro',annual_price_usd:90,paddle_price_id_monthly:'pri_month'}]);
   render(<MemoryRouter><Pricing /></MemoryRouter>);
   expect(await screen.findByRole('button',{name:'Upgrade to Pro'})).toBeTruthy();
-  fireEvent.click(screen.getByRole('radio',{name:'Annual billing'}));
+  fireEvent.click(screen.getByRole('radio',{name:/^Annual billing/}));
   expect(screen.getByText(/Save 25%/)).toBeTruthy();
   expect(screen.getByRole('button',{name:'Coming soon'}).disabled).toBe(true);
   expect(screen.queryByText(/2 months free/)).toBeNull();
+ });
+ it('badges the annual option with the best saving across purchasable plans', async () => {
+  fetchPlans.mockResolvedValue([plan,{...plan,slug:'premium',name:'Premium',monthly_price_usd:12}]);
+  fetchBillingCatalog.mockResolvedValue([{plan_slug:'pro',annual_price_usd:48,paddle_price_id_annual:'pri_a'},{plan_slug:'premium',annual_price_usd:100,paddle_price_id_annual:'pri_b'}]);
+  render(<MemoryRouter><Pricing /></MemoryRouter>);
+  const annual=await screen.findByRole('radio',{name:'Annual billing, save up to 60%'});
+  expect(annual.textContent).toMatch(/Save up to 60%/);
+  expect(screen.getByRole('radio',{name:'Monthly billing'}).textContent).not.toMatch(/Save/);
+ });
+ it('hides the badge when the catalogue has no annual saving', async () => {
+  fetchBillingCatalog.mockResolvedValue([{plan_slug:'pro',annual_price_usd:120,paddle_price_id_annual:'pri_a'}]);
+  render(<MemoryRouter><Pricing /></MemoryRouter>);
+  expect((await screen.findByRole('radio',{name:'Annual billing'})).textContent).toBe('Annual');
+ });
+ it('does not repeat the review panel in a second line on a chosen plan', async () => {
+  fetchBillingCatalog.mockResolvedValue([{plan_slug:'pro',annual_price_usd:90,paddle_price_id_annual:'pri_year'}]);
+  render(<MemoryRouter initialEntries={['/pricing?plan=pro&billing=annual']}><Pricing/></MemoryRouter>);
+  await screen.findByRole('button',{name:'Continue to checkout'});
+  expect(screen.queryByText('Your selection is ready to review below.')).toBeNull();
+  expect(screen.getByRole('link',{name:'Compare all plans'})).toBeTruthy();
  });
  it('keeps purchase actions unavailable until billing metadata finishes loading', async () => {
   let finish;
   fetchBillingCatalog.mockReturnValue(new Promise(resolve => {finish = resolve;}));
   render(<MemoryRouter><Pricing /></MemoryRouter>);
-  expect(await screen.findByText('For regular learning.')).toBeTruthy();
+  expect(await screen.findAllByText('For regular learning.')).toBeTruthy();
   expect(screen.getByRole('status',{name:'Loading Pro plan options'})).toBeTruthy();
   expect(screen.queryByRole('button',{name:'Coming soon'})).toBeNull();
   expect(screen.queryByRole('button',{name:'Upgrade to Pro'})).toBeNull();
@@ -84,7 +161,7 @@ describe('pricing catalogue', () => {
   const sharedPlan = status => ({plan:{status,data:null,retry:vi.fn(),refresh:vi.fn()},usage:{data:null},refresh:vi.fn()});
   it('never fetches the plan itself, so plans/me/ is requested once for the whole app', async () => {
    render(<MemoryRouter><Pricing/></MemoryRouter>);
-   expect(await screen.findByText('For regular learning.')).toBeTruthy();
+   expect(await screen.findAllByText('For regular learning.')).toBeTruthy();
    expect(fetchMyPlan).not.toHaveBeenCalled();
    expect(fetchSubscription).toHaveBeenCalledTimes(1);
   });
@@ -93,7 +170,7 @@ describe('pricing catalogue', () => {
    fetchBillingCatalog.mockResolvedValue([{plan_slug:'pro',annual_price_usd:90,paddle_price_id_monthly:'pri_month'}]);
    render(<MemoryRouter><Pricing/></MemoryRouter>);
    expect(fetchSubscription).toHaveBeenCalledTimes(1);
-   expect(await screen.findByText('For regular learning.')).toBeTruthy();
+   expect(await screen.findAllByText('For regular learning.')).toBeTruthy();
    await vi.waitFor(() => expect(screen.queryByRole('status',{name:'Loading billing options'})).toBeNull());
    expect(screen.getByRole('status',{name:'Loading Pro plan options'})).toBeTruthy();
    expect(screen.queryByRole('button',{name:'Upgrade to Pro'})).toBeNull();
@@ -105,7 +182,7 @@ describe('pricing catalogue', () => {
    account.plan.refresh=vi.fn(() => new Promise(resolve => {settle = resolve;}));
    fetchBillingCatalog.mockResolvedValue([{plan_slug:'pro',annual_price_usd:90,paddle_price_id_monthly:'pri_month'}]);
    render(<MemoryRouter><Pricing/></MemoryRouter>);
-   expect(await screen.findByRole('radio',{name:'Annual billing'})).toBeTruthy();
+   expect(await screen.findByRole('radio',{name:/^Annual billing/})).toBeTruthy();
    expect(account.plan.refresh).toHaveBeenCalledTimes(1);
    expect(screen.queryByRole('button',{name:'Upgrade to Pro'})).toBeNull();
    await act(async () => settle(true));
@@ -121,7 +198,7 @@ describe('pricing catalogue', () => {
   it('does not refetch a plan that is still loading', async () => {
    account=sharedPlan('loading');
    render(<MemoryRouter><Pricing/></MemoryRouter>);
-   expect(await screen.findByText('For regular learning.')).toBeTruthy();
+   expect(await screen.findAllByText('For regular learning.')).toBeTruthy();
    expect(account.plan.refresh).not.toHaveBeenCalled();
   });
   it('shows the alert for a failed shared plan, and Retry billing retries the plan resource', async () => {
@@ -213,7 +290,7 @@ describe('pricing catalogue', () => {
    expect(within(dialog).getByRole('button',{name:'Cancel subscription'}).disabled).toBe(false);
   });
  });
- it('shows what is left today beside the AI limits for a signed-in learner', async () => {
+ it('shows remaining usage beside the AI limits for a signed-in learner', async () => {
   auth.isAuthenticated=true;
   account=loaded('free',{usage:{data:{summary:{left:3,limit:5},chat:{left:12,limit:20}}}});
   fetchPlans.mockResolvedValue([{...plan,slug:'free',name:'Free',monthly_price_usd:0,daily_summaries:5,daily_chat_messages:20},plan]);
@@ -224,12 +301,30 @@ describe('pricing catalogue', () => {
   expect(screen.getByText('3 of 5 left now')).toBeTruthy();
   expect(screen.getByRole('columnheader',{name:/Pro/})).toBeTruthy();
  });
- it('shows one card per plan on a phone instead of the table', async () => {
+ it('links to the plan cards and opens the collapsed comparison on a phone', async () => {
   window.innerWidth=375;
   fetchBillingCatalog.mockResolvedValue([{plan_slug:'pro',annual_price_usd:90,paddle_price_id_monthly:'pri_month'}]);
   render(<MemoryRouter><Pricing/></MemoryRouter>);
   expect(await screen.findByRole('button',{name:'Upgrade to Pro'})).toBeTruthy();
-  expect(screen.queryByRole('table')).toBeNull();
+  const planLink = screen.getByRole('link', { name: /Pro.*AI summaries/ });
+  expect(document.querySelector(planLink.hash).textContent).toMatch(/Upgrade to Pro/);
+  const compareLink = screen.getByRole('link', { name: /Compare all details/ });
+  const comparison = document.querySelector(compareLink.hash).closest('details');
+  expect(comparison.open).toBe(false);
+  fireEvent.click(compareLink);
+  expect(comparison.open).toBe(true);
+  expect(within(comparison).getByRole('table')).toBeTruthy();
+ });
+ it.each([['a phone',375],['a desktop',1280]])('shows every limit on %s, with video length in plain language', async (_, width) => {
+  window.innerWidth=width;
+  render(<MemoryRouter><Pricing/></MemoryRouter>);
+  expect(await screen.findAllByText('For regular learning.')).toBeTruthy();
+  for (const label of ['Summaries + key points','Chat messages','Video length for AI help','Cloud storage for PDFs','Largest single file','Note length','Notes per video','Screenshots per video','Capture in the extension']) {
+   expect(screen.getAllByText(label).length).toBeGreaterThan(0);
+  }
+  expect(screen.getAllByText('Videos up to about 1 h 20 min').length).toBeGreaterThan(0);
+  expect(screen.getAllByText('16,000 tokens').length).toBeGreaterThan(0);
+  expect(screen.queryByText(/16k tokens/)).toBeNull();
  });
  it('shows a recoverable error rather than invented prices when plans fail', async () => {
   fetchPlans.mockRejectedValue(new Error('offline'));

@@ -5,6 +5,9 @@
 /* Brand theme tokens, shared with the marketing site. The only place colors are defined. */
 @import './styles/theme.css';
 
+/* Scope `dark:` utilities to the .dark class on <html>, so the theme switch can override the OS preference. */
+@custom-variant dark (&:is(.dark *));
+
 /* Map the brand tokens to Tailwind utilities used by shadcn/ui components:
  * bg-primary, text-muted-foreground, border-border, rounded-lg, ... */
 @theme inline {
@@ -87,27 +90,12 @@
   font-display: swap;
 }
 
-:root {
-  --primary: #4054ed;
-  --primary-hover: #3042d1;
-  --ring: var(--primary);
-  --sidebar-primary: var(--primary-hover);
-  --sidebar-accent: var(--secondary);
-  --sidebar-ring: var(--ring);
-  --muted-foreground: #585b68;
-  --foreground: #191b24;
-  --radius: .625rem;
-  --starlight: #ffdc86;
-  --highlight: #ffeb96;
-  --dots: radial-gradient(#929ec945 1px, transparent 1.2px) center / 20px 20px;
-}
-
 .ink {
   font: italic 500 1.12em/.88 Newsreader, Georgia, serif;
   letter-spacing: -.04em;
 }
 .lesson-backdrop {
-  background: radial-gradient(ellipse at 50% 60%, #dbe3ff, #edf1ff 57%, var(--card) 100%);
+  background: radial-gradient(ellipse at 50% 60%, var(--lesson-glow), var(--lesson-glow-soft) 57%, var(--card) 100%);
 }
 .lesson-backdrop::before, .workspace::before {
   content: "";
@@ -139,13 +127,46 @@
 }
 .segments > span { border-radius: 2px; }
 .workspace h2.text-sm { @apply text-base tracking-tight; }
-.primary-action { border-radius: 999px; }
 /* Unlayered, so these would otherwise override the button's focus ring utilities. */
 .primary-action:not(:focus-visible) {
   border-color: var(--primary-hover);
-  box-shadow: 0 4px 10px #2036c51a, inset 0 -2px 2px #1429be29;
+  box-shadow:
+    0 4px 10px color-mix(in srgb, var(--primary-hover) 10%, transparent),
+    inset 0 -2px 2px color-mix(in srgb, color-mix(in srgb, var(--primary-hover), var(--foreground) 35%) 16%, transparent);
 }
+/* In dark mode a light glow would read as a halo, so primary buttons sit flat. */
+.dark .primary-action:not(:focus-visible) { box-shadow: none; }
+/* The drawings and the Saturn frame keep their colours, turned down so they don't glare. */
+.dark [data-sketch] { filter: brightness(.88); }
+.dark .saturn-slide img { filter: brightness(.88); }
 [data-slot="sidebar-menu-button"] .lucide-folder { fill: currentColor; fill-opacity: .15; }
+.library-row:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+/* Expand compact controls to >= 44x44 CSS px on phones and touch screens without inflating desktop density. */
+@media (width < 48rem), (pointer: coarse) {
+  .sidebar-folders-link {
+    height: 2.75rem;
+  }
+  .sidebar-new-folder {
+    top: 0.5rem;
+    right: 0.375rem;
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+  .auth-inline-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    padding-inline: 0.375rem;
+    margin-inline: -0.375rem;
+    margin-block: -0.625rem;
+  }
+}
 
 /* Keep content usable from the first frame, including when motion is disabled. */
 @media (prefers-reduced-motion: no-preference) {
@@ -172,7 +193,6 @@
   }
   .segments > span {
     transition: background-color .2s;
-    animation: appear .25s calc(var(--step) * 16ms) backwards;
   }
   [data-recent], tr[aria-selected], [data-folder] { transition: background-color .15s; }
   [data-slot="sidebar-menu-button"] svg, .primary-action svg:not([data-slot="spinner"]), .idea {
@@ -203,7 +223,6 @@
 @keyframes settle { from { scale: 1.045; } }
 @keyframes highlight { from { background-size: 0 100%; } }
 @keyframes measure { from { transform: scaleX(0); } }
-@keyframes appear { from { opacity: .12; } }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

@@ -1,18 +1,21 @@
-import { useCallback, useState } from 'react';
+import { useState } from 'react';
 import PropTypes from 'prop-types';
 import { Link, useNavigate } from 'react-router';
 import { ArrowUpRight, LogOut } from 'lucide-react';
 import { useAuth } from '../../context/useAuth';
 import { useAccountUsage } from '../../context/useAccountUsage';
-import useAsyncResource from '../../hooks/useAsyncResource';
+import { useAccountProfile } from '../../context/useAccountProfile';
 import { Skeleton } from '../../components/Loading/Skeletons';
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
 import { Input } from '@/components/ui/input';
-import { fetchProfile, requestPasswordReset, updateProfileName } from '../../services/accountService';
+import { requestPasswordReset } from '../../services/accountService';
 import { formatStorage } from '../../services/planService';
 import { formatMegabytes } from '@/lib/allowance';
-import { LIBRARY_SHORTCUTS, searchKeys } from '@/lib/shortcuts';
+import { useThemePreference } from '@/hooks/useTheme';
+import { setTheme } from '@/lib/theme';
+import { THEME_OPTIONS } from '@/lib/themeOptions';
+import { LIBRARY_SHORTCUTS, searchKeys, sidebarKeys } from '@/lib/shortcuts';
 
 const NOT_LOADED = { status: 'loading', data: null };
 
@@ -51,6 +54,25 @@ function Unavailable({ what, onRetry }) {
   );
 }
 Unavailable.propTypes = { what: PropTypes.string.isRequired, onRetry: PropTypes.func };
+
+/** Saved in this browser and shared with clipinsights.org, so there is nothing to submit. */
+function ThemeChoice() {
+  const theme = useThemePreference();
+  return (
+    <fieldset aria-describedby="theme-hint" className="px-4 py-3">
+      <legend className="sr-only">Theme</legend>
+      <div className="grid grid-cols-3 gap-2 sm:max-w-md">
+        {THEME_OPTIONS.map(({ value, label, Icon }) => (
+          <label key={value} className="flex min-h-11 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-lg border border-input px-2 py-2 text-muted-foreground transition-colors hover:bg-muted has-checked:border-primary has-checked:bg-secondary has-checked:font-medium has-checked:text-secondary-foreground has-focus-visible:ring-3 has-focus-visible:ring-ring/50 sm:flex-row sm:gap-2">
+            <input type="radio" name="theme" value={value} checked={theme === value} onChange={() => setTheme(value)} className="sr-only" />
+            <Icon aria-hidden="true" className="size-4" />{label}
+          </label>
+        ))}
+      </div>
+      <p id="theme-hint" className="mt-2 text-xs text-muted-foreground">System follows your device. The choice also applies on clipinsights.org.</p>
+    </fieldset>
+  );
+}
 
 const NAME_LIMIT = 200;
 
@@ -142,19 +164,14 @@ function PasswordReset({ email, loading }) {
 PasswordReset.propTypes = { email: PropTypes.string, loading: PropTypes.bool };
 
 export default function Settings() {
-  const { authRequest, logout } = useAuth();
+  const { logout } = useAuth();
   const navigate = useNavigate();
   const account = useAccountUsage();
-  const profile = useAsyncResource(useCallback(() => fetchProfile(authRequest), [authRequest]));
+  const profile = useAccountProfile();
   const plan = account?.plan ?? NOT_LOADED;
   const storage = account?.storage ?? NOT_LOADED;
   const [signingOut, setSigningOut] = useState(false);
-  const [savedName, setSavedName] = useState(null);
-  const name = savedName ?? profile.data?.name;
-  const saveName = async (value) => {
-    const updated = await updateProfileName(authRequest, value);
-    setSavedName(updated?.name ?? value);
-  };
+  const { name, saveName } = profile;
 
   const signOut = async () => {
     setSigningOut(true);
@@ -163,9 +180,9 @@ export default function Settings() {
   };
 
   return (
-    <div className="mx-auto max-w-3xl">
+    <div className="mx-auto max-w-5xl">
       <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Settings</h1>
-      <p className="mt-1 text-sm text-muted-foreground">Your profile, password, plan and session.</p>
+      <p className="mt-1 text-sm text-muted-foreground">Your profile, password, plan, appearance and session.</p>
       <div className="mt-6">
         <div className="space-y-8">
           <Section id="profile" title="Profile">
@@ -183,7 +200,7 @@ export default function Settings() {
             <div className={panel}><PasswordReset email={profile.data?.email} loading={profile.status === 'loading'} /></div>
           </Section>
 
-          <Section id="plan" title="Plan" action={<Link to="/" className="rounded-sm text-sm text-primary outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50">See today’s usage</Link>}>
+          <Section id="plan" title="Plan" action={<Link to="/" className="rounded-sm text-sm text-primary outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50">See usage</Link>}>
             <div className={panel}>
               {plan.status === 'error' ? <Unavailable what="Plan details" onRetry={plan.retry} /> : (
                 <dl aria-busy={plan.status === 'loading'}>
@@ -191,7 +208,7 @@ export default function Settings() {
                     <span className="font-medium">{plan.data?.name}</span>
                     <Link to="/pricing" className="ml-3 rounded-sm text-primary outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50">Compare plans</Link>
                   </Row>
-                  <Row label="AI per 24 hours" loading={plan.status === 'loading'}>{plan.data?.daily_summaries} summaries · {plan.data?.daily_chat_messages} chat messages</Row>
+                  <Row label="AI per rolling 24 hours" loading={plan.status === 'loading'}>{plan.data?.daily_summaries} summaries · {plan.data?.daily_chat_messages} chat messages</Row>
                   <Row label="Storage" loading={plan.status === 'loading' || storage.status === 'loading'}>
                     {storage.data ? `${formatMegabytes(storage.data.used)} of ${formatStorage(plan.data?.storage_limit_mb)} used` : formatStorage(plan.data?.storage_limit_mb)}
                   </Row>
@@ -201,11 +218,19 @@ export default function Settings() {
             </div>
           </Section>
 
+          <Section id="appearance" title="Appearance">
+            <div className={panel}><ThemeChoice /></div>
+          </Section>
+
           <Section id="keyboard" title="Keyboard">
             <div className={panel}>
               <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
                 <span>Search files, folders and pages from anywhere</span>
                 <span className="flex gap-1">{searchKeys().map(key => <Kbd key={key}>{key}</Kbd>)}</span>
+              </div>
+              <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
+                <span>Show or hide the sidebar</span>
+                <span className="flex gap-1">{sidebarKeys().map(key => <Kbd key={key}>{key}</Kbd>)}</span>
               </div>
               <p className="border-b border-border px-4 py-3 text-muted-foreground">The rest work in your file list. Press <Kbd>?</Kbd> there to see them any time.</p>
               <dl className="grid gap-x-8 px-4 py-2 sm:grid-cols-2">

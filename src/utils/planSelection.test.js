@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { clearPendingPlanSelection, pendingPlanSelection, planDestination, readPlanSelection, rememberPlanSelection, withPlanSelection } from './planSelection';
+import { paidPlanSelection, clearPendingPlanSelection, pendingPlanSelection, planDestination, readPlanSelection, rememberPlanSelection, withPlanSelection } from './planSelection';
 
 beforeEach(() => { localStorage.clear(); vi.restoreAllMocks(); });
 
@@ -32,5 +32,10 @@ describe('selected plan handoff', () => {
     expect(pendingPlanSelection()).toBeNull();
     localStorage.setItem('clipinsights.pending-plan','not JSON');
     expect(pendingPlanSelection()).toBeNull();
+  });
+  it('names only known paid plans, never an unknown slug', () => {
+    expect(paidPlanSelection(readPlanSelection('?plan=pro&billing=annual'))).toEqual({ plan: 'pro', billing: 'annual', name: 'Pro' });
+    expect(paidPlanSelection(readPlanSelection('?plan=premium'))).toMatchObject({ name: 'Premium', billing: 'monthly' });
+    for (const query of ['?plan=free', '?plan=platinum', '?plan=constructor', '?plan=toString', '']) expect(paidPlanSelection(readPlanSelection(query))).toBeNull();
   });
 });

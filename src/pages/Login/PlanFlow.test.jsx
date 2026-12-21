@@ -12,6 +12,7 @@ import { pendingPlanSelection, rememberPlanSelection } from '../../utils/planSel
 const auth= { isAuthenticated:false, login:vi.fn() };
 vi.mock('../../context/useAuth',()=>({useAuth:()=>auth}));
 vi.mock('../../services/authService',()=>({signIn:vi.fn(),signInWithGoogle:vi.fn(),signUp:vi.fn(),signUpWithGoogle:vi.fn()}));
+vi.mock('../../services/planService',async importOriginal=>({...await importOriginal(),fetchPlans:()=>new Promise(()=>{})}));
 vi.mock('../../components/Auth/AuthLayout',()=>({default:({children})=><div>{children}</div>}));
 vi.mock('@react-oauth/google',()=>{
  function GoogleButton({onSuccess}) { return <button onClick={()=>onSuccess({credential:'test-google-token'})}>Continue with Google</button>; }
@@ -29,7 +30,7 @@ describe('authentication with a selected plan',()=>{
   render(routes('/signup?plan=premium&billing=annual'));
   fireEvent.click(screen.getByRole('link',{name:'Sign in'}));
   expect(await screen.findByRole('heading',{name:'Welcome back.'})).toBeTruthy();
-  expect(screen.getByRole('link',{name:'Create a free account'}).getAttribute('href')).toBe('/signup?plan=premium&billing=annual');
+  expect(screen.getByRole('link',{name:'Create an account'}).getAttribute('href')).toBe('/signup?plan=premium&billing=annual');
  });
  it('returns email login to the selected plan rather than the dashboard',async()=>{
   render(routes('/login?plan=pro&billing=annual'));
@@ -48,7 +49,7 @@ describe('authentication with a selected plan',()=>{
   render(routes('/signup?plan=pro&billing=annual'));
   fireEvent.change(screen.getByLabelText('Email address'),{target:{value:'learner@example.test'}});
   fireEvent.change(screen.getByLabelText('Password'),{target:{value:'examplepass1'}});
-  fireEvent.click(screen.getByRole('button',{name:'Create free account',exact:true}));
+  fireEvent.click(screen.getByRole('button',{name:'Create account and continue',exact:true}));
   expect(await screen.findByRole('heading',{name:'Check your inbox.'})).toBeTruthy();
   expect(screen.getByRole('link',{name:'Back to sign in'}).getAttribute('href')).toBe('/login?plan=pro&billing=annual');
   expect(pendingPlanSelection()).toEqual({plan:'pro',billing:'annual'});
@@ -66,7 +67,42 @@ describe('authentication with a selected plan',()=>{
   await act(async()=>{await Promise.resolve();});
   await act(async()=>{await vi.advanceTimersByTimeAsync(3000);});
   expect(screen.getByRole('heading',{name:'Welcome back.'})).toBeTruthy();
-  expect(screen.getByRole('link',{name:'Create a free account'}).getAttribute('href')).toBe('/signup?plan=pro&billing=annual');
+  expect(screen.getByRole('link',{name:'Create an account'}).getAttribute('href')).toBe('/signup?plan=pro&billing=annual');
+ });
+ it('names a paid plan and its billing period on sign-up',()=>{
+  render(routes('/signup?plan=pro&billing=annual'));
+  expect(screen.getByRole('heading',{level:1}).textContent).toBe('Create your account for Pro.');
+  expect(screen.getByText(/You’ll pick up Pro with annual billing right after this step and see the total before you pay\. Nothing is charged until you confirm\./)).toBeTruthy();
+  expect(screen.queryByText(/will be kept while/)).toBeNull();
+  expect(screen.queryByText(/Free plan includes/)).toBeNull();
+  expect(screen.getByRole('button',{name:'Create account and continue'})).toBeTruthy();
+  expect(document.title).toBe('Sign up for Pro | Clip Insights');
+ });
+ it('falls back to the ordinary Free sign-up for an unknown or free plan slug',()=>{
+  for (const entry of ['/signup?plan=platinum&billing=annual','/signup?plan=constructor','/signup?plan=free']) {
+   const {unmount}=render(routes(entry));
+   expect(screen.getByRole('heading',{level:1}).textContent).toBe('Create your free account.');
+   expect(screen.getByText(/Generous free allowances/)).toBeTruthy();
+   expect(screen.getByRole('button',{name:'Create free account'})).toBeTruthy();
+   expect(screen.queryByText(/will be kept while/)).toBeNull();
+   unmount();
+  }
+ });
+ it('tells a returning learner which plan and billing period sign-in continues with',()=>{
+  render(routes('/login?plan=premium&billing=monthly'));
+  expect(screen.getByText('Sign in to continue with Premium · Monthly. You’ll see the total before you pay.')).toBeTruthy();
+  expect(screen.queryByText('Your library is where you left it.')).toBeNull();
+ });
+ it('keeps the ordinary sign-in line for an unknown plan slug',()=>{
+  render(routes('/login?plan=platinum'));
+  expect(screen.getByText('Your library is where you left it.')).toBeTruthy();
+ });
+ it('explains a bounce from pricing, but not an expired session',()=>{
+  const {unmount}=render(routes({pathname:'/login',state:{from:'/pricing?billing=annual'}}));
+  expect(screen.getByText('Sign in to see plans for your account.')).toBeTruthy();
+  unmount();
+  render(routes({pathname:'/login',state:{from:'/pricing',reason:'expired'}}));
+  expect(screen.queryByText('Sign in to see plans for your account.')).toBeNull();
  });
  it('keeps ordinary login going to the dashboard',async()=>{
   render(routes('/login'));

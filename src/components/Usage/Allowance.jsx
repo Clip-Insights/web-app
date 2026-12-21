@@ -1,6 +1,6 @@
 import PropTypes from 'prop-types';
 import { AlertTriangle, Clock } from 'lucide-react';
-import { MAX_SEGMENTS, formatClock, leftLabel } from '@/lib/allowance';
+import { MAX_SEGMENTS } from '@/lib/allowance';
 import { cn } from '@/lib/utils';
 
 const FILL = { ok: 'bg-primary', low: 'bg-warning', out: 'bg-destructive' };
@@ -28,7 +28,7 @@ export function AllowanceMeter({ allowance, className }) {
     return (
       <span aria-hidden="true" data-slot="allowance-meter" className={cn('segments flex h-2 gap-[2px]', className)}>
         {Array.from({ length: allowance.limit }, (_, index) => (
-          <span key={index} style={{ '--step': index }} className={cn('flex-1 first:rounded-l-full last:rounded-r-full', index < allowance.used ? fill : 'bg-muted')} />
+          <span key={index} className={cn('flex-1 first:rounded-l-full last:rounded-r-full', index < allowance.used ? fill : 'bg-muted')} />
         ))}
       </span>
     );
@@ -41,36 +41,6 @@ export function AllowanceMeter({ allowance, className }) {
   );
 }
 
-/** Compact line for the sidebar: name, what's left (or when the next use is back), bar. */
-export function AllowanceLine({ label, allowance }) {
-  const back = allowance.status === 'out' && formatClock(allowance.resetsAt);
-  return (
-    <div className="text-xs">
-      <div className="mb-1.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
-        <span className="text-muted-foreground">{label}</span>
-        {back ? (
-          <span className="ml-auto flex items-center gap-1 font-medium whitespace-nowrap">
-            <AlertTriangle className="size-3 text-destructive" aria-hidden="true" /><span className="sr-only">Used up. </span>Back {back}
-          </span>
-        ) : (
-          <span className="flex items-center gap-1 tabular-nums">
-            {allowance.status === 'low' && <><Clock className="size-3 text-warning" aria-hidden="true" /><span className="sr-only">Running low: </span></>}
-            {allowance.status === 'out' && <span className="sr-only">Used up: </span>}
-            <LeftPhrase allowance={allowance} />
-          </span>
-        )}
-      </div>
-      <AllowanceMeter allowance={allowance} />
-    </div>
-  );
-}
-
-// The number is emphasised, the rest of the phrase is quieter.
-function LeftPhrase({ allowance }) {
-  const [figure, ...rest] = leftLabel(allowance).split(' ');
-  return <><span className="font-medium text-foreground">{figure}</span><span className="text-muted-foreground"> {rest.join(' ')}</span></>;
-}
-
 const allowanceShape = PropTypes.shape({
   used: PropTypes.number.isRequired,
   limit: PropTypes.number.isRequired,
@@ -81,5 +51,3 @@ const allowanceShape = PropTypes.shape({
 });
 StatusTag.propTypes = { status: PropTypes.oneOf(['ok', 'low', 'out']), className: PropTypes.string };
 AllowanceMeter.propTypes = { allowance: allowanceShape.isRequired, className: PropTypes.string };
-AllowanceLine.propTypes = { label: PropTypes.string.isRequired, allowance: allowanceShape.isRequired };
-LeftPhrase.propTypes = { allowance: allowanceShape.isRequired };

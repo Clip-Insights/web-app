@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import Settings from './Settings';
+import { AccountProfileProvider } from '@/context/AccountProfileContext';
 import { fetchProfile, requestPasswordReset, updateProfileName } from '../../services/accountService';
 
 const auth = { authRequest: vi.fn(), logout: vi.fn() };
@@ -16,7 +17,7 @@ const ready = data => ({ status: 'ready', data, retry: vi.fn() });
 
 function renderSettings() {
   return render(<MemoryRouter initialEntries={['/settings']}><Routes>
-    <Route path="/settings" element={<Settings />} />
+    <Route path="/settings" element={<AccountProfileProvider><Settings /></AccountProfileProvider>} />
     <Route path="/login" element={<h1>Sign-in page</h1>} />
   </Routes></MemoryRouter>);
 }
@@ -34,6 +35,7 @@ describe('account settings', () => {
     expect(screen.getByText('5 summaries · 20 chat messages')).toBeTruthy();
     expect(screen.getByText('43.9 MB of 100 MB used')).toBeTruthy();
     expect(screen.getByText('10 MB per PDF')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'See usage' }).getAttribute('href')).toBe('/');
     expect(screen.getByRole('link', { name: 'Compare plans' }).getAttribute('href')).toBe('/pricing');
   });
 
@@ -116,5 +118,19 @@ describe('account settings', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
     expect(await screen.findByRole('heading', { name: 'Sign-in page' })).toBeTruthy();
     expect(auth.logout).toHaveBeenCalled();
+  });
+});
+
+describe('appearance', () => {
+  it('saves the chosen theme and applies it', () => {
+    renderSettings();
+    expect(screen.getByRole('radio', { name: 'System' }).checked).toBe(true);
+    fireEvent.click(screen.getByRole('radio', { name: 'Dark' }));
+    expect(screen.getByRole('radio', { name: 'Dark' }).checked).toBe(true);
+    expect(document.cookie).toContain('ci-theme=dark');
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
+    document.cookie = 'ci-theme=; path=/; max-age=0';
+    localStorage.removeItem('ci-theme');
+    document.documentElement.classList.remove('dark');
   });
 });

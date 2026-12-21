@@ -6,10 +6,10 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 // Per-item "…" menu. Non-modal so a dialog opened from an item can take focus cleanly.
 export default function CardActions({ name, disabled = false, actions }) {
   return (
-    <div className="absolute right-2 top-2 z-10">
+    <div className="absolute right-2 top-2 z-10 [@media(pointer:coarse)]:top-1.5 [@media(pointer:coarse)]:right-0.5">
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon" aria-label={`Actions for ${name}`} disabled={disabled} className="text-muted-foreground">
+          <Button variant="ghost" size="icon" aria-label={`Actions for ${name}`} disabled={disabled} className="text-muted-foreground [@media(pointer:coarse)]:size-11">
             <MoreHorizontal className="size-5" aria-hidden="true" />
           </Button>
         </DropdownMenuTrigger>

@@ -11,14 +11,18 @@ import { AuthContext } from "./useAuth";
 // that access tokens only live 5 minutes.
 const EXPIRY_BUFFER_MS = 30_000;
 
-function isTokenExpired(token) {
-  if (!token) return true;
+function tokenPayload(token) {
+  if (!token) return null;
   try {
-    const payload = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
-    return !Number.isFinite(payload.exp) || Date.now() >= payload.exp * 1000 - EXPIRY_BUFFER_MS;
+    return JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
   } catch {
-    return true;
+    return null;
   }
+}
+
+function isTokenExpired(token) {
+  const expires = tokenPayload(token)?.exp;
+  return !Number.isFinite(expires) || Date.now() >= expires * 1000 - EXPIRY_BUFFER_MS;
 }
 
 // Only the refresh token is persisted (plain: any key the browser could use to
@@ -61,6 +65,7 @@ async function loadStoredTokens() {
 
 // Auth Provider Component
 export function AuthProvider({ children }) {
+  const [userId, setUserId] = useState(null);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [sessionExpired, setSessionExpired] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
@@ -76,6 +81,7 @@ export function AuthProvider({ children }) {
     if (tokens?.access && tokens?.refresh) {
       sessionGeneration.current += 1;
       accessTokenRef.current = tokens.access;
+      setUserId(tokenPayload(tokens.access)?.user_id ?? tokenPayload(tokens.refresh)?.user_id ?? null);
       localStorage.setItem(REFRESH_KEY, tokens.refresh);
       localStorage.removeItem(LEGACY_ACCESS_KEY);
       setIsAuthenticated(true);
@@ -86,6 +92,7 @@ export function AuthProvider({ children }) {
   const clearSession = useCallback((expired = false) => {
     sessionGeneration.current += 1;
     accessTokenRef.current = null;
+    setUserId(null);
     setSessionExpired(expired);
     localStorage.removeItem(LEGACY_ACCESS_KEY);
     localStorage.removeItem(REFRESH_KEY);
@@ -137,6 +144,7 @@ export function AuthProvider({ children }) {
         // Signed out (or in again) while the request was out: don't use or keep it.
         if (generation !== sessionGeneration.current) return null;
         accessTokenRef.current = access;
+        setUserId(tokenPayload(access)?.user_id ?? tokenPayload(refreshToken)?.user_id ?? null);
         return access;
       } catch (error) {
         if ([400, 401, 403].includes(error.response?.status)) {
@@ -172,6 +180,7 @@ export function AuthProvider({ children }) {
       if (refresh && isTokenExpired(refresh)) clearSession(true);
       else if (refresh) {
         accessTokenRef.current = access;
+        setUserId(tokenPayload(access)?.user_id ?? tokenPayload(refresh)?.user_id ?? null);
         setIsAuthenticated(true);
         // A network or server failure keeps the session: the first request
         // retries the refresh. Invalid credentials end it inside refreshTokens.
@@ -219,6 +228,7 @@ export function AuthProvider({ children }) {
   return (
     <AuthContext.Provider
       value={{
+        userId,
         isAuthenticated,
         isLoading,
         sessionExpired,

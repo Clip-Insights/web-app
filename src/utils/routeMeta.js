@@ -18,7 +18,7 @@ const routeMeta = {
   '/settings': { title: 'Account settings', subtitle: '' },
   '/pricing': {
     title: 'Plans & billing',
-    subtitle: 'Your plan, what’s left today, and upgrades.',
+    subtitle: 'Your plan, remaining allowances, and upgrades.',
   },
 };
 

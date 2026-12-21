@@ -12,9 +12,9 @@ export default function LibraryDialog({ title, description, onClose, busy = fals
         aria-busy={busy}
         showCloseButton={!busy}
         {...(description ? {} : { 'aria-describedby': undefined })}
-        className="gap-5 p-6 sm:max-w-md"
+        className="gap-5 p-6 sm:max-w-md [@media(pointer:coarse)]:[&>[data-slot=dialog-close]]:size-11"
       >
-        <DialogHeader>
+        <DialogHeader className={!busy ? "[@media(pointer:coarse)]:pr-8" : undefined}>
           <DialogTitle className="text-xl font-semibold tracking-tight">{title}</DialogTitle>
           {description && <DialogDescription className="leading-6">{description}</DialogDescription>}
         </DialogHeader>

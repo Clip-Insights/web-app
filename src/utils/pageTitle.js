@@ -9,13 +9,16 @@ const AUTH_TITLES = {
   '/signup-success': 'Check your inbox',
   '/verify-email': 'Verify your email',
   '/reset-password': 'Reset your password',
+  '/files/unfiled': 'Not in a folder',
 };
 
 // `/` names only the dashboard; every other key also covers its sub-paths
 // (`/files/123`), and longer keys win.
 const matches = (pathname, key) => (key === '/' ? pathname === '/' : pathname === key || pathname.startsWith(`${key}/`));
 
-export function pageTitle(pathname) {
+export function pageTitle(pathname, customTitle) {
+  const custom = typeof customTitle === 'string' ? customTitle.trim() : '';
+  if (custom) return `${custom} | ${SITE}`;
   const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
   const lookup = (table) => {
     const key = Object.keys(table).sort((a, b) => b.length - a.length).find(candidate => matches(path, candidate));

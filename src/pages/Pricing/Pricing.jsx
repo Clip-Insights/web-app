@@ -3,11 +3,13 @@ import PropTypes from 'prop-types';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useSearchParams } from 'react-router';
 import { readPlanSelection, withPlanSelection } from '../../utils/planSelection';
+import { annualSaveLabel, planSavingsPercent } from '../../lib/pricing';
+import { formatTokens, formatVideoLength } from '../../lib/videoLength';
 import { toast } from 'sonner';
 import Notice from '../../components/Feedback/Notice';
 import ConfirmDeleteDialog from '../../components/Cards/ConfirmDeleteDialog';
 import usePlanActivation from '../../hooks/usePlanActivation';
-import { Check, Minus } from 'lucide-react';
+import { Check, CircleAlert, Minus } from 'lucide-react';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useAccountUsage } from '../../context/useAccountUsage';
 import { useAuth } from '../../context/useAuth';
@@ -18,7 +20,7 @@ import {
   fetchBillingCatalog,
   fetchSubscription,
 } from '../../services/billingService';
-import { openCheckout } from '../../services/paddle';
+import { isPaddleLoadError, openCheckout } from '../../services/paddle';
 import { Button } from '@/components/ui/button';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 
@@ -33,15 +35,20 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
  * subscription webhook lands.
  */
 
+const CHECKOUT_BLOCKED = 'Checkout couldn’t load. An ad blocker or a school or work network may be blocking our payment provider, Paddle. Allow paddle.com or try another network, then try again.';
+const CHECKOUT_FAILED = 'Checkout couldn’t start. Please try again.';
+const PAYMENT_UNKNOWN = 'We couldn’t confirm your payment. Check your payment status before trying again, or contact support if you were charged.';
 const PAID_CTA_NOTE = 'Checkout is on its way — paid plans open soon.';
 
 // Limits grouped the way people think about them. `usage` marks rows that can
-// show what's left today on the current plan.
+// show remaining AI usage on the current plan.
 const GROUPS = [
   ['AI help, per rolling 24 hours', [
     { label: 'Summaries + key points', value: plan => plan.daily_summaries, usage: 'summary' },
     { label: 'Chat messages', value: plan => plan.daily_chat_messages, usage: 'chat' },
-    { label: 'Video context per request', value: plan => plan.transcript_token_budget ? `${(plan.transcript_token_budget / 1000).toFixed(0)}k tokens` : 0 },
+    { label: 'Video length for AI help', value: plan => plan.transcript_token_budget
+      ? <>{formatVideoLength(plan.transcript_token_budget)}<span className="block text-xs font-normal text-muted-foreground">{formatTokens(plan.transcript_token_budget)}</span></>
+      : formatVideoLength(0) },
   ]],
   ['Library', [
     { label: 'Cloud storage for PDFs', value: plan => plan.storage_limit_mb ? formatStorage(plan.storage_limit_mb) : 0 },
@@ -53,7 +60,13 @@ const GROUPS = [
     { label: 'Screenshots per video', value: plan => plan.max_screenshots_per_video.toLocaleString() },
   ]],
 ];
-const ALL_ROWS = GROUPS.flatMap(([, rows]) => rows);
+// A card shows every limit. Only the extension's capture limits get a subheading,
+// because "per video" and "note length" need that context once the table is gone.
+const CAPTURE_GROUP = 'Capture in the extension';
+const CARD_GROUPS = [
+  [null, GROUPS.filter(([group]) => group !== CAPTURE_GROUP).flatMap(([, rows]) => rows)],
+  GROUPS.find(([group]) => group === CAPTURE_GROUP),
+];
 
 function priceFor(plan, purchase, cycle) {
   const isPaid = Number(plan.monthly_price_usd) > 0;
@@ -62,7 +75,7 @@ function priceFor(plan, purchase, cycle) {
   const showAnnual = Boolean(cycle === 'annual' && isPaid && annual);
   // Paid plans are purchasable only once the backend has synced them to Paddle.
   const purchasable = isPaid && Boolean(cycle === 'annual' ? purchase?.paddle_price_id_annual : purchase?.paddle_price_id_monthly);
-  const savings = annual > 0 && monthly > 0 ? Math.max(0, Math.round((1 - annual / (monthly * 12)) * 100)) : 0;
+  const savings = planSavingsPercent(monthly, annual);
   return { isPaid, annual, showAnnual, purchasable, savings, shown: showAnnual ? annual / 12 : monthly };
 }
 
@@ -145,7 +158,7 @@ function ComparisonTable({ plans, cycle, catalog, currentSlug, usage, action }) 
                 <span className="block text-sm font-semibold">{plan.name}</span>
                 <div className="mt-1"><PriceTag plan={plan} purchase={catalog[plan.slug]} cycle={cycle} /></div>
                 <p className="mt-1 mb-4 min-h-10 text-xs leading-5 text-muted-foreground">{plan.description}</p>
-                {action(plan)}
+                {action?.(plan)}
               </th>
             ))}
           </tr>
@@ -170,13 +183,13 @@ function ComparisonTable({ plans, cycle, catalog, currentSlug, usage, action }) 
 }
 ComparisonTable.propTypes = {
   plans: PropTypes.arrayOf(PropTypes.object).isRequired, cycle: PropTypes.string.isRequired, catalog: PropTypes.object.isRequired,
-  currentSlug: PropTypes.string, usage: PropTypes.object, action: PropTypes.func.isRequired,
+  currentSlug: PropTypes.string, usage: PropTypes.object, action: PropTypes.func,
 };
 
 /** Phones, and the review step: one plan per card, so nothing scrolls sideways. */
-function PlanCard({ plan, cycle, catalog, current, usage, rows, action, large = false }) {
+function PlanCard({ plan, cycle, catalog, current, usage, action, large = false }) {
   return (
-    <div className={`rounded-xl p-5 ring-1 ring-foreground/10 ${current ? 'bg-secondary/50' : 'bg-card'} ${plan.slug === 'pro' ? 'shadow-[inset_0_2px_0_var(--primary)]' : ''}`}>
+    <div id={`plan-${plan.slug}`} tabIndex={-1} className={`scroll-mt-20 rounded-xl p-5 ring-1 ring-foreground/10 ${current ? 'bg-secondary/50' : 'bg-card'} ${plan.slug === 'pro' ? 'shadow-[inset_0_2px_0_var(--primary)]' : ''}`}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <span className="text-sm font-semibold">{plan.name}</span>
@@ -184,14 +197,19 @@ function PlanCard({ plan, cycle, catalog, current, usage, rows, action, large = 
         </div>
         <div className="shrink-0 text-right"><PriceTag plan={plan} purchase={catalog[plan.slug]} cycle={cycle} large={large} /></div>
       </div>
-      <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-xs">
-        {rows.map(row => (
-          <div key={row.label}>
-            <dt className="text-muted-foreground">{row.label}</dt>
-            <dd className="mt-0.5 text-sm font-medium tabular-nums">{shownValue(row.value(plan))}{row.usage && current && leftNow(usage, row.usage) && <span className="block text-xs font-normal text-muted-foreground">{leftNow(usage, row.usage)}</span>}</dd>
-          </div>
-        ))}
-      </dl>
+      {CARD_GROUPS.map(([group, rows]) => (
+        <div key={group ?? 'account'} className={group ? 'mt-4 border-t border-border pt-3' : 'mt-4'}>
+          {group && <h3 className="mb-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{group}</h3>}
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-xs">
+            {rows.map(row => (
+              <div key={row.label}>
+                <dt className="text-muted-foreground">{row.label}</dt>
+                <dd className="mt-0.5 text-sm font-medium tabular-nums">{shownValue(row.value(plan))}{row.usage && current && leftNow(usage, row.usage) && <span className="block text-xs font-normal text-muted-foreground">{leftNow(usage, row.usage)}</span>}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      ))}
       <div className="mt-5">{action(plan)}</div>
     </div>
   );
@@ -199,7 +217,57 @@ function PlanCard({ plan, cycle, catalog, current, usage, rows, action, large = 
 PlanCard.propTypes = {
   plan: PropTypes.shape({ slug: PropTypes.string, name: PropTypes.string, description: PropTypes.string }).isRequired,
   cycle: PropTypes.string.isRequired, catalog: PropTypes.object.isRequired, current: PropTypes.bool, usage: PropTypes.object,
-  rows: PropTypes.array.isRequired, action: PropTypes.func.isRequired, large: PropTypes.bool,
+  action: PropTypes.func.isRequired, large: PropTypes.bool,
+};
+
+function MobilePlanSummary({ plans, cycle, catalog, onCompare }) {
+  return (
+    <nav aria-label="Plan summary" className="mb-4">
+      <ul className="grid grid-cols-3 gap-2">
+        {plans.map(plan => {
+          const price = priceFor(plan, catalog[plan.slug], cycle);
+          return (
+            <li key={plan.slug}>
+              <a href={`#plan-${plan.slug}`} className="flex h-full flex-col gap-1 rounded-lg border bg-card p-2 text-xs focus-visible:outline-2 focus-visible:outline-ring">
+                <span className="font-semibold underline underline-offset-2">{plan.name}</span>
+                <span className="font-medium tabular-nums">{price.showAnnual ? `$${price.annual}/yr` : `$${price.shown}/mo`}</span>
+                <span className="text-muted-foreground">{formatVideoLength(plan.transcript_token_budget)}</span>
+                <span className="text-muted-foreground">{plan.daily_summaries} AI summaries /{'\u00a0'}24{'\u00a0'}h</span>
+                <span className="text-muted-foreground">{formatStorage(plan.storage_limit_mb)} storage</span>
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+      <a href="#plan-comparison" onClick={onCompare} className="mt-1 inline-flex min-h-11 items-center rounded-sm text-sm font-medium text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring">Compare all details ↓</a>
+    </nav>
+  );
+}
+MobilePlanSummary.propTypes = {
+  plans: PropTypes.arrayOf(PropTypes.object).isRequired, cycle: PropTypes.string.isRequired, catalog: PropTypes.object.isRequired, onCompare: PropTypes.func.isRequired,
+};
+
+function CheckoutRecovery({ failure, busy, disabled, onRetry }) {
+  const recovery = useRef(null);
+  useEffect(() => { recovery.current?.focus(); }, [failure]);
+
+  return (
+    <div className="space-y-2">
+      <p role={busy ? undefined : 'alert'} className="flex items-start gap-2 rounded-lg border border-[color-mix(in_srgb,var(--destructive)_35%,var(--border))] bg-[color-mix(in_srgb,var(--destructive)_6%,var(--background))] p-3 text-sm text-foreground">
+        <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-destructive" />
+        <span>{failure.message}</span>
+      </p>
+      {failure.paymentUnknown ? (
+        <a ref={recovery} href="https://clipinsights.org/contact" className="inline-flex min-h-11 items-center rounded-sm text-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring">Contact support</a>
+      ) : (
+        <Button ref={recovery} variant="outline" className="w-full" onClick={onRetry} disabled={disabled} aria-busy={busy}>Try again</Button>
+      )}
+    </div>
+  );
+}
+CheckoutRecovery.propTypes = {
+  failure: PropTypes.shape({ message: PropTypes.string.isRequired, paymentUnknown: PropTypes.bool }).isRequired,
+  busy: PropTypes.bool.isRequired, disabled: PropTypes.bool.isRequired, onRetry: PropTypes.func.isRequired,
 };
 
 function PlansAndBilling() {
@@ -212,6 +280,7 @@ function PlansAndBilling() {
   const cycle = searchParams.get('billing') === 'annual' ? 'annual' : 'monthly';
   const setCycle = (value) => {
     const next = new URLSearchParams(searchParams);
+    if (!checkoutFailure?.paymentUnknown && !busyPlan) setCheckoutFailure(null);
     next.set('billing', value);
     setSearchParams(next, { replace: true });
   };
@@ -220,7 +289,9 @@ function PlansAndBilling() {
   const [subscription, setSubscription] = useState(null);
   const [busyPlan, setBusyPlan] = useState(null);
   const [error, setError] = useState(false);
-  const [checkoutError, setCheckoutError] = useState('');
+  const [checkoutFailure, setCheckoutFailure] = useState(null);
+  const checkoutOpen = useRef(false);
+  const comparison = useRef(null);
   const [catalogLoading, setCatalogLoading] = useState(true);
   const [subscriptionLoading, setSubscriptionLoading] = useState(true);
   const [subscriptionError, setSubscriptionError] = useState(false);
@@ -294,22 +365,38 @@ function PlansAndBilling() {
     setAttempt(value => value + 1);
   };
   const activation = usePlanActivation(authRequest, true, refreshAfterChange);
-  const handleUpgrade = async (plan) => {
-    if (busyPlan || cancelBusy || activation.pending) return;
+  const handleUpgrade = async (plan, billingCycle = cycle) => {
+    if (checkoutOpen.current || cancelBusy || activation.pending || checkoutFailure?.paymentUnknown) return;
+    checkoutOpen.current = true;
     setBusyPlan(plan.slug);
-    setCheckoutError('');
+    const finish = (failure = null) => {
+      checkoutOpen.current = false;
+      setBusyPlan(null);
+      setCheckoutFailure(failure);
+    };
+    const fail = (message, paymentUnknown = false) => finish({
+      slug: plan.slug, cycle: billingCycle, message, paymentUnknown,
+    });
     try {
-      const config = await createCheckout(authRequest, plan.slug, cycle);
+      const config = await createCheckout(authRequest, plan.slug, billingCycle);
       await openCheckout(config, {
         onSuccess: () => {
           activation.begin(plan.slug);
+          finish();
         },
-        onError: () => setCheckoutError('Checkout couldn’t complete. Check your payment status before trying again, or contact support if you were charged.'),
+        onClose: paymentUnknown => {
+          if (paymentUnknown) fail(PAYMENT_UNKNOWN, true);
+          else finish();
+        },
+        onError: paymentUnknown => fail(paymentUnknown ? PAYMENT_UNKNOWN : CHECKOUT_FAILED, paymentUnknown),
       });
+      // The overlay has opened. Discard the previous error while waiting for a
+      // terminal event, unless Paddle reported a failure synchronously.
+      if (checkoutOpen.current) setCheckoutFailure(null);
     } catch (e) {
-      setCheckoutError(e.response?.data?.error || e.response?.data?.detail || e.message || 'Could not start checkout. Please try again.');
-    } finally {
-      setBusyPlan(null);
+      // Only the backend's own message is worded for learners.
+      console.error('Checkout failed:', e.message);
+      fail(isPaddleLoadError(e) ? CHECKOUT_BLOCKED : e.response?.data?.error || e.response?.data?.detail || CHECKOUT_FAILED);
     }
   };
 
@@ -330,8 +417,16 @@ function PlansAndBilling() {
   const selectedPlan = plans?.find(plan => plan.slug === selection?.plan && plan.slug !== 'guest');
   const purchasable = selectedPlan ? [selectedPlan] : plans?.filter((p) => p.slug !== 'guest') ?? [];
   const hasPurchases = Object.keys(catalog).length > 0;
+  const savings = annualSaveLabel(purchasable, catalog);
   const currentPlan = plans?.find(p => p.slug === currentSlug);
-  const action = (plan) => (
+  const action = (plan) => checkoutFailure?.slug === plan.slug ? (
+    <CheckoutRecovery
+      failure={checkoutFailure}
+      busy={busyPlan === plan.slug}
+      disabled={Boolean(busyPlan) || cancelBusy || accountLoading || accountError || billingError}
+      onRetry={() => handleUpgrade(plan, checkoutFailure.cycle)}
+    />
+  ) : (
     <PlanAction
       plan={plan}
       selected={Boolean(selectedPlan)}
@@ -343,7 +438,7 @@ function PlansAndBilling() {
       detailsLoading={catalogLoading || accountLoading}
       accountError={accountError || billingError}
       cancelBusy={cancelBusy}
-      checkoutPending={Boolean(busyPlan) || activation.pending}
+      checkoutPending={Boolean(busyPlan) || activation.pending || Boolean(checkoutFailure?.paymentUnknown)}
       onUpgrade={handleUpgrade}
       onCancel={requestCancel}
     />
@@ -365,18 +460,18 @@ function PlansAndBilling() {
         {catalogLoading ? <div role="status" aria-label="Loading billing options"><Skeleton className="h-10 w-44 rounded-lg" /></div> : hasPurchases && (
           // Single choice, so Radix exposes the options as radio buttons. Ignore the
           // empty value it sends when the active option is clicked again.
-          <ToggleGroup type="single" spacing={1} aria-label="Billing period" value={cycle} onValueChange={(value) => { if (value) setCycle(value); }} className="shrink-0 rounded-lg border bg-card p-0.5">
+          <ToggleGroup type="single" disabled={Boolean(busyPlan)} spacing={1} aria-label="Billing period" value={cycle} onValueChange={(value) => { if (value) setCycle(value); }} className="shrink-0 rounded-lg border bg-card p-0.5">
             {['monthly', 'annual'].map((option) => (
-              <ToggleGroupItem key={option} value={option} className="h-9 rounded-md px-4 text-sm font-medium text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-foreground data-[state=on]:text-background">
+              <ToggleGroupItem key={option} value={option} aria-label={option === 'annual' ? `Annual billing${savings ? `, ${savings.toLowerCase()}` : ''}` : 'Monthly billing'} className="group h-9 gap-2 rounded-md px-4 text-sm font-medium text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-foreground data-[state=on]:text-background">
                 {option === 'monthly' ? 'Monthly' : 'Annual'}
-                {option === 'annual' && <span className="sr-only">billing</span>}
+                {option === 'annual' && savings && <span aria-hidden="true" className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary group-data-[state=on]:bg-secondary group-data-[state=on]:text-secondary-foreground">{savings}</span>}
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
         )}
       </div>
 
-      {selectedPlan && <div className="mb-6 flex flex-wrap items-center justify-between gap-4 text-sm"><p className="text-muted-foreground">Your selection is ready to review below.</p><Link className="text-muted-foreground underline underline-offset-4" to={`/pricing?billing=${cycle}`}>Compare all plans</Link></div>}
+      {selectedPlan && <div className="mb-6 flex justify-end text-sm"><Link className="text-muted-foreground underline underline-offset-4" to={`/pricing?billing=${cycle}`}>Compare all plans</Link></div>}
       {selection && plans && !selectedPlan && <p role="status" className="mb-6 text-sm text-muted-foreground">That plan is no longer available. Choose from the current plans below.</p>}
 
       {error && (
@@ -386,7 +481,6 @@ function PlansAndBilling() {
         </div>
       )}
 
-      {checkoutError && <div className="mb-6"><Notice tone="error">{checkoutError}</Notice></div>}
       {activation.status !== 'idle' && <div className="mb-6"><Notice tone={activation.status === 'confirmed' ? 'success' : activation.status === 'error' ? 'error' : 'info'} action={['delayed', 'error'].includes(activation.status) && <div className="flex flex-wrap gap-4"><Button variant="link" onClick={activation.retry} className="h-11 px-0">Check plan status</Button><a href="https://clipinsights.org/contact" className="inline-flex min-h-11 items-center rounded-sm text-muted-foreground underline underline-offset-4">Contact support</a></div>}>{activation.status === 'checking' ? 'Payment received. We’re waiting for your plan to activate. You don’t need to pay again.' : activation.status === 'confirmed' ? 'Your plan is active. Your updated allowances are ready to use.' : activation.status === 'error' ? 'We couldn’t check your plan status. Check your connection and try again before making another payment.' : 'Your payment is taking a little longer to confirm. Check your plan status again in a moment, or contact support. Please don’t pay again.'}</Notice></div>}
       {!plans && !error && <PricingSkeleton />}
       {(billingError || accountError) && !error && <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-card p-4 text-sm text-muted-foreground ring-1 ring-foreground/10"><p>Some billing details couldn’t be loaded. Please retry before choosing a plan.</p><Button variant="outline" onClick={retryBilling}>Retry billing</Button></div>}
@@ -395,12 +489,19 @@ function PlansAndBilling() {
         <>
           {selectedPlan ? (
             <div className="mx-auto w-full max-w-xl">
-              <PlanCard plan={selectedPlan} cycle={cycle} catalog={catalog} current={currentSlug === selectedPlan.slug} usage={usage} rows={ALL_ROWS} action={action} large />
+              <PlanCard plan={selectedPlan} cycle={cycle} catalog={catalog} current={currentSlug === selectedPlan.slug} usage={usage} action={action} large />
             </div>
           ) : isMobile ? (
-            <div className="space-y-3">
-              {purchasable.map(plan => <PlanCard key={plan.slug} plan={plan} cycle={cycle} catalog={catalog} current={currentSlug === plan.slug} usage={usage} rows={ALL_ROWS.slice(0, 5)} action={action} />)}
-            </div>
+            <>
+              <MobilePlanSummary plans={purchasable} cycle={cycle} catalog={catalog} onCompare={() => { comparison.current.open = true; }} />
+              <details ref={comparison} className="mb-4 rounded-xl border bg-card">
+                <summary id="plan-comparison" className="min-h-11 scroll-mt-20 cursor-pointer rounded-xl px-4 py-3 text-sm font-medium">Plan comparison</summary>
+                <ComparisonTable plans={purchasable} cycle={cycle} catalog={catalog} currentSlug={currentSlug} usage={usage} />
+              </details>
+              <div className="space-y-3">
+                {purchasable.map(plan => <PlanCard key={plan.slug} plan={plan} cycle={cycle} catalog={catalog} current={currentSlug === plan.slug} usage={usage} action={action} />)}
+              </div>
+            </>
           ) : (
             <ComparisonTable plans={purchasable} cycle={cycle} catalog={catalog} currentSlug={currentSlug} usage={usage} action={action} />
           )}

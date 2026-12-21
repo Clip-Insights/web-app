@@ -12,13 +12,27 @@ describe('checkout event lifecycle',()=>{
   callback({name:'checkout.completed'});
   expect(previous).not.toHaveBeenCalled();expect(current).toHaveBeenCalledTimes(1);
  });
+ it.each([
+  [[], false],
+  [['checkout.payment.initiated'], true],
+  [['checkout.payment.initiated', 'checkout.payment.failed'], false],
+ ])('reports whether closing leaves the payment unknown after %j', async (events, unknown) => {
+  const {openCheckout}=await import('./paddle');
+  const onClose=vi.fn();
+  const opening=openCheckout({environment:'sandbox',client_token:'test'},{onClose});
+  document.head.querySelector('script').onload();
+  await opening;
+  for(const name of events) callback({name});
+  callback({name:'checkout.closed'});
+  expect(onClose).toHaveBeenCalledExactlyOnceWith(unknown);
+ });
  it('allows another SDK load after a temporary network failure',async()=>{
   const {loadPaddle}=await import('./paddle');
   const first=loadPaddle('sandbox','test');
   const rejected=expect(first).rejects.toThrow('Failed to load Paddle.js');
   document.head.querySelector('script').onerror();await rejected;
   const second=loadPaddle('sandbox','test');
-  document.head.querySelectorAll('script')[1].onload();
+  expect(document.head.querySelectorAll('script')).toHaveLength(1);document.head.querySelector('script').onload();
   await expect(second).resolves.toBe(window.Paddle);
  });
 });

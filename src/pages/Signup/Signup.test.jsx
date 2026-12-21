@@ -4,8 +4,10 @@ import userEvent from '@testing-library/user-event';
 import PropTypes from 'prop-types';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import Signup from './Signup';
+import { fetchPlans } from '../../services/planService';
 import { signUp, signUpWithGoogle } from '../../services/authService';
 
+vi.mock('../../services/planService', async importOriginal => ({ ...await importOriginal(), fetchPlans: vi.fn() }));
 vi.mock('../../context/useAuth', () => ({ useAuth: () => ({ isAuthenticated: false, login: vi.fn() }) }));
 vi.mock('../../services/authService', () => ({ signUp: vi.fn(), signUpWithGoogle: vi.fn() }));
 vi.mock('../../components/Auth/AuthLayout', () => ({ default: ({ children }) => <div>{children}</div> }));
@@ -16,16 +18,16 @@ vi.mock('@react-oauth/google', () => {
 });
 
 const rejection = (message, status, fieldErrors = {}) => Object.assign(new Error(message), { status, fieldErrors });
-const show = () => render(<MemoryRouter initialEntries={['/signup']}><Routes><Route path="/signup" element={<Signup />} /><Route path="/signup-success" element={<h1>Check your inbox.</h1>} /></Routes></MemoryRouter>);
+const show = (entry = '/signup') => render(<MemoryRouter initialEntries={[entry]}><Routes><Route path="/signup" element={<Signup />} /><Route path="/signup-success" element={<h1>Check your inbox.</h1>} /></Routes></MemoryRouter>);
 
-beforeEach(() => { vi.resetAllMocks(); signUp.mockResolvedValue({ msg: 'ok' }); vi.spyOn(console, 'error').mockImplementation(() => {}); });
+beforeEach(() => { vi.resetAllMocks(); fetchPlans.mockReturnValue(new Promise(() => {})); signUp.mockResolvedValue({ msg: 'ok' }); vi.spyOn(console, 'error').mockImplementation(() => {}); });
 afterEach(() => vi.restoreAllMocks());
 
 describe('sign-up form', () => {
   it('asks only for email, password and an optional name, with the free-account promise', () => {
     show();
     expect(screen.getByRole('heading', { level: 1, name: 'Create your free account.' })).toBeTruthy();
-    expect(screen.getByText(/100 MB of storage and 5 AI summaries a day/)).toBeTruthy();
+    expect(screen.getByText(/Generous free allowances/)).toBeTruthy();
     expect(screen.queryByLabelText(/confirm password/i)).toBeNull();
     expect(screen.getByLabelText('Email address').required).toBe(true);
     expect(screen.getByLabelText('Password').required).toBe(true);
@@ -34,6 +36,46 @@ describe('sign-up form', () => {
     expect(name.getAttribute('autocomplete')).toBe('name');
     expect(screen.getByLabelText('Password').getAttribute('autocomplete')).toBe('new-password');
     expect(screen.getByRole('button', { name: 'Create free account' })).toBeTruthy();
+  });
+
+  it('tailors the heading, plan copy and submit button for a valid paid plan and falls back for unknown slugs', () => {
+    const { unmount } = show('/signup?plan=pro&billing=annual');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Create your account for Pro.');
+    expect(screen.getByText(/You’ll pick up Pro with annual billing right after this step and see the total before you pay\. Nothing is charged until you confirm\./)).toBeTruthy();
+    expect(screen.queryByText(/will be kept while/)).toBeNull();
+    expect(screen.queryByText(/The Free plan includes/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Create account and continue' })).toBeTruthy();
+    unmount();
+
+    show('/signup?plan=unknown-tier&billing=annual');
+    expect(screen.getByRole('heading', { level: 1, name: 'Create your free account.' })).toBeTruthy();
+    expect(screen.getByText(/Generous free allowances/)).toBeTruthy();
+    expect(screen.queryByText(/will be kept while/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Create free account' })).toBeTruthy();
+  });
+
+  it('shows live Free limits in a rolling window and links to pricing', async () => {
+    fetchPlans.mockResolvedValue([
+      { slug: 'pro', storage_limit_mb: 5000, daily_summaries: 50 },
+      { slug: 'free', storage_limit_mb: 2048, daily_summaries: 8 },
+    ]);
+    show();
+    expect(await screen.findByText(/2 GB of storage and 8 AI summaries per 24 hours/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'See plans' }).getAttribute('href')).toBe('https://clipinsights.org/pricing');
+  });
+
+  it('keeps sign-up available and shows the same fallback when loading the catalog fails', async () => {
+    let rejectPlans;
+    fetchPlans.mockReturnValue(new Promise((_resolve, reject) => { rejectPlans = reject; }));
+    show();
+    expect(screen.getByText(/Generous free allowances/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Create free account' }).disabled).toBe(false);
+    rejectPlans(new Error('Offline'));
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText('Email address'), 'learner@example.test');
+    expect(screen.getByText(/Generous free allowances/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'See plans' }).getAttribute('href')).toBe('https://clipinsights.org/pricing');
+    expect(screen.getByRole('button', { name: 'Create free account' }).disabled).toBe(false);
   });
 
   it('puts Google first, then the divider, then the fields in tab order', () => {

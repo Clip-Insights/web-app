@@ -2,7 +2,6 @@ import PropTypes from 'prop-types';
 import { Link } from 'react-router';
 import { AllowanceMeter, StatusTag } from '../Usage/Allowance';
 import { Skeleton } from '../Loading/Skeletons';
-import { Button } from '@/components/ui/button';
 import { formatClock, formatMegabytes, leftLabel, nextPlanUp, planPrice as price } from '@/lib/allowance';
 import { formatResetTime, formatStorage } from '../../services/planService';
 
@@ -29,9 +28,10 @@ function OnNextPlan({ row, next, current }) {
 }
 
 /**
- * The plan ledger: each allowance with what's left, how much is used, when the next
- * use comes back, and what the next plan up gives. Phones stack each row; the table
- * roles are explicit so the stacked rows keep their table meaning.
+ * The full ledger behind the usage strip's "Details": each allowance with what's
+ * left, how much is used, when the next use comes back, and what the next plan up
+ * gives. Narrow containers stack each row; the table roles are explicit so the
+ * stacked rows keep their table meaning.
  */
 export default function UsageLedger({ account, plans, nowMs }) {
   const { plan, usage, storage } = account;
@@ -40,37 +40,29 @@ export default function UsageLedger({ account, plans, nowMs }) {
   const fileCap = current?.max_file_size_mb;
   const rows = [
     { key: 'summary', name: 'Summaries', window: 'Rolling 24 hours', allowance: usage.data?.summary, resource: usage, planValue: entry => entry?.daily_summaries },
-    { key: 'chat', name: 'Chat messages', window: 'Rolling 24 hours', allowance: usage.data?.chat, resource: usage, planValue: entry => entry?.daily_chat_messages },
+    { key: 'chat', name: 'AI chat', window: 'Rolling 24 hours', allowance: usage.data?.chat, resource: usage, planValue: entry => entry?.daily_chat_messages },
     { key: 'storage', name: 'Storage', window: fileCap ? `Kept until you delete · ${fileCap} MB per file` : 'Kept until you delete', allowance: storage.data, resource: storage, planValue: entry => entry?.storage_limit_mb, unit: 'MB' },
   ];
-  const spent = rows.filter(row => row.allowance?.status === 'out').map(row => row.name);
-  const planName = plan.data?.name;
-  const cell = 'md:py-3.5 md:pr-6';
+  const cell = '@2xl:py-3.5 @2xl:pr-5';
 
   return (
-    <section aria-labelledby="usage-title" className="overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b px-4 py-3 sm:px-5">
-        <div>
-          <h2 id="usage-title" className="text-sm font-semibold">{planName ? `Usage on the ${planName} plan` : 'Usage'}</h2>
-          <p className="mt-0.5 text-xs text-muted-foreground">Summaries and chat come back one at a time, 24 hours after each use.</p>
-        </div>
-        <Button size="sm" variant={spent.length ? 'default' : 'outline'} asChild><Link to="/pricing">Compare plans</Link></Button>
-      </div>
+    <div className="@container">
+      <p className="px-4 py-3 text-xs text-muted-foreground">Summaries and chat come back one at a time, 24 hours after each use.</p>
       <table role="table" className="w-full text-sm">
         <caption className="sr-only">What’s left of each allowance{next ? `, and what the ${next.name} plan gives` : ''}</caption>
-        <thead role="rowgroup" className="hidden bg-background/70 text-left text-xs text-muted-foreground md:table-header-group">
-          <tr role="row" className="border-b">
-            <th role="columnheader" scope="col" className="px-5 py-2 font-medium">Allowance</th>
-            <th role="columnheader" scope="col" className="py-2 pr-6 font-medium">Left</th>
-            <th role="columnheader" scope="col" className="w-[24%] py-2 pr-6 font-medium">Used</th>
-            <th role="columnheader" scope="col" className="py-2 pr-6 font-medium">Next one back</th>
-            {next && <th role="columnheader" scope="col" className="border-l px-5 py-2 font-medium"><Link to="/pricing" className="rounded-sm text-primary outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50">On {next.name} · {dollars(price(next))}/mo</Link></th>}
+        <thead role="rowgroup" className="hidden bg-muted/40 text-left text-xs text-muted-foreground @2xl:table-header-group">
+          <tr role="row" className="border-y">
+            <th role="columnheader" scope="col" className="px-4 py-2 font-medium">Allowance</th>
+            <th role="columnheader" scope="col" className="py-2 pr-5 font-medium">Left</th>
+            <th role="columnheader" scope="col" className="w-[24%] py-2 pr-5 font-medium">Used</th>
+            <th role="columnheader" scope="col" className="py-2 pr-5 font-medium">Next one back</th>
+            {next && <th role="columnheader" scope="col" className="border-l px-4 py-2 font-medium"><Link to="/pricing" className="rounded-sm text-primary outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50">On {next.name} · {dollars(price(next))}/mo</Link></th>}
           </tr>
         </thead>
         <tbody role="rowgroup">
           {rows.map(row => (
-            <tr role="row" key={row.key} className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-2 border-b px-4 py-3.5 last:border-0 md:table-row md:p-0">
-              <th role="rowheader" scope="row" className="col-start-1 row-start-1 text-left align-middle font-medium md:px-5 md:py-3.5">
+            <tr role="row" key={row.key} className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-2 border-b px-4 py-3.5 first:border-t last:border-0 @2xl:table-row @2xl:p-0 @2xl:first:border-t-0">
+              <th role="rowheader" scope="row" className="col-start-1 row-start-1 text-left align-middle font-medium @2xl:px-4 @2xl:py-3.5">
                 <span className="flex flex-wrap items-center gap-x-2 gap-y-1">{row.name}{row.allowance && <StatusTag status={row.allowance.status} />}</span>
                 <span className="block text-xs font-normal text-muted-foreground">{row.window}</span>
               </th>
@@ -79,7 +71,7 @@ export default function UsageLedger({ account, plans, nowMs }) {
                   <td role="cell" className={`col-start-2 row-start-1 ${cell}`}><Skeleton className="h-5 w-14" /></td>
                   <td role="cell" className={`col-span-2 ${cell}`}><Skeleton className="h-2 w-full" /></td>
                   <td role="cell" className={`col-span-2 ${cell}`}><Skeleton className="h-3 w-28" /></td>
-                  {next && <td role="cell" className="col-span-2 md:border-l md:px-5" />}
+                  {next && <td role="cell" className="col-span-2 @2xl:border-l @2xl:px-4" />}
                 </>
               ) : !row.allowance ? (
                 <td role="cell" colSpan={next ? 4 : 3} className={`col-span-2 text-xs text-muted-foreground ${cell}`}>
@@ -87,7 +79,7 @@ export default function UsageLedger({ account, plans, nowMs }) {
                 </td>
               ) : (
                 <>
-                  <td role="cell" className={`col-start-2 row-start-1 whitespace-nowrap text-right tabular-nums md:text-left ${cell}`}>
+                  <td role="cell" className={`col-start-2 row-start-1 wrap-anywhere text-right tabular-nums @2xl:text-left ${cell}`}>
                     <Left allowance={row.allowance} />
                   </td>
                   <td role="cell" className={`col-span-2 ${cell}`}>
@@ -95,11 +87,11 @@ export default function UsageLedger({ account, plans, nowMs }) {
                     <span className="mt-1 block text-xs tabular-nums text-muted-foreground">{used(row)}</span>
                   </td>
                   <td role="cell" className={`col-span-2 text-xs ${cell}`}>
-                    {!row.unit && <span className="text-muted-foreground md:hidden">Next one back: </span>}<NextBack allowance={row.allowance} nowMs={nowMs} />
+                    {!row.unit && <span className="text-muted-foreground @2xl:hidden">Next one back: </span>}<NextBack allowance={row.allowance} nowMs={nowMs} />
                   </td>
                   {next && (
-                    <td role="cell" className="col-span-2 text-xs md:border-l md:px-5 md:py-3.5 md:text-sm">
-                      <span className="text-muted-foreground md:hidden">On {next.name}: </span><OnNextPlan row={row} next={next} current={current} />
+                    <td role="cell" className="col-span-2 text-xs @2xl:border-l @2xl:px-4 @2xl:py-3.5">
+                      <span className="text-muted-foreground @2xl:hidden">On {next.name}: </span><OnNextPlan row={row} next={next} current={current} />
                     </td>
                   )}
                 </>
@@ -108,13 +100,7 @@ export default function UsageLedger({ account, plans, nowMs }) {
           ))}
         </tbody>
       </table>
-      {spent.length > 0 && next && (
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t bg-warning/5 px-4 py-3 text-xs sm:px-5">
-          <span>{spent.join(' and ')} used up. {next.name} is {dollars(price(next))} a month.</span>
-          <Button size="sm" asChild><Link to="/pricing">Upgrade to {next.name}</Link></Button>
-        </div>
-      )}
-    </section>
+    </div>
   );
 }
 

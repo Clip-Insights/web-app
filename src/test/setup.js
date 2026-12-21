@@ -1,4 +1,4 @@
-import { afterEach, beforeEach } from 'vitest';
+import { afterEach, beforeEach, vi } from 'vitest';
 import { cleanup } from '@testing-library/react';
 
 afterEach(cleanup);
@@ -48,3 +48,6 @@ window.matchMedia ??= (query) => ({
   matches: false, media: query, onchange: null,
   addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false,
 });
+
+// The Google button renders only with a client id, so give every test one.
+vi.stubEnv('VITE_GOOGLE_CLIENT_ID', 'test-client-id');

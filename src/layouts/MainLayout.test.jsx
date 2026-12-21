@@ -51,7 +51,7 @@ function renderAt(path) {
 // The signed-in shell is its own chunk: wait for it to replace the loading screen.
 async function renderWorkspace(path) {
   const view = renderAt(path);
-  await waitFor(() => expect(screen.queryByRole('status', { name: 'Opening your workspace' })).toBeNull());
+  await waitFor(() => expect(screen.queryByRole('status', { name: 'Opening your workspace' })).toBeNull(), { timeout: 3000 });
   return view;
 }
 
@@ -64,7 +64,23 @@ describe('app shell', () => {
     expect(within(nav).getByRole('link', { name: /^All files/ }).getAttribute('aria-current')).toBe('page');
     expect(within(nav).getByRole('link', { name: 'Dashboard' }).getAttribute('aria-current')).toBeNull();
     expect(await screen.findByRole('link', { name: 'Free plan' })).toBeTruthy();
-    expect(await screen.findByRole('link', { name: /Free plan.*upgrade/ })).toBeTruthy();
+    expect(await screen.findByRole('link', { name: 'Upgrade' })).toBeTruthy();
+  });
+
+  it('places a Skip to content link first in tab order and moves focus to main content', async () => {
+    const user = userEvent.setup();
+    await renderWorkspace('/files');
+    await user.tab();
+    const skip = screen.getByRole('link', { name: 'Skip to content' });
+    expect(document.activeElement).toBe(skip);
+    expect(skip.getAttribute('href')).toBe('#main-content');
+    expect(skip.className).toContain('sr-only');
+    expect(skip.className).toContain('focus:not-sr-only');
+    await user.keyboard('{Enter}');
+    const main = screen.getByRole('main');
+    expect(main.id).toBe('main-content');
+    expect(main.tabIndex).toBe(-1);
+    expect(document.activeElement).toBe(main);
   });
 
   it('lists folders A to Z with counts from the files, and files not in a folder', async () => {
@@ -78,12 +94,12 @@ describe('app shell', () => {
     expect(within(nav).getByRole('link', { name: 'Folders' }).getAttribute('href')).toBe('/folders');
   });
 
-  it('keeps every allowance in view, with words for a used-up one', async () => {
+  it('summarizes the most constrained allowance without repeating the meters', async () => {
     await renderWorkspace('/');
     const allowances = await screen.findByRole('region', { name: 'Allowances' });
-    await waitFor(() => expect(allowances.textContent).toMatch(/Storage.*97 MB free/));
-    expect(allowances.textContent).toMatch(/SummariesUsed up\. Back/);
-    expect(allowances.textContent).toMatch(/Chat.*9 of 10 left/);
+    await within(allowances).findByText('0 of 5 summaries left');
+    expect(allowances.textContent).toContain('Free');
+    expect(allowances.querySelector('[data-slot="allowance-meter"]')).toBeNull();
   });
 
   it('moves files dropped on a sidebar folder', async () => {
@@ -113,7 +129,7 @@ describe('app shell', () => {
   it('opens search from the header and with Ctrl+K, and closes it with Escape', async () => {
     const user = userEvent.setup();
     await renderWorkspace('/');
-    await user.click(screen.getByRole('button', { name: /Search files, folders, pages/ }));
+    await user.click(screen.getByRole('button', { name: /Search files, folders and actions/ }));
     expect(screen.getByRole('dialog', { name: 'Search' })).toBeTruthy();
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Search' })).toBeNull());
@@ -121,6 +137,55 @@ describe('app shell', () => {
     expect(screen.getByRole('dialog', { name: 'Search' })).toBeTruthy();
     await user.keyboard('{Control>}k{/Control}');
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Search' })).toBeNull());
+  });
+
+  describe('desktop sidebar toggle', () => {
+    afterEach(() => { document.cookie = 'sidebar_state=; path=/; max-age=0'; });
+
+    it('collapses and expands the sidebar, and takes it out of the tab order while collapsed', async () => {
+      const user = userEvent.setup();
+      await renderWorkspace('/');
+      const toggle = screen.getByRole('button', { name: 'Collapse sidebar' });
+      expect(toggle.getAttribute('aria-expanded')).toBe('true');
+      const sidebar = screen.getByRole('complementary', { name: 'Workspace' });
+      expect(sidebar.dataset.state).toBe('expanded');
+      await user.click(toggle);
+      expect(toggle.getAttribute('aria-label')).toBe('Expand sidebar');
+      expect(toggle.getAttribute('aria-expanded')).toBe('false');
+      expect(sidebar.dataset.state).toBe('collapsed');
+      expect(sidebar.querySelector('[data-slot="sidebar-container"]').hasAttribute('inert')).toBe(true);
+      await user.click(toggle);
+      expect(toggle.getAttribute('aria-expanded')).toBe('true');
+      expect(sidebar.querySelector('[data-slot="sidebar-container"]').hasAttribute('inert')).toBe(false);
+    });
+
+    it('keeps the keyboard shortcut', async () => {
+      const user = userEvent.setup();
+      await renderWorkspace('/');
+      await user.keyboard('{Control>}b{/Control}');
+      expect(screen.getByRole('button', { name: 'Expand sidebar' }).getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it('leaves Ctrl+B alone while the learner is typing', async () => {
+      const user = userEvent.setup();
+      await renderWorkspace('/');
+      const field = document.createElement('input');
+      document.body.appendChild(field);
+      field.focus();
+      await user.keyboard('{Control>}b{/Control}');
+      expect(screen.getByRole('button', { name: 'Collapse sidebar' }).getAttribute('aria-expanded')).toBe('true');
+      field.remove();
+    });
+
+    it('remembers a collapsed sidebar in the shadcn cookie', async () => {
+      const user = userEvent.setup();
+      const view = await renderWorkspace('/');
+      await user.click(screen.getByRole('button', { name: 'Collapse sidebar' }));
+      expect(document.cookie).toContain('sidebar_state=false');
+      view.unmount();
+      await renderWorkspace('/');
+      expect(screen.getByRole('button', { name: 'Expand sidebar' }).getAttribute('aria-expanded')).toBe('false');
+    });
   });
 
   it('offers sign out once, in the account menu', async () => {

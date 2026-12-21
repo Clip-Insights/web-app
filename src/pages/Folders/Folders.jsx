@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
+import PropTypes from 'prop-types';
 import { Link } from 'react-router';
 import { FolderPlus } from 'lucide-react';
 import { Bulb } from '../../components/Brand/Sketches';
@@ -9,9 +10,19 @@ import RenamePopup from '../../components/Cards/RenamePopup';
 import LibraryLoadError from '../../components/Cards/LibraryLoadError';
 import { FileListSkeleton } from '../../components/Loading/Skeletons';
 import { Button } from '@/components/ui/button';
-import { formatBytes } from '@/lib/library';
+import { UNFILED, formatBytes, sharePercent, storageBreakdown } from '@/lib/library';
 
 const plural = (count, noun) => `${count} ${noun}${count === 1 ? '' : 's'}`;
+
+function Share({ size, total, tone }) {
+  return (
+    <span className="flex items-center gap-2">
+      <span aria-hidden="true" className="block h-1.5 flex-1 overflow-hidden rounded-full bg-muted"><span className="measure block h-full rounded-full bg-primary/70" style={{ width: `${total > 0 ? (size / total) * 100 : 0}%`, backgroundColor: tone }} /></span>
+      <span className="w-9 text-right text-xs tabular-nums text-muted-foreground">{sharePercent(size, total)}%</span>
+    </span>
+  );
+}
+Share.propTypes = { size: PropTypes.number.isRequired, total: PropTypes.number.isRequired, tone: PropTypes.string };
 
 /** Folders as a table: what's in each, and how much of the library's space it takes. */
 export default function Folders() {
@@ -20,7 +31,7 @@ export default function Folders() {
   const table = useRef(null);
   // Newest first, as folders were listed before.
   const folders = useMemo(() => [...library.folders].sort((a, b) => new Date(b.created_date) - new Date(a.created_date)), [library.folders]);
-  const totalSize = folders.reduce((sum, folder) => sum + folder.size, 0);
+  const { unfiled, total } = storageBreakdown(folders, library.files);
 
   // The dialog opens from a menu item that is gone by the time it closes, so send
   // keyboard users back to that row's "…" button.
@@ -37,7 +48,7 @@ export default function Folders() {
           <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Folders</h1>
           <p className="mt-1 text-sm text-muted-foreground">{library.status === 'ready' ? `${plural(folders.length, 'folder')} · Open one to see its files.` : 'Group your PDFs by course or topic.'}</p>
         </div>
-        <Button onClick={() => setDialog({ type: 'new' })}><FolderPlus aria-hidden="true" />New folder</Button>
+        <Button className="[@media(pointer:coarse)]:min-h-11" onClick={() => setDialog({ type: 'new' })}><FolderPlus aria-hidden="true" />New folder</Button>
       </div>
 
       {library.status === 'loading' ? <FileListSkeleton />
@@ -47,7 +58,7 @@ export default function Folders() {
             <Bulb className="idea mb-4 w-16" />
             <h2 className="text-base font-semibold">No folders yet</h2>
             <p className="mt-1 max-w-sm text-sm text-muted-foreground">Make one for each course or topic, then move PDFs into it from your library.</p>
-            <Button variant="outline" className="mt-4" onClick={() => setDialog({ type: 'new' })}>Create a folder</Button>
+            <Button variant="outline" className="mt-4 [@media(pointer:coarse)]:min-h-11" onClick={() => setDialog({ type: 'new' })}>Create a folder</Button>
           </div>
         ) : (
           <div ref={table} className="overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10">
@@ -64,26 +75,21 @@ export default function Folders() {
               </thead>
               <tbody>
                 {folders.map(folder => {
-                  const share = totalSize > 0 ? folder.size / totalSize : 0;
                   return (
                     <tr key={folder.id} data-folder={folder.id} className="h-14 border-b last:border-b-0 hover:bg-muted/40">
                       <td className="pl-4 sm:pl-5">
-                        <Link to={`/files/${folder.id}`} className="flex min-w-0 items-center gap-2.5 rounded-sm font-medium outline-none hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50">
-                          <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{ background: folder.tone }} />
-                          <span className="truncate" title={folder.name}>{folder.name}</span>
+                        <Link to={`/files/${folder.id}`} aria-label={folder.name} className="flex min-w-0 flex-col justify-center [@media(pointer:coarse)]:min-h-11 rounded-sm font-medium outline-none hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50">
+                          <span className="flex min-w-0 items-center gap-2.5">
+                            <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{ background: folder.tone }} />
+                            <span className="truncate" title={folder.name}>{folder.name}</span>
+                          </span>
+                          <span className="pl-5 text-xs font-normal tabular-nums text-muted-foreground sm:hidden">{plural(folder.items, 'file')} · {formatBytes(folder.size)}</span>
                         </Link>
-                        {/* Phones drop the Files and Size columns so the name has room. */}
-                        <p className="mt-0.5 pl-5 text-xs tabular-nums text-muted-foreground sm:hidden">{plural(folder.items, 'file')} · {formatBytes(folder.size)}</p>
                       </td>
                       <td className="hidden px-2 text-right tabular-nums sm:table-cell">{folder.items}</td>
-                      <td className="hidden px-3 sm:table-cell">
-                        <span className="flex items-center gap-2">
-                          <span aria-hidden="true" className="block h-1.5 flex-1 overflow-hidden rounded-full bg-muted"><span className="measure block h-full rounded-full bg-primary/70" style={{ width: `${share * 100}%` }} /></span>
-                          <span className="w-9 text-right text-xs tabular-nums text-muted-foreground">{Math.round(share * 100)}%</span>
-                        </span>
-                      </td>
+                      <td className="hidden px-3 sm:table-cell"><Share size={folder.size} total={total} tone={folder.tone} /></td>
                       <td className="hidden px-2 text-right tabular-nums text-muted-foreground sm:table-cell">{formatBytes(folder.size)}</td>
-                      <td className="relative h-14 p-0">
+                      <td className="relative h-14 p-0 [&>div]:top-1/2 [&>div]:-translate-y-1/2">
                         <CardActions name={folder.name} actions={[
                           { label: 'Rename', onClick: () => setDialog({ type: 'rename', folder }) },
                           { label: 'Delete', destructive: true, onClick: () => setDialog({ type: 'delete', folder }) },
@@ -92,6 +98,23 @@ export default function Folders() {
                     </tr>
                   );
                 })}
+                {unfiled.items > 0 && (
+                  <tr className="h-14 border-t hover:bg-muted/40">
+                    <td className="pl-4 sm:pl-5">
+                      <Link to={`/files/${UNFILED}`} aria-label="Not in a folder" className="flex min-w-0 flex-col justify-center [@media(pointer:coarse)]:min-h-11 rounded-sm font-medium outline-none hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50">
+                        <span className="flex min-w-0 items-center gap-2.5">
+                          <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full bg-muted-foreground" />
+                          <span className="truncate">Not in a folder</span>
+                        </span>
+                        <span className="pl-5 text-xs font-normal tabular-nums text-muted-foreground sm:hidden">{plural(unfiled.items, 'file')} · {formatBytes(unfiled.size)}</span>
+                      </Link>
+                    </td>
+                    <td className="hidden px-2 text-right tabular-nums sm:table-cell">{unfiled.items}</td>
+                    <td className="hidden px-3 sm:table-cell"><Share size={unfiled.size} total={total} tone="var(--muted-foreground)" /></td>
+                    <td className="hidden px-2 text-right tabular-nums text-muted-foreground sm:table-cell">{formatBytes(unfiled.size)}</td>
+                    <td />
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>
