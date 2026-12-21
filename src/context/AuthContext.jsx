@@ -204,7 +204,12 @@ export function AuthProvider({ children }) {
         return await send(accessToken);
       } catch (error) {
         if (error.response?.status !== 401) throw error;
-        const freshToken = await refreshTokens();
+        // Another request already replaced the token this one was sent with:
+        // retry with that one instead of refreshing a second time.
+        const current = accessTokenRef.current;
+        const freshToken = current && current !== accessToken && !isTokenExpired(current)
+          ? current
+          : await refreshTokens();
         if (!freshToken) throw error;
         try { return await send(freshToken); }
         catch (retryError) {

@@ -5,9 +5,12 @@ import axios from 'axios';
 import AES from 'crypto-js/aes';
 import { AuthProvider } from './AuthContext';
 import { useAuth } from './useAuth';
+import { pendingPlanSelection, rememberPlanSelection } from '../utils/planSelection';
 vi.mock('axios', () => ({ default: Object.assign(vi.fn(), { post: vi.fn() }) }));
+let api;
 function Probe() {
   const { isAuthenticated, authRequest, sessionExpired, login, logout } = useAuth();
+  api = authRequest;
   const [message, setMessage] = useState('');
   const load = async (count = 1) => { try { await Promise.all(Array.from({ length: count }, () => authRequest({ url: '/example' }))); setMessage('Loaded'); } catch { setMessage('Retry available'); } };
   return <><p>{isAuthenticated ? 'Signed in' : sessionExpired ? 'Session expired' : 'Signed out'}</p>
@@ -172,5 +175,101 @@ describe('migration from encrypted storage', () => {
     expect(await screen.findByText('Signed out')).toBeTruthy();
     expect(localStorage.length).toBe(0);
     expect(axios.post).not.toHaveBeenCalled();
+  });
+});
+
+const unauthorized = () => ({ response: { status: 401 } });
+const deferred = () => { let resolve; let reject; const promise = new Promise((a, b) => { resolve = a; reject = b; }); return { promise, resolve, reject }; };
+
+describe('401 recovery', () => {
+  it('refreshes once on an expired access token and retries the write with the fresh token', async () => {
+    const fresh = token(900);
+    axios.post.mockResolvedValue({ data: { access: token(300) } });
+    renderApp();
+    await screen.findByText('Signed in');
+    axios.post.mockClear();
+    axios.post.mockResolvedValue({ data: { access: fresh } });
+    axios.mockReset();
+    axios.mockRejectedValueOnce(unauthorized()).mockResolvedValueOnce({ data: { saved: true } });
+    let response;
+    await act(async () => { response = await api({ method: 'post', url: '/save', data: { id: 1 } }); });
+    expect(response.data).toEqual({ saved: true });
+    expect(axios.post).toHaveBeenCalledTimes(1);
+    expect(axios).toHaveBeenCalledTimes(2);
+    expect(bearerOf(axios.mock.calls[1])).toBe(`Bearer ${fresh}`);
+    expect(axios.mock.calls[1][0]).toMatchObject({ method: 'post', url: '/save', data: { id: 1 } });
+  });
+
+  it('coalesces concurrent 401s into one refresh and retries each request once', async () => {
+    const fresh = token(900);
+    axios.post.mockResolvedValue({ data: { access: token(300) } });
+    renderApp();
+    await screen.findByText('Signed in');
+    axios.post.mockReset();
+    axios.post.mockResolvedValue({ data: { access: fresh } });
+    axios.mockReset();
+    axios.mockImplementation(async config => {
+      if (config.headers.Authorization === `Bearer ${fresh}`) return { data: { saved: config.url } };
+      throw unauthorized();
+    });
+    let results;
+    await act(async () => { results = await Promise.all([api({ method: 'post', url: '/a' }), api({ method: 'post', url: '/b' }), api({ method: 'post', url: '/c' })]); });
+    expect(results.map(result => result.data.saved)).toEqual(['/a', '/b', '/c']);
+    expect(axios.post).toHaveBeenCalledTimes(1);
+    expect(axios).toHaveBeenCalledTimes(6);
+    expect(axios.mock.calls.filter(call => bearerOf(call) === `Bearer ${fresh}`)).toHaveLength(3);
+  });
+
+  it('does not refresh again for a 401 that belongs to a token already replaced', async () => {
+    const fresh = token(900);
+    axios.post.mockResolvedValue({ data: { access: token(300) } });
+    renderApp();
+    await screen.findByText('Signed in');
+    axios.post.mockReset();
+    axios.post.mockResolvedValue({ data: { access: fresh } });
+    axios.mockReset();
+    const slow = deferred();
+    const seenWrites = [];
+    axios.mockImplementation(config => {
+      if (config.headers.Authorization === `Bearer ${fresh}`) { seenWrites.push(config.url); return Promise.resolve({ data: { ok: true } }); }
+      return config.url === '/slow' ? slow.promise : Promise.reject(unauthorized());
+    });
+    let slowResult;
+    await act(async () => {
+      const slowCall = api({ method: 'post', url: '/slow' });
+      await api({ method: 'post', url: '/fast' });
+      slow.reject(unauthorized());
+      slowResult = await slowCall;
+    });
+    expect(slowResult.data).toEqual({ ok: true });
+    expect(axios.post).toHaveBeenCalledTimes(1);
+    expect(seenWrites).toEqual(['/fast', '/slow']);
+  });
+
+  it('returns to sign-in on a failed refresh and keeps the intended plan selection', async () => {
+    axios.post.mockResolvedValue({ data: { access: token(300) } });
+    renderApp();
+    await screen.findByText('Signed in');
+    rememberPlanSelection({ plan: 'pro', billing: 'annual' });
+    axios.post.mockReset();
+    axios.post.mockRejectedValue(unauthorized());
+    axios.mockReset();
+    axios.mockRejectedValue(unauthorized());
+    await act(async () => { await expect(api({ method: 'post', url: '/save' })).rejects.toMatchObject({ response: { status: 401 } }); });
+    expect(screen.getByText('Session expired')).toBeTruthy();
+    expect(localStorage.getItem('refresh')).toBeNull();
+    expect(pendingPlanSelection()).toEqual({ plan: 'pro', billing: 'annual' });
+    expect(axios).toHaveBeenCalledTimes(1);
+    expect(axios.post).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the intended plan selection through an explicit sign-out', async () => {
+    axios.post.mockResolvedValue({ data: { access: token(300) } });
+    axios.mockResolvedValue({ data: {} });
+    renderApp();
+    rememberPlanSelection({ plan: 'pro', billing: 'monthly' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
+    await screen.findByText('Signed out');
+    expect(pendingPlanSelection()).toEqual({ plan: 'pro', billing: 'monthly' });
   });
 });
