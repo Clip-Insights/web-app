@@ -5,5 +5,6 @@
     "Billing, pricing or quotas": "^src/(pages/Pricing/|components/Usage/|context/(use)?AccountUsage|services/(paddle|billingService|planService)|lib/allowance|utils/planSelection)",
     "Library access or routing": "^src/(services/(fileService|storageService)|pages/(Files|Folders)/|context/LibraryContext|routes/|hooks/useLibrary)"
   },
-  "review_focus": "Check account isolation, auth refresh, billing consent, quota display and user-visible errors. HTTP belongs in services. Test the handoff from site pricing to the signed-in dashboard."
+  "review_focus": "Check account isolation, auth refresh, billing consent, quota display and user-visible errors. HTTP belongs in services. Test the handoff from site pricing to the signed-in dashboard.",
+  "test_path": "src/.+\\.test\\.jsx?"
 }
