@@ -76,7 +76,9 @@ export const openCheckout = async (config, { onSuccess, onError, onClose } = {})
     paddle.Checkout.open({
       items: [{ priceId: config.price_id, quantity: 1 }],
       customer: { email: config.email },
-      customData: { user_id: config.user_id },
+      customData: config.checkout_id
+        ? { user_id: config.user_id, checkout_id: config.checkout_id }
+        : { user_id: config.user_id },
       settings: {
         displayMode: "overlay",
         theme: document.documentElement.classList.contains("dark") ? "dark" : "light",

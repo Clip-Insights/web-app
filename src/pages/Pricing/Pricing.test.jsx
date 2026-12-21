@@ -4,7 +4,7 @@ import { render as rtlRender, screen, fireEvent, act, within } from '@testing-li
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import Pricing from './Pricing';
 import { fetchPlans, fetchMyPlan } from '../../services/planService';
-import { cancelSubscription, createCheckout, fetchBillingCatalog, fetchSubscription } from '../../services/billingService';
+import { cancelSubscription, createCheckout, fetchBillingCatalog, fetchSubscription, releaseCheckout } from '../../services/billingService';
 import { openCheckout } from '../../services/paddle';
 vi.mock('../../context/useAuth', () => ({useAuth: () => auth}));
 let account = null;
@@ -14,10 +14,16 @@ vi.mock('../../context/useAccountUsage', () => ({useAccountUsage: () => account}
 const render = ui => rtlRender(<>{ui}<Toaster /></>);
 const auth = {isAuthenticated:false,authRequest:vi.fn()};
 vi.mock('../../services/planService', () => ({fetchPlans:vi.fn(),fetchMyPlan:vi.fn(),formatStorage:value=>`${value} MB`}));
-vi.mock('../../services/billingService', () => ({fetchBillingCatalog:vi.fn(),fetchSubscription:vi.fn(),createCheckout:vi.fn(),cancelSubscription:vi.fn()}));
+vi.mock('../../services/billingService', () => ({fetchBillingCatalog:vi.fn(),fetchSubscription:vi.fn(),createCheckout:vi.fn(),cancelSubscription:vi.fn(),releaseCheckout:vi.fn()}));
 vi.mock('../../services/paddle', () => ({ openCheckout: vi.fn(), isPaddleLoadError: error => error?.code === 'PADDLE_LOAD_FAILED' }));
+const freePlan = {slug:'free',name:'Free',description:'Essential study tools.',monthly_price_usd:0,daily_summaries:5,daily_chat_messages:20,transcript_token_budget:8000,storage_limit_mb:100,max_file_size_mb:10,max_note_chars:2000,max_notes_per_video:50,max_screenshots_per_video:20};
 const plan = {slug:'pro',name:'Pro',description:'For regular learning.',monthly_price_usd:10,daily_summaries:25,daily_chat_messages:100,transcript_token_budget:16000,storage_limit_mb:1024,max_file_size_mb:25,max_note_chars:5000,max_notes_per_video:300,max_screenshots_per_video:100};
-beforeEach(() => { vi.resetAllMocks();account=loaded();window.innerWidth=1280;auth.isAuthenticated=true;fetchSubscription.mockResolvedValue(null);fetchPlans.mockResolvedValue([plan]);fetchBillingCatalog.mockResolvedValue([]); });
+const premiumPlan = {slug:'premium',name:'Premium',description:'For heavy study loads.',monthly_price_usd:20,daily_summaries:80,daily_chat_messages:300,transcript_token_budget:32000,storage_limit_mb:5120,max_file_size_mb:50,max_note_chars:10000,max_notes_per_video:600,max_screenshots_per_video:200};
+const fullCatalog = [
+  {plan_slug:'pro',annual_price_usd:90,paddle_price_id_monthly:'pri_pro_m',paddle_price_id_annual:'pri_pro_y'},
+  {plan_slug:'premium',annual_price_usd:180,paddle_price_id_monthly:'pri_prem_m',paddle_price_id_annual:'pri_prem_y'},
+];
+beforeEach(() => { vi.resetAllMocks();sessionStorage.clear();account=loaded();window.innerWidth=1280;auth.isAuthenticated=true;fetchSubscription.mockResolvedValue(null);fetchPlans.mockResolvedValue([plan]);fetchBillingCatalog.mockResolvedValue([]);releaseCheckout.mockResolvedValue({}); });
 
 function Destination() { return <p>{useLocation().pathname + useLocation().search}</p>; }
 describe('pricing catalogue', () => {
@@ -332,5 +338,287 @@ describe('pricing catalogue', () => {
   render(<MemoryRouter><Pricing /></MemoryRouter>);
   expect(await screen.findByRole('button',{name:'Retry'})).toBeTruthy();
   expect(screen.queryByText('$10')).toBeNull();log.mockRestore();
+ });
+
+ describe('single active subscription policy and conflict handling', () => {
+  it.each([
+   ['active', false],
+   ['trialing', false],
+   ['active', true],
+   ['trialing', true],
+  ])('prevents duplicate checkout for another plan while subscription is %s (cancel_at_period_end=%s)', async (status, cancelAtPeriodEnd) => {
+   account = loaded('pro');
+   fetchPlans.mockResolvedValue([freePlan, plan, premiumPlan]);
+   fetchBillingCatalog.mockResolvedValue(fullCatalog);
+   fetchSubscription.mockResolvedValue({
+    plan_slug: 'pro',
+    status,
+    billing_cycle: 'monthly',
+    current_period_end: '2027-01-15T12:00:00Z',
+    cancel_at_period_end: cancelAtPeriodEnd,
+   });
+   render(<MemoryRouter><Pricing /></MemoryRouter>);
+   expect(await screen.findByText('Your current plan')).toBeTruthy();
+   expect(screen.queryByRole('button', { name: /Upgrade to/ })).toBeNull();
+   expect(screen.queryByRole('button', { name: /Continue to checkout/ })).toBeNull();
+   const blocked = screen.getByRole('button', { name: cancelAtPeriodEnd ? 'Current plan ending' : 'Active subscription' });
+   expect(blocked.disabled).toBe(true);
+   fireEvent.click(blocked);
+   expect(createCheckout).not.toHaveBeenCalled();
+   expect(openCheckout).not.toHaveBeenCalled();
+
+   if (cancelAtPeriodEnd) {
+    expect(screen.queryByRole('button', { name: /Cancel subscription/ })).toBeNull();
+    expect(screen.getByText(/won’t renew/)).toBeTruthy();
+   } else {
+    const cancelBtn = screen.getByRole('button', { name: 'Cancel subscription' });
+    expect(cancelBtn.disabled).toBe(false);
+    cancelSubscription.mockResolvedValue({ msg: 'Scheduled to cancel.' });
+    fireEvent.click(cancelBtn);
+    const dialog = screen.getByRole('dialog', { name: 'Cancel your Pro plan?' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel subscription' }));
+    expect(await screen.findByText('Scheduled to cancel.')).toBeTruthy();
+    expect(cancelSubscription).toHaveBeenCalledTimes(1);
+   }
+  });
+
+  it('blocks selected-plan handoff checkout and keeps cancellation accessible when already subscribed to another plan', async () => {
+   account = loaded('pro');
+   fetchPlans.mockResolvedValue([freePlan, plan, premiumPlan]);
+   fetchBillingCatalog.mockResolvedValue(fullCatalog);
+   fetchSubscription.mockResolvedValue({
+    plan_slug: 'pro',
+    status: 'trialing',
+    billing_cycle: 'annual',
+    current_period_end: '2027-01-15T12:00:00Z',
+    cancel_at_period_end: false,
+   });
+   render(<MemoryRouter initialEntries={['/pricing?plan=premium&billing=annual']}><Pricing /></MemoryRouter>);
+   const blocked = await screen.findByRole('button', { name: 'Active subscription' });
+   expect(blocked.disabled).toBe(true);
+   expect(screen.queryByRole('button', { name: 'Continue to checkout' })).toBeNull();
+   const cancelBtn = screen.getByRole('button', { name: 'Cancel subscription' });
+   expect(cancelBtn.disabled).toBe(false);
+   fireEvent.click(cancelBtn);
+   expect(screen.getByRole('dialog', { name: 'Cancel your Pro plan?' })).toBeTruthy();
+   expect(createCheckout).not.toHaveBeenCalled();
+  });
+
+  it('blocks checkout when plans/me/ is stale (free) but subscription is active, and keeps cancellation accessible', async () => {
+   account = loaded('free');
+   fetchPlans.mockResolvedValue([freePlan, plan, premiumPlan]);
+   fetchBillingCatalog.mockResolvedValue(fullCatalog);
+   fetchSubscription.mockResolvedValue({
+    plan_slug: 'pro',
+    status: 'active',
+    billing_cycle: 'monthly',
+    current_period_end: '2027-01-15T12:00:00Z',
+    cancel_at_period_end: false,
+   });
+   render(<MemoryRouter><Pricing /></MemoryRouter>);
+   expect(await screen.findByText('Your current plan')).toBeTruthy();
+   expect(screen.queryByRole('button', { name: /Upgrade to/ })).toBeNull();
+   expect(screen.getByRole('button', { name: 'Active subscription' }).disabled).toBe(true);
+   const cancelBtn = screen.getByRole('button', { name: 'Cancel subscription' });
+   fireEvent.click(cancelBtn);
+   expect(screen.getByRole('dialog', { name: 'Cancel your Pro plan?' })).toBeTruthy();
+   expect(createCheckout).not.toHaveBeenCalled();
+  });
+
+  it.each(['past_due', 'paused'])('blocks a second purchase for a resumable %s subscription', async status => {
+   fetchPlans.mockResolvedValue([freePlan, plan, premiumPlan]);
+   fetchBillingCatalog.mockResolvedValue(fullCatalog);
+   fetchSubscription.mockResolvedValue({ plan_slug: 'pro', status });
+   render(<MemoryRouter><Pricing /></MemoryRouter>);
+   expect(await screen.findByText(/Resolve it before starting a new plan/)).toBeTruthy();
+   expect(screen.queryByRole('button', { name: /Upgrade to/ })).toBeNull();
+   expect(createCheckout).not.toHaveBeenCalled();
+  });
+
+  it('unlocks only after a status check confirms the other checkout ended', async () => {
+   fetchPlans.mockResolvedValue([freePlan, plan, premiumPlan]);
+   fetchBillingCatalog.mockResolvedValue(fullCatalog);
+   fetchSubscription.mockImplementationOnce(async (_, report) => { report(true); return null; })
+     .mockImplementationOnce(async (_, report) => { report(false); return null; });
+   render(<MemoryRouter><Pricing /></MemoryRouter>);
+   expect(await screen.findAllByRole('button', { name: 'Payment pending' })).toHaveLength(2);
+   fireEvent.click(screen.getByRole('button', { name: 'Check plan status' }));
+   expect((await screen.findByRole('button', { name: 'Upgrade to Pro' })).disabled).toBe(false);
+   expect(createCheckout).not.toHaveBeenCalled();
+   expect(openCheckout).not.toHaveBeenCalled();
+  });
+
+  it.each(['canceled'])('allows purchasing again when prior subscription status is %s', async (status) => {
+   account = loaded('free');
+   fetchPlans.mockResolvedValue([freePlan, plan, premiumPlan]);
+   fetchBillingCatalog.mockResolvedValue(fullCatalog);
+   fetchSubscription.mockResolvedValue({
+    plan_slug: 'pro',
+    status,
+    billing_cycle: 'monthly',
+    current_period_end: '2026-01-15T12:00:00Z',
+    cancel_at_period_end: true,
+   });
+   render(<MemoryRouter><Pricing /></MemoryRouter>);
+   const upgradePro = await screen.findByRole('button', { name: 'Upgrade to Pro' });
+   expect(upgradePro.disabled).toBe(false);
+   expect(screen.getByRole('button', { name: 'Upgrade to Premium' }).disabled).toBe(false);
+   expect(screen.queryByRole('button', { name: /Cancel subscription/ })).toBeNull();
+  });
+
+  it('prevents a second purchase for any plan while payment activation is pending', async () => {
+   sessionStorage.setItem('clipinsights-pending-activation', JSON.stringify({ slug: 'pro', createdAt: Date.now() }));
+   fetchMyPlan.mockResolvedValue({ plan: { slug: 'free' } });
+   fetchPlans.mockResolvedValue([freePlan, plan, premiumPlan]);
+   fetchBillingCatalog.mockResolvedValue(fullCatalog);
+   render(<MemoryRouter><Pricing /></MemoryRouter>);
+   const pendingButtons = await screen.findAllByRole('button', { name: 'Payment pending' });
+   expect(pendingButtons).toHaveLength(2);
+   for (const button of pendingButtons) {
+    expect(button.disabled).toBe(true);
+    fireEvent.click(button);
+   }
+   expect(createCheckout).not.toHaveBeenCalled();
+   expect(openCheckout).not.toHaveBeenCalled();
+  });
+
+  it('handles HTTP 409 subscription_active from a stale UI by refreshing without auto-charging and exposing cancellation', async () => {
+   const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+   account = loaded('free');
+   fetchPlans.mockResolvedValue([freePlan, plan, premiumPlan]);
+   fetchBillingCatalog.mockResolvedValue(fullCatalog);
+   fetchSubscription
+    .mockResolvedValueOnce(null)
+    .mockResolvedValue({
+     plan_slug: 'pro',
+     status: 'active',
+     billing_cycle: 'monthly',
+     current_period_end: '2027-01-15T12:00:00Z',
+     cancel_at_period_end: false,
+    });
+   createCheckout.mockRejectedValue({
+    message: 'Request failed with status code 409',
+    response: { status: 409, data: { code: 'subscription_active', error: 'You already have an active Pro subscription.' } },
+   });
+   render(<MemoryRouter><Pricing /></MemoryRouter>);
+   fireEvent.click(await screen.findByRole('button', { name: 'Upgrade to Premium' }));
+   expect((await screen.findByRole('alert')).textContent).toContain('You already have an active Pro subscription.');
+   await vi.waitFor(() => expect(fetchSubscription).toHaveBeenCalledTimes(2));
+   expect(account.refresh).toHaveBeenCalledTimes(1);
+   expect(openCheckout).not.toHaveBeenCalled();
+   expect(releaseCheckout).not.toHaveBeenCalled();
+   expect(createCheckout).toHaveBeenCalledTimes(1);
+   expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+   expect(screen.getByRole('button', { name: 'Active subscription' }).disabled).toBe(true);
+   expect(screen.getByRole('button', { name: 'Cancel subscription' }).disabled).toBe(false);
+   log.mockRestore();
+  });
+
+  it('handles HTTP 409 checkout_pending by refreshing, blocking duplicate purchases, and allowing status re-check without charging', async () => {
+   const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+   account = loaded('free');
+   fetchPlans.mockResolvedValue([freePlan, plan, premiumPlan]);
+   fetchBillingCatalog.mockResolvedValue(fullCatalog);
+   fetchSubscription
+    .mockResolvedValueOnce(null)
+    .mockResolvedValueOnce(null)
+    .mockResolvedValueOnce({
+     plan_slug: 'pro',
+     status: 'active',
+     billing_cycle: 'monthly',
+     current_period_end: '2027-01-15T12:00:00Z',
+     cancel_at_period_end: false,
+    });
+   createCheckout.mockRejectedValue({
+    message: 'Request failed with status code 409',
+    response: { status: 409, data: { code: 'checkout_pending', error: 'A checkout is already in progress for your account.' } },
+   });
+   render(<MemoryRouter><Pricing /></MemoryRouter>);
+   fireEvent.click(await screen.findByRole('button', { name: 'Upgrade to Pro' }));
+   expect((await screen.findByRole('alert')).textContent).toContain('A checkout is already in progress for your account.');
+   await vi.waitFor(() => expect(fetchSubscription).toHaveBeenCalledTimes(2));
+   expect(account.refresh).toHaveBeenCalledTimes(1);
+   expect(openCheckout).not.toHaveBeenCalled();
+   expect(releaseCheckout).not.toHaveBeenCalled();
+   expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+   const pendingButtons = screen.getAllByRole('button', { name: 'Payment pending' });
+   expect(pendingButtons).toHaveLength(2);
+   pendingButtons.forEach(button => expect(button.disabled).toBe(true));
+
+   // Re-checking status never calls createCheckout; once active, cancellation is accessible.
+   fireEvent.click(screen.getByRole('button', { name: 'Check plan status' }));
+   await vi.waitFor(() => expect(fetchSubscription).toHaveBeenCalledTimes(3));
+   expect(createCheckout).toHaveBeenCalledTimes(1);
+   expect(openCheckout).not.toHaveBeenCalled();
+   expect(await screen.findByRole('button', { name: 'Cancel subscription' })).toBeTruthy();
+   expect(screen.getByRole('button', { name: 'Active subscription' }).disabled).toBe(true);
+   expect(screen.queryByRole('alert')).toBeNull();
+   log.mockRestore();
+  });
+ });
+
+ describe('client checkout release flow', () => {
+  it('releases checkout_id on a confirmed close without payment and re-enables checkout', async () => {
+   fetchBillingCatalog.mockResolvedValue([{ plan_slug: 'pro', paddle_price_id_monthly: 'pri_month' }]);
+   createCheckout.mockResolvedValue({ price_id: 'pri_month', checkout_id: 'chk_close_1' });
+   let closeCheckout;
+   openCheckout.mockImplementationOnce(async (_config, { onClose }) => { closeCheckout = onClose; });
+   render(<MemoryRouter><Pricing /></MemoryRouter>);
+   const upgrade = await screen.findByRole('button', { name: 'Upgrade to Pro' });
+   fireEvent.click(upgrade);
+   await vi.waitFor(() => expect(openCheckout).toHaveBeenCalledTimes(1));
+   await act(async () => { await closeCheckout(false); });
+   expect(releaseCheckout).toHaveBeenCalledExactlyOnceWith(auth.authRequest, 'chk_close_1');
+   expect(screen.getByRole('button', { name: 'Upgrade to Pro' }).disabled).toBe(false);
+  });
+
+  it('releases checkout_id when checkout fails before opening, even if release fails', async () => {
+   const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+   fetchBillingCatalog.mockResolvedValue([{ plan_slug: 'pro', paddle_price_id_monthly: 'pri_month' }]);
+   createCheckout.mockResolvedValue({ price_id: 'pri_month', checkout_id: 'chk_load_fail' });
+   openCheckout.mockRejectedValueOnce(Object.assign(new Error('Failed to load Paddle.js'), { code: 'PADDLE_LOAD_FAILED' }));
+   releaseCheckout.mockRejectedValueOnce(new Error('network blip'));
+   render(<MemoryRouter><Pricing /></MemoryRouter>);
+   fireEvent.click(await screen.findByRole('button', { name: 'Upgrade to Pro' }));
+   expect((await screen.findByRole('alert')).textContent).toMatch(/Checkout couldn’t load/);
+   expect(releaseCheckout).toHaveBeenCalledExactlyOnceWith(auth.authRequest, 'chk_load_fail');
+   expect(screen.getByRole('button', { name: 'Try again' }).disabled).toBe(false);
+   log.mockRestore();
+  });
+
+  it('never releases checkout_id when payment status is unknown on close', async () => {
+   fetchPlans.mockResolvedValue([freePlan, plan, premiumPlan]);
+   fetchBillingCatalog.mockResolvedValue(fullCatalog);
+   createCheckout.mockResolvedValue({ price_id: 'pri_pro_m', checkout_id: 'chk_unknown_close' });
+   openCheckout.mockImplementationOnce(async (_config, { onClose }) => onClose(true));
+   render(<MemoryRouter><Pricing /></MemoryRouter>);
+   fireEvent.click(await screen.findByRole('button', { name: 'Upgrade to Pro' }));
+   expect((await screen.findByRole('alert')).textContent).toMatch(/couldn’t confirm your payment/);
+   expect(releaseCheckout).not.toHaveBeenCalled();
+   expect(screen.getByRole('button', { name: 'Payment pending' }).disabled).toBe(true);
+  });
+
+  it('never releases checkout_id when checkout completes', async () => {
+   fetchMyPlan.mockResolvedValue({ plan: { slug: 'free' } });
+   fetchPlans.mockResolvedValue([freePlan, plan, premiumPlan]);
+   fetchBillingCatalog.mockResolvedValue(fullCatalog);
+   createCheckout.mockResolvedValue({ price_id: 'pri_pro_m', checkout_id: 'chk_completed' });
+   openCheckout.mockImplementationOnce(async (_config, { onSuccess }) => onSuccess());
+   render(<MemoryRouter><Pricing /></MemoryRouter>);
+   fireEvent.click(await screen.findByRole('button', { name: 'Upgrade to Pro' }));
+   expect(await screen.findByText(/Payment received/)).toBeTruthy();
+   expect(releaseCheckout).not.toHaveBeenCalled();
+   expect(screen.getAllByRole('button', { name: 'Payment pending' })).toHaveLength(2);
+  });
+
+  it.each([false, true])('never releases checkout_id on checkout.error (paymentUnknown=%s)', async (paymentUnknown) => {
+   fetchBillingCatalog.mockResolvedValue([{ plan_slug: 'pro', paddle_price_id_monthly: 'pri_month' }]);
+   createCheckout.mockResolvedValue({ price_id: 'pri_month', checkout_id: 'chk_err' });
+   openCheckout.mockImplementationOnce(async (_config, { onError }) => onError(paymentUnknown));
+   render(<MemoryRouter><Pricing /></MemoryRouter>);
+   fireEvent.click(await screen.findByRole('button', { name: 'Upgrade to Pro' }));
+   expect(await screen.findByRole('alert')).toBeTruthy();
+   expect(releaseCheckout).not.toHaveBeenCalled();
+  });
  });
 });

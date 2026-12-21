@@ -35,4 +35,17 @@ describe('checkout event lifecycle',()=>{
   expect(document.head.querySelectorAll('script')).toHaveLength(1);document.head.querySelector('script').onload();
   await expect(second).resolves.toBe(window.Paddle);
  });
+ it('passes checkout_id in customData only when provided by checkout config', async () => {
+  const { openCheckout } = await import('./paddle');
+  const first = openCheckout({ environment: 'sandbox', client_token: 'test', price_id: 'pri_1', email: 'a@b.test', user_id: 'u1', checkout_id: 'chk_1' });
+  document.head.querySelector('script').onload();
+  await first;
+  expect(window.Paddle.Checkout.open).toHaveBeenLastCalledWith(expect.objectContaining({
+    customData: { user_id: 'u1', checkout_id: 'chk_1' },
+  }));
+  await openCheckout({ environment: 'sandbox', client_token: 'test', price_id: 'pri_2', email: 'a@b.test', user_id: 'u1' });
+  expect(window.Paddle.Checkout.open).toHaveBeenLastCalledWith(expect.objectContaining({
+    customData: { user_id: 'u1' },
+  }));
+ });
 });

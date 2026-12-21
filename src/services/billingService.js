@@ -17,7 +17,8 @@ import { parseBillingCatalogResponse } from './httpContracts';
  *   client_token: string,
  *   price_id: string,
  *   email: string,
- *   user_id: string
+ *   user_id: string,
+ *   checkout_id?: string
  * }} Checkout
  * @typedef {{ msg: string }} CancelSubscriptionResponse
  */
@@ -43,10 +44,12 @@ export async function fetchBillingCatalog() {
 /**
  * The user's Paddle subscription state, or null when they never subscribed.
  * @param {AuthRequest} authRequest
+ * @param {(pending: boolean) => void} [onCheckoutStatus]
  * @returns {Promise<Subscription | null>}
  */
-export async function fetchSubscription(authRequest) {
+export async function fetchSubscription(authRequest, onCheckoutStatus) {
   const response = await authRequest({ method: 'get', url: getApiUrl('billing/subscription/') });
+  if (typeof response.data.checkout_pending === 'boolean') onCheckoutStatus?.(response.data.checkout_pending);
   return response.data.subscription;
 }
 
@@ -64,6 +67,22 @@ export async function createCheckout(authRequest, planSlug, billingCycle) {
     data: { plan_code: planSlug, billing_cycle: billingCycle },
   });
   return response.data;
+}
+
+/**
+ * Release a pending checkout attempt when it fails before opening or is
+ * confirmed closed without payment. Never call for unknown or completed
+ * payments.
+ * @param {AuthRequest} authRequest
+ * @param {string} checkoutId
+ * @returns {Promise<void>}
+ */
+export async function releaseCheckout(authRequest, checkoutId) {
+  await authRequest({
+    method: 'post',
+    url: getApiUrl('billing/checkout/release/'),
+    data: { checkout_id: checkoutId },
+  });
 }
 
 /**
