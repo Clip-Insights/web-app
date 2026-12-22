@@ -59,12 +59,14 @@ Enforced in [scripts/factory/governance.json](../scripts/factory/governance.json
 - **Never use retry-until-green as a pass policy** (`retry_until_green_allowed: false`). Re-running a failed check until it turns green hides defects and undermines branch protection.
 - **Always preserve first-attempt failures** (`preserve_first_attempt_failures: true`). Keep failing Playwright traces/screenshots (`web-app-e2e-artifacts-*`) and randomized Vitest seeds (`--sequence.seed=<seed>`) attached to the failing attempt so root causes stay reproducible.
 - **Before moving an intermittent test to advisory or granting a temporary exception**, add an entry to `intermittent_tests` or `active_exceptions` in [scripts/factory/governance.json](../scripts/factory/governance.json) with all required fields:
-  - **Named owner** (`owner`: `anaswaleedtahir` or `zubayr-ahmad`)
+  - **Named owner** (`owner`: `@anaswaleedtahir` or `@zubayr-ahmad`)
   - **Reproduction inputs** (`repro` for intermittent tests; `reason` + linked `issue` for exceptions)
-  - **Short expiry date** (`expires`: `YYYY-MM-DD`, typically 7–14 days)
+  - **Short expiry date** (`expires`: `YYYY-MM-DD`, typically 7–14 days; at most 30 for an intermittent test and 120 for an exception)
   - **Replacement coverage** (`replacement_coverage`: the deterministic check or test covering the risk until fixed)
 
-`python3 -B scripts/factory/metrics.py validate` fails automatically when any exception or intermittent test is missing required fields, references a missing test file, or passes its expiry date.
+`python3 -B scripts/factory/metrics.py validate` fails automatically when any exception or intermittent test is missing required fields, references a missing test file or test name, passes its expiry date, or expires too far ahead. It also fails when the release approvers differ from the two pinned in `metrics.py`, when a critical scenario pinned there is missing, or when a scenario points at a file without tests.
+
+`metrics.py` is the same file in all four repositories. Changing an approver, a pinned scenario or a limit means changing it in each of them.
 
 ## 4. Pinned Dependencies, Toolchains, and GitHub Actions Updates
 
@@ -92,7 +94,7 @@ When a bug escapes pre-merge checks and affects `https://app.clipinsights.org`:
    - Auth, billing, duplicate-checkout, file mutation, or HTTP payload drift -> Vitest service/component/contract test (`src/services/`, `src/pages/`, `contracts/http/`).
    - Multi-page SPA routing, real browser state, or bundle wiring -> Playwright journey in `e2e/dashboard-files.spec.js`.
 3. **Prove red then green:** Run the new test against the faulty revision to observe the exact failure, apply the fix, prove it passes, and record the pre-fix failure in `## Verification` of the PR ([.github/pull_request_template.md](../.github/pull_request_template.md)).
-4. **Record in governance:** Add an entry to `escaped_incidents` in [scripts/factory/governance.json](../scripts/factory/governance.json) pointing to the new `regression_test`.
+4. **Record in governance:** Add an entry to `escaped_incidents` in [scripts/factory/governance.json](../scripts/factory/governance.json) pointing to the new `regression_test` by file and name (`path -g "title"` or `path::test_name`).
 5. **Non-deterministic incidents:** If the incident cannot be reproduced deterministically offline (for example, an external hosting or provider failure), omit `regression_test` and explicitly document both `detection_gap` and `operational_detection` in `escaped_incidents`. `metrics.py validate` enforces that every recorded incident has either an existing regression test or both documented fields.
 
 ## 6. Onboarding Readiness (Clean Clone, Zero Credentials)
