@@ -19,6 +19,11 @@ const HTTP_BOUNDARY_RESTRICTED_SYNTAX = [
     message: 'Call HTTP through a feature service in src/services/* instead of dynamically importing axios or apiService.',
   },
   {
+    // A template literal or variable would hide the module from the rule above.
+    selector: 'ImportExpression[source.type!="Literal"]',
+    message: 'Dynamic imports must name the module as a plain string.',
+  },
+  {
     selector: 'MemberExpression[object.type="MemberExpression"][object.object.type="MetaProperty"][object.property.name="env"][property.name="VITE_API_URL"]',
     message: 'Build API URLs inside src/services/* instead of reading import.meta.env.VITE_API_URL.',
   },
