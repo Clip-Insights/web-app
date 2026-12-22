@@ -32,12 +32,14 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - name: Verify required checks and publish the latest main snapshot
+      - name: Verify required checks and publish the verified main revision
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.VERCEL_REPO_TOKEN }}
           SOURCE_TOKEN: ${{ github.token }}
           OWNER_AUTHOR: ${{ vars.VERCEL_OWNER_AUTHOR }}
+          # The revision whose Verify run started this one, or main when dispatched by hand.
+          TRIGGER_SHA: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
         run: |
           set -euo pipefail
           authenticated_git() {
@@ -51,11 +53,29 @@ jobs:
           git remote add source https://github.com/Clip-Insights/web-app.git
           git remote add target https://github.com/zubayr-ahmad/clip-insights-fe.git
 
-          # Resolve main at execution time so a queued rerun cannot publish an old SHA.
-          authenticated_git "$SOURCE_TOKEN" fetch -q --no-tags --depth=1 source main
-          source_sha=$(git rev-parse source/main)
+          source_sha=$TRIGGER_SHA
+          if [[ ! "$source_sha" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::Refusing to publish: no exact revision triggered this run."
+            exit 1
+          fi
 
-          # Gate promotion on required GitHub Actions checks for the exact resolved SHA.
+          # Publish only the triggering revision, and only while it is still main. When main
+          # has moved, the newer revision's own Verify run publishes it.
+          stop_unless_main_tip() {
+            local tip=$1
+            [[ "$tip" != "$source_sha" ]] || return 0
+            echo "::notice::Nothing published: main moved from ${source_sha} to ${tip}."
+            {
+              echo "### Vercel Mirror Promotion Superseded"
+              echo "- **Triggering SHA:** \`${source_sha}\`"
+              echo "- **Current main:** \`${tip}\`"
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          }
+          authenticated_git "$SOURCE_TOKEN" fetch -q --no-tags --depth=1 source main
+          stop_unless_main_tip "$(git rev-parse source/main)"
+
+          # Gate promotion on every mandatory GitHub Actions job for that exact SHA.
           read -r -d '' required_checks_jq <<'JQ' || true
           # BEGIN REQUIRED_CHECKS_JQ
           . as $root |
@@ -75,7 +95,7 @@ jobs:
               elif .conclusion != "success" then { name: $name, ok: false, reason: ("conclusion=" + (.conclusion // "none")) }
               else { name: $name, ok: true, id: .id, status: .status, conclusion: .conclusion }
               end;
-          ["web-app-verify", "web-app-e2e"] | map(latest_status(.))
+          ["web-app-verify", "web-app-e2e", "Release evidence (main)"] | map(latest_status(.))
           # END REQUIRED_CHECKS_JQ
           JQ
 
@@ -101,7 +121,7 @@ jobs:
             {
               echo "### Vercel Mirror Promotion Skipped (Token Unset)"
               echo "- **Verified source SHA:** \`${source_sha}\`"
-              echo "- **Required checks:** \`web-app-verify=success\`, \`web-app-e2e=success\`"
+              echo "- **Required checks:** \`web-app-verify=success\`, \`web-app-e2e=success\`, \`Release evidence (main)=success\`"
             } >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
@@ -147,12 +167,15 @@ jobs:
             exit 0
           fi
           commit=$(git commit-tree "$tree" -p "$parent" -m "Deploy Clip-Insights/web-app@$source_sha")
-          # A concurrent change fails without a force push.
+          # main may have moved since the checks were read.
+          current_main=$(authenticated_git "$SOURCE_TOKEN" ls-remote --exit-code source refs/heads/main | cut -f1)
+          stop_unless_main_tip "$current_main"
+          # A concurrent change to the mirror fails without a force push.
           authenticated_git "$GH_TOKEN" push target "$commit:refs/heads/main"
           {
             echo "### Vercel Mirror Promoted"
             echo "- **Verified source SHA:** \`${source_sha}\`"
             echo "- **Mirror commit:** \`${commit}\` (\`zubayr-ahmad/clip-insights-fe@main\`)"
             echo "- **Previous mirror HEAD:** \`${parent}\`"
-            echo "- **Required checks:** \`web-app-verify=success\`, \`web-app-e2e=success\`"
+            echo "- **Required checks:** \`web-app-verify=success\`, \`web-app-e2e=success\`, \`Release evidence (main)=success\`"
           } >> "$GITHUB_STEP_SUMMARY"

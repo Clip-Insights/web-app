@@ -29,8 +29,9 @@ Do not fabricate or copy hosting identifiers from another repository. Update the
 1. `Verify` (`.github/workflows/verify.yml`) runs `web-app-verify` and `web-app-e2e` on every PR, merge group, and push to `main`.
 2. On `main` push (or `workflow_dispatch` on `main`), `Release evidence (main)` runs `scripts/release-qualify.mjs`, uploads `web-app-release-evidence-<attempt>` (`release-evidence.json`) tying the exact merged SHA to both required check results, runtime pins, and backend contract lock digests, and fails if either required check did not succeed.
 3. `.github/workflows/sync-vercel.yml` runs only after `Verify` completes on `main` (via `workflow_run`) or on manual `workflow_dispatch` on `main`:
-   - It resolves `source/main` at execution time and queries GitHub's paginated check-runs API for that exact SHA.
-   - Both `web-app-verify` and `web-app-e2e` (owned by `github-actions`) must have latest run `status=completed` and `conclusion=success`.
+   - It publishes only the SHA of the `Verify` run that triggered it (the dispatched `main` SHA for a manual run), and queries GitHub's paginated check-runs API for that SHA.
+   - `web-app-verify`, `web-app-e2e` and `Release evidence (main)` (owned by `github-actions`) must each have latest run `status=completed` and `conclusion=success`.
+   - It checks that this SHA is still the tip of `main` at the start and again just before publishing. If `main` has moved, it publishes nothing and ends with a notice; the newer SHA's own `Verify` run publishes that one.
    - Any missing, in-progress, failed, cancelled, timed-out, or skipped required check causes `sync-vercel.yml` to fail immediately and refuse to touch `zubayr-ahmad/clip-insights-fe`.
    - It operates strictly on Git objects (no `actions/checkout`, no `npm`, strips `.github/workflows`), preserves non-force push and parent lineage checks, and skips cleanly with a warning if `VERCEL_REPO_TOKEN` is unset.
 

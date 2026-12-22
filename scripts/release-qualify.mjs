@@ -24,6 +24,9 @@ export const REPOSITORY = "Clip-Insights/web-app";
 export const CANONICAL_ORIGIN = "https://app.clipinsights.org";
 export const MIRROR_REPOSITORY = "zubayr-ahmad/clip-insights-fe";
 export const REQUIRED_CHECKS = ["web-app-verify", "web-app-e2e"];
+// Runs on main only, after the required checks. Nothing is promoted without it.
+export const RELEASE_EVIDENCE_CHECK = "Release evidence (main)";
+export const PROMOTION_CHECKS = [...REQUIRED_CHECKS, RELEASE_EVIDENCE_CHECK];
 export const RELEASE_APPROVERS = ["anaswaleedtahir", "zubayr-ahmad"];
 export const LIVE_QUALIFICATION_POLICY =
   "existing_approved_test_accounts_where_configured_no_paid_calls";
@@ -87,7 +90,7 @@ export function evaluateRequiredChecks(results) {
 }
 
 // Mirrors the exact check-runs promotion gate enforced in .github/workflows/sync-vercel.yml.
-export function evaluateCheckRunsGate(checkRunsPayload, expectedSha = null) {
+export function evaluateCheckRunsGate(checkRunsPayload, expectedSha, required = PROMOTION_CHECKS) {
   const pages = Array.isArray(checkRunsPayload) ? checkRunsPayload : [checkRunsPayload];
   const allRuns = [];
   for (const page of pages) {
@@ -96,14 +99,14 @@ export function evaluateCheckRunsGate(checkRunsPayload, expectedSha = null) {
     }
   }
 
-  const evaluated = REQUIRED_CHECKS.map((name) => {
+  const evaluated = required.map((name) => {
     const matching = allRuns
       .filter(
         (run) =>
           run &&
           run.name === name &&
           (run.app?.slug ?? "") === "github-actions" &&
-          (expectedSha === null || run.head_sha === expectedSha) &&
+          run.head_sha === expectedSha &&
           typeof run.id === "number" &&
           Number.isFinite(run.id) &&
           run.id > 0

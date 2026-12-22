@@ -313,9 +313,22 @@ describe("sync-vercel.yml promotion gate (web-app)", () => {
     ...extra,
   });
 
+  const evidenceRun = (extra) => mkRun(12, "Release evidence (main)", extra);
   const gateCases = [
     {
-      name: "allows when both required GitHub Actions checks completed with success",
+      name: "blocks when release evidence is missing",
+      expected: false,
+      evidence: [],
+      payload: [{ check_runs: [mkRun(10, "web-app-verify"), mkRun(11, "web-app-e2e")] }],
+    },
+    {
+      name: "blocks when release evidence was skipped",
+      expected: false,
+      evidence: [evidenceRun({ conclusion: "skipped" })],
+      payload: [{ check_runs: [mkRun(10, "web-app-verify"), mkRun(11, "web-app-e2e")] }],
+    },
+    {
+      name: "allows when every mandatory GitHub Actions check completed with success",
       expected: true,
       payload: [
         { check_runs: [mkRun(10, "web-app-verify")] },
@@ -414,14 +427,16 @@ describe("sync-vercel.yml promotion gate (web-app)", () => {
 
   for (const testCase of gateCases) {
     it(`gate ${testCase.name}`, () => {
-      const jsResult = evaluateCheckRunsGate(testCase.payload, VALID_SHA);
+      // Release evidence passes unless the case is about it.
+      const payload = [...testCase.payload, { check_runs: testCase.evidence ?? [evidenceRun()] }];
+      const jsResult = evaluateCheckRunsGate(payload, VALID_SHA);
       assert.equal(jsResult.ok, testCase.expected);
 
       // Also execute the exact jq filter from .github/workflows/sync-vercel.yml when jq is installed.
       if (hasJq) {
         const jqFilter = jqMatch[1];
         const merged = execFileSync("jq", ["-s", "{check_runs: [.[].check_runs[]]}"], {
-          input: testCase.payload.map((page) => JSON.stringify(page)).join("\n"),
+          input: payload.map((page) => JSON.stringify(page)).join("\n"),
           encoding: "utf8",
         });
         const evaluated = JSON.parse(
@@ -432,6 +447,178 @@ describe("sync-vercel.yml promotion gate (web-app)", () => {
       }
     });
   }
+});
+
+// Runs the workflow's own shell script against local bare repositories. Only `gh` is a stub.
+describe("sync-vercel.yml publishes exactly the revision that was verified (web-app)", () => {
+  const workflow = readFileSync(path.join(REPO_ROOT, ".github/workflows/sync-vercel.yml"), "utf8");
+  const script = workflow
+    .slice(workflow.indexOf("        run: |\n") + "        run: |\n".length)
+    .replace(/^ {10}/gm, "");
+  const PROMOTION = ["web-app-verify", "web-app-e2e", "Release evidence (main)"];
+
+  const withRepositories = (fn) =>
+    makeTempWorkspace((dir) => {
+      const gitConfig = path.join(dir, "gitconfig");
+      writeFileSync(
+        gitConfig,
+        [
+          "[user]\nname = Test\nemail = test@example.test",
+          "[init]\ndefaultBranch = main",
+          `[url "file://${dir}/source.git"]\ninsteadOf = https://github.com/Clip-Insights/web-app.git`,
+          `[url "file://${dir}/target.git"]\ninsteadOf = https://github.com/zubayr-ahmad/clip-insights-fe.git`,
+          "",
+        ].join("\n")
+      );
+      const env = {
+        ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_"))),
+        GIT_CONFIG_GLOBAL: gitConfig,
+        GIT_CONFIG_NOSYSTEM: "1",
+      };
+      const git = (...args) => execFileSync("git", args, { cwd: dir, env, encoding: "utf8" }).trim();
+      const commit = (repo, content, message) => {
+        writeFileSync(path.join(dir, repo, "app.txt"), content);
+        git("-C", repo, "add", "-A");
+        git("-C", repo, "commit", "-qm", message);
+        git("-C", repo, "push", "-q", `../${repo}.git`, "HEAD:main");
+        return git("-C", repo, "rev-parse", "HEAD");
+      };
+      for (const repo of ["source", "target"]) {
+        git("init", "-q", "--bare", `${repo}.git`);
+        git("init", "-q", repo);
+      }
+      commit("target", "old", `Deploy Clip-Insights/web-app@${PREV_SHA}`);
+
+      const bin = path.join(dir, "bin");
+      mkdirSync(bin);
+      writeFileSync(
+        path.join(bin, "gh"),
+        `#!/usr/bin/env bash
+call="$*"
+case "$call" in
+  *check-runs*) sha=\${call##*/commits/}; cat "$FIXTURES/checks-\${sha%%/*}.json" ;;
+  *clip-insights-fe*) [[ ! -x "$FIXTURES/before-publish" ]] || "$FIXTURES/before-publish"; echo true ;;
+  *) echo true ;;
+esac
+`,
+        { mode: 0o755 }
+      );
+      const setChecks = (sha, names) =>
+        writeFileSync(
+          path.join(dir, `checks-${sha}.json`),
+          JSON.stringify({
+            check_runs: names.map((name, index) => ({
+              id: index + 1,
+              name,
+              head_sha: sha,
+              status: "completed",
+              conclusion: "success",
+              app: { slug: "github-actions" },
+            })),
+          })
+        );
+      const run = (triggerSha) => {
+        const work = mkdtempSync(path.join(dir, "run-"));
+        const result = spawnSync("bash", ["-c", script], {
+          cwd: work,
+          encoding: "utf8",
+          env: {
+            ...env,
+            PATH: `${bin}:${process.env.PATH}`,
+            FIXTURES: dir,
+            GH_TOKEN: "stub",
+            SOURCE_TOKEN: "stub",
+            OWNER_AUTHOR: "",
+            TRIGGER_SHA: triggerSha,
+            GITHUB_STEP_SUMMARY: path.join(dir, "summary.md"),
+          },
+        });
+        return {
+          status: result.status,
+          output: `${result.stdout}${result.stderr}`,
+          published: git("--git-dir=target.git", "log", "-1", "--format=%s", "main").replace(/^.*@/, ""),
+        };
+      };
+      return fn({ dir, commit, setChecks, run });
+    });
+
+  it("publishes the triggering revision while it is still the tip of main", () => {
+    withRepositories(({ commit, setChecks, run }) => {
+      const sha = commit("source", "v1", "v1");
+      setChecks(sha, PROMOTION);
+      const result = run(sha);
+      assert.equal(result.status, 0, result.output);
+      assert.equal(result.published, sha);
+    });
+  });
+
+  it("does not publish a newer main tip on behalf of an older run", () => {
+    withRepositories(({ commit, setChecks, run }) => {
+      const verified = commit("source", "v1", "v1");
+      const newer = commit("source", "v2", "v2");
+      setChecks(verified, PROMOTION);
+      setChecks(newer, PROMOTION);
+      const result = run(verified);
+      assert.equal(result.published, PREV_SHA, result.output);
+      assert.match(result.output, /main moved/);
+    });
+  });
+
+  it("does not publish when main moves after the checks were read", () => {
+    withRepositories(({ dir, commit, setChecks, run }) => {
+      const verified = commit("source", "v1", "v1");
+      setChecks(verified, PROMOTION);
+      writeFileSync(
+        path.join(dir, "before-publish"),
+        `#!/usr/bin/env bash
+cd "$FIXTURES/source" && git commit -q --allow-empty -m v2 && git push -q ../source.git HEAD:main
+`,
+        { mode: 0o755 }
+      );
+      const result = run(verified);
+      assert.equal(result.published, PREV_SHA, result.output);
+      assert.match(result.output, /main moved/);
+    });
+  });
+
+  for (const missing of PROMOTION) {
+    it(`does not publish without a passed ${missing}`, () => {
+      withRepositories(({ commit, setChecks, run }) => {
+        const sha = commit("source", "v1", "v1");
+        setChecks(sha, PROMOTION.filter((name) => name !== missing));
+        const result = run(sha);
+        assert.notEqual(result.status, 0);
+        assert.equal(result.published, PREV_SHA, result.output);
+        assert.ok(result.output.includes(`${missing}: missing`), result.output);
+      });
+    });
+  }
+
+  it("refuses a missing or malformed triggering revision", () => {
+    withRepositories(({ commit, setChecks, run }) => {
+      setChecks(commit("source", "v1", "v1"), PROMOTION);
+      for (const trigger of ["", "main"]) {
+        const result = run(trigger);
+        assert.notEqual(result.status, 0);
+        assert.equal(result.published, PREV_SHA, result.output);
+      }
+    });
+  });
+
+  it("takes the revision from the triggering run and requires every job that runs on main", () => {
+    assert.match(
+      workflow,
+      /TRIGGER_SHA: \$\{\{ github\.event_name == 'workflow_run' && github\.event\.workflow_run\.head_sha \|\| github\.sha \}\}/
+    );
+    const verify = readFileSync(path.join(REPO_ROOT, ".github/workflows/verify.yml"), "utf8");
+    const mainJobs = verify
+      .slice(verify.indexOf("\njobs:\n"))
+      .split(/\n(?= {2}[\w-]+:\n)/)
+      .slice(1)
+      .filter((job) => !/^ {4}if: .*github\.event_name == 'pull_request'$/m.test(job))
+      .map((job) => job.match(/^ {4}name: (.+)$/m)[1]);
+    assert.deepEqual(mainJobs, PROMOTION);
+  });
 });
 
 describe("L2 scheduled advisory checks and offline read-only live probe (web-app)", () => {
