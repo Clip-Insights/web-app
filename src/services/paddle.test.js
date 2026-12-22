@@ -16,14 +16,14 @@ describe('checkout event lifecycle',()=>{
   [[], false],
   [['checkout.payment.initiated'], true],
   [['checkout.payment.initiated', 'checkout.payment.failed'], false],
- ])('reports whether closing leaves the payment unknown after %j', async (events, unknown) => {
+ ])('reports whether closing an unpaid checkout leaves the payment unknown after %j', async (events, unknown) => {
   const {openCheckout}=await import('./paddle');
   const onClose=vi.fn();
   const opening=openCheckout({environment:'sandbox',client_token:'test'},{onClose});
   document.head.querySelector('script').onload();
   await opening;
   for(const name of events) callback({name});
-  callback({name:'checkout.closed'});
+  callback({name:'checkout.closed',data:{status:'ready'}});
   expect(onClose).toHaveBeenCalledExactlyOnceWith(unknown);
  });
  it('allows another SDK load after a temporary network failure',async()=>{
@@ -47,5 +47,84 @@ describe('checkout event lifecycle',()=>{
   expect(window.Paddle.Checkout.open).toHaveBeenLastCalledWith(expect.objectContaining({
     customData: { user_id: 'u1' },
   }));
+ });
+ describe('for a leased checkout', () => {
+  // Paddle repeats our customData as `custom_data` and gives each checkout its own `che_` id.
+  const mine = (extra = {}) => ({ id: 'che_mine', custom_data: { user_id: 'u1', checkout_id: 'chk_mine' }, ...extra });
+  const other = (extra = {}) => ({ id: 'che_other', custom_data: { user_id: 'u1', checkout_id: 'chk_other' }, ...extra });
+  const open = async (checkoutId = 'chk_mine') => {
+   const { openCheckout } = await import('./paddle');
+   const handlers = { onSuccess: vi.fn(), onError: vi.fn(), onClose: vi.fn() };
+   const opening = openCheckout({ environment: 'sandbox', client_token: 'test', price_id: 'pri_1', user_id: 'u1', checkout_id: checkoutId }, handlers);
+   document.head.querySelector('script').onload?.();
+   await opening;
+   return handlers;
+  };
+
+  it.each(['draft', 'ready'])('reports nonpayment when its own checkout closes as %s', async (status) => {
+   const { onClose } = await open();
+   callback({ name: 'checkout.closed', data: mine({ status }) });
+   expect(onClose).toHaveBeenCalledExactlyOnceWith(false);
+  });
+
+  it.each([
+   ['no data', undefined],
+   ['no status', mine()],
+   ['a null status', mine({ status: null })],
+   ['an unfamiliar status', mine({ status: 'something_new' })],
+   ['status billed', mine({ status: 'billed' })],
+   ['status paid', mine({ status: 'paid' })],
+   ['status completed', mine({ status: 'completed' })],
+   ['status past_due', mine({ status: 'past_due' })],
+   ['an unpaid status that names no checkout', { status: 'ready' }],
+  ])('keeps the payment unknown when closing with %s', async (_label, data) => {
+   const { onClose } = await open();
+   callback({ name: 'checkout.closed', data });
+   expect(onClose).toHaveBeenCalledExactlyOnceWith(true);
+  });
+
+  it('keeps the payment unknown when a failed attempt is followed by a close without status', async () => {
+   const { onClose } = await open();
+   callback({ name: 'checkout.payment.initiated', data: mine() });
+   callback({ name: 'checkout.payment.failed', data: mine() });
+   callback({ name: 'checkout.closed', data: mine() });
+   expect(onClose).toHaveBeenCalledExactlyOnceWith(true);
+  });
+
+  it('recognises its own close by Paddle checkout id once an earlier event tied the two together', async () => {
+   const { onClose } = await open();
+   callback({ name: 'checkout.loaded', data: mine({ status: 'draft' }) });
+   callback({ name: 'checkout.closed', data: { id: 'che_mine', status: 'ready' } });
+   expect(onClose).toHaveBeenCalledExactlyOnceWith(false);
+  });
+
+  it('ignores every event of an unrelated checkout', async () => {
+   const { onSuccess, onError, onClose } = await open();
+   callback({ name: 'checkout.loaded', data: mine({ status: 'draft' }) });
+   callback({ name: 'checkout.payment.initiated', data: mine({ status: 'ready' }) });
+   callback({ name: 'checkout.payment.failed', data: other() });
+   callback({ name: 'checkout.closed', data: other({ status: 'ready' }) });
+   callback({ name: 'checkout.closed', data: { id: 'che_other', status: 'ready' } });
+   callback({ name: 'checkout.error', data: other() });
+   callback({ name: 'checkout.completed', data: other({ status: 'completed' }) });
+   expect(onSuccess).not.toHaveBeenCalled();
+   expect(onError).not.toHaveBeenCalled();
+   expect(onClose).not.toHaveBeenCalled();
+   callback({ name: 'checkout.closed', data: mine({ status: 'ready' }) });
+   expect(onClose).toHaveBeenCalledExactlyOnceWith(true);
+  });
+
+  it('still reports a completion that arrives after an uncertain close, once', async () => {
+   const { onSuccess, onClose } = await open();
+   callback({ name: 'checkout.closed', data: mine() });
+   callback({ name: 'checkout.closed', data: mine({ status: 'ready' }) });
+   callback({ name: 'checkout.completed' });
+   callback({ name: 'checkout.completed', data: other() });
+   expect(onSuccess).not.toHaveBeenCalled();
+   callback({ name: 'checkout.completed', data: mine({ status: 'completed' }) });
+   callback({ name: 'checkout.completed', data: mine({ status: 'completed' }) });
+   expect(onClose).toHaveBeenCalledExactlyOnceWith(true);
+   expect(onSuccess).toHaveBeenCalledTimes(1);
+  });
  });
 });

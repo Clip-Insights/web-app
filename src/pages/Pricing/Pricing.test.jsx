@@ -598,6 +598,25 @@ describe('pricing catalogue', () => {
    expect(screen.getByRole('button', { name: 'Payment pending' }).disabled).toBe(true);
   });
 
+  it('activates the plan when completion arrives after an uncertain close, without releasing', async () => {
+   fetchMyPlan.mockResolvedValue({ plan: { slug: 'free' } });
+   fetchPlans.mockResolvedValue([freePlan, plan, premiumPlan]);
+   fetchBillingCatalog.mockResolvedValue(fullCatalog);
+   createCheckout.mockResolvedValue({ price_id: 'pri_pro_m', checkout_id: 'chk_late' });
+   let handlers;
+   openCheckout.mockImplementationOnce(async (_config, received) => { handlers = received; });
+   render(<MemoryRouter><Pricing /></MemoryRouter>);
+   fireEvent.click(await screen.findByRole('button', { name: 'Upgrade to Pro' }));
+   await vi.waitFor(() => expect(openCheckout).toHaveBeenCalledTimes(1));
+   await act(async () => { await handlers.onClose(true); });
+   expect((await screen.findByRole('alert')).textContent).toMatch(/couldn’t confirm your payment/);
+   await act(async () => { handlers.onSuccess(); });
+   expect(await screen.findByText(/Payment received/)).toBeTruthy();
+   expect(screen.queryByText(/couldn’t confirm your payment/)).toBeNull();
+   expect(releaseCheckout).not.toHaveBeenCalled();
+   expect(createCheckout).toHaveBeenCalledTimes(1);
+  });
+
   it('never releases checkout_id when checkout completes', async () => {
    fetchMyPlan.mockResolvedValue({ plan: { slug: 'free' } });
    fetchPlans.mockResolvedValue([freePlan, plan, premiumPlan]);

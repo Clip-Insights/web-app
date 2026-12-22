@@ -45,10 +45,39 @@ export const loadPaddle = (environment, clientToken) => {
   return paddlePromise;
 };
 
+// The only transaction statuses that prove a closed checkout was not paid. A missing or
+// unfamiliar status proves nothing, so the payment stays unknown.
+const UNPAID_STATUSES = new Set(['draft', 'ready']);
+
+// Says whether an event belongs to this checkout: true, false, or null when the event
+// does not name one. Paddle repeats our customData as `custom_data`, and the first event
+// that matches it also tells us Paddle's own checkout id.
+const checkoutMatcher = (checkoutId) => {
+  let paddleId = null;
+  return (data) => {
+    const named = data?.custom_data?.checkout_id;
+    if (named) {
+      if (named !== checkoutId) return false;
+      paddleId ??= data.id ?? null;
+      return true;
+    }
+    return paddleId && data?.id ? data.id === paddleId : null;
+  };
+};
+
+// onClose and onError receive `paymentUnknown`. It is false on close only when Paddle says
+// this checkout was not paid. A completion can still follow an uncertain close, so
+// onSuccess may run after either of them.
 export const openCheckout = async (config, { onSuccess, onError, onClose } = {}) => {
   const paddle = await loadPaddle(config.environment, config.client_token);
+  const belongs = checkoutMatcher(config.checkout_id);
   let paymentUnconfirmed = false;
+  let ended = false;
   const unsubscribe = onPaddleEvent(event => {
+    const match = belongs(event?.data);
+    // Once this checkout has ended, an event has to name it to count.
+    if (match === false || (ended && (match !== true || event.name !== 'checkout.completed'))) return;
+    const status = event?.data?.status;
     switch (event?.name) {
       case 'checkout.payment.initiated':
         paymentUnconfirmed = true;
@@ -61,15 +90,18 @@ export const openCheckout = async (config, { onSuccess, onError, onClose } = {})
         unsubscribe();
         onSuccess?.(event);
         break;
-      case 'checkout.closed':
-      case 'checkout.error': {
-        unsubscribe();
-        const status = event.data?.status;
-        const paymentUnknown = paymentUnconfirmed || status === 'paid' || status === 'completed';
-        if (event.name === 'checkout.closed') onClose?.(paymentUnknown);
-        else onError?.(paymentUnknown);
+      case 'checkout.closed': {
+        // Without a checkout_id there is no reservation to match or release.
+        const unpaid = !paymentUnconfirmed && UNPAID_STATUSES.has(status) && (match || !config.checkout_id);
+        ended = true;
+        if (unpaid) unsubscribe();
+        onClose?.(!unpaid);
         break;
       }
+      case 'checkout.error':
+        ended = true;
+        onError?.(paymentUnconfirmed || status === 'paid' || status === 'completed');
+        break;
     }
   });
   try {

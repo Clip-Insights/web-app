@@ -471,11 +471,16 @@ function PlansAndBilling() {
       checkoutId = typeof config?.checkout_id === 'string' && config.checkout_id ? config.checkout_id : null;
       await openCheckout(config, {
         onSuccess: () => {
-          if (settled) return;
-          settled = true;
           activation.begin(plan.slug);
+          // Paddle can confirm the payment after a close or error that left it unknown.
+          if (settled) {
+            setCheckoutFailure(null);
+            return;
+          }
+          settled = true;
           finish();
         },
+        // Releasing the reservation allows another purchase, so it needs proof of nonpayment.
         onClose: async (paymentUnknown) => {
           if (settled) return;
           settled = true;
