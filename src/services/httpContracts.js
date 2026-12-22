@@ -9,6 +9,9 @@ import { isUtcIsoTimestamp } from '../lib/timestamp';
  * The dashboard accepts older login replies without the informational message.
  * @typedef {HttpContractComponents['schemas']['LoginResponse']} BackendLogin
  * @typedef {Pick<BackendLogin, 'token'> & Partial<Pick<BackendLogin, 'msg'>>} LoginResponse
+ * @typedef {HttpContractComponents['schemas']['RefreshedToken']} RefreshedToken
+ * The storage meter reads two of the sizes; the others may change freely.
+ * @typedef {Pick<HttpContractComponents['schemas']['StorageInfoResponse'], 'allowed_space' | 'used_space'>} StorageInfo
  * @typedef {HttpContractComponents['schemas']['UserProfile']} UserProfile
  * @typedef {HttpContractComponents['schemas']['Plan']} Plan
  * @typedef {HttpContractComponents['schemas']['UsageCounter']} UsageCounter
@@ -68,7 +71,7 @@ function isNonNegativeSafeInteger(value) {
 }
 
 /**
- * Validates POST /api/account/login/ success payloads.
+ * Validates POST /api/account/login/ and /api/account/google-login/ success payloads.
  * Accepts additive top-level and `token` fields; rejects missing or non-string tokens.
  * @param {unknown} value
  * @returns {LoginResponse}
@@ -85,6 +88,35 @@ export function parseLoginResponse(value) {
     throw new Error('Invalid login response');
   }
   return /** @type {LoginResponse} */ (value);
+}
+
+/**
+ * Validates POST /api/account/refresh-token/ success payloads.
+ * @param {unknown} value
+ * @returns {RefreshedToken}
+ */
+export function parseRefreshedToken(value) {
+  if (!isRecord(value) || !isNonEmptyString(value.access)) {
+    throw new Error('The session could not be refreshed. Please try again.');
+  }
+  return /** @type {RefreshedToken} */ (value);
+}
+
+/**
+ * Validates GET /api/userspace/storage-info/ payloads (sizes in bytes).
+ * @param {unknown} value
+ * @returns {StorageInfo}
+ */
+export function parseStorageInfo(value) {
+  if (
+    !isRecord(value) ||
+    value.message !== 'success' ||
+    !isNonNegativeFiniteNumber(value.allowed_space) ||
+    !isNonNegativeFiniteNumber(value.used_space)
+  ) {
+    throw new Error('Storage unavailable');
+  }
+  return /** @type {StorageInfo} */ (/** @type {unknown} */ (value));
 }
 
 /**

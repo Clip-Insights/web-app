@@ -138,9 +138,7 @@ export function AuthProvider({ children }) {
           clearSession(true);
           return null;
         }
-        const response = await refreshSession(refreshToken);
-        const { access } = response.data;
-        if (!access) throw new Error('The session could not be refreshed. Please try again.');
+        const access = await refreshSession(refreshToken);
         // Signed out (or in again) while the request was out: don't use or keep it.
         if (generation !== sessionGeneration.current) return null;
         accessTokenRef.current = access;
