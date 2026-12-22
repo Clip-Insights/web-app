@@ -1,11 +1,12 @@
 {
   "repository": "Clip-Insights/backend",
-  "revision": "23e18955d77e04a908c01a35e42a28f78f57f4f0",
+  "revision": "56722a7b07dd2e4ecb71379490c7ccf51536a15b",
   "sha256": {
     "email_login.json": "67a067f387971c22c96ce2de6888e7a9828d8e40d3f2d2a621ecfbede84ba595",
     "profile.json": "4c67d041808f74032cdd6996d8d104fbacaabd815661bc8829905709ab6bdf13",
     "my_plan_and_quota.json": "8b24df271319481271d8020f18952dd1734efb276230b8d237492e9aec06bcc3",
     "public_catalog.json": "ce4ce3cff1b5f2c6081693334c2ab58f71d79eda7dd1fef37276d47c65efe750",
-    "openapi.json": "cdda1439abfecb8b65ea793e6fdd4350b8158291f6db1d18388c7f72d826835e"
+    "billing.json": "5334dd7c887e587ce34633e35279f082fe41e02d7de5e6337bffe6f82821a711",
+    "openapi.json": "c8e154bc29556c193f6276beb4f2dcbdc50de79ee28bfddabda149254f284d97"
   }
 }

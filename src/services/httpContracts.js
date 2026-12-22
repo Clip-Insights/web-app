@@ -15,6 +15,9 @@ import { isUtcIsoTimestamp } from '../lib/timestamp';
  * @typedef {HttpContractComponents['schemas']['Usage']} Usage
  * @typedef {HttpContractComponents['schemas']['MyPlanResponse']} MyPlanResponse
  * @typedef {HttpContractComponents['schemas']['CatalogEntry']} CatalogEntry
+ * @typedef {HttpContractComponents['schemas']['SubscriptionResponse']} SubscriptionResponse
+ * @typedef {NonNullable<HttpContractComponents['schemas']['SubscriptionState']>} Subscription
+ * @typedef {HttpContractComponents['schemas']['CheckoutConfigResponse']} CheckoutConfig
  */
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -256,4 +259,50 @@ export function parseBillingCatalogResponse(value) {
     throw new Error('Invalid billing catalog response');
   }
   return catalog;
+}
+
+/**
+ * Validates GET /api/billing/subscription/ payloads.
+ * `subscription` is null, never missing, for a user who never subscribed.
+ * @param {unknown} value
+ * @returns {SubscriptionResponse}
+ */
+export function parseSubscriptionResponse(value) {
+  if (!isRecord(value) || typeof value.checkout_pending !== 'boolean') {
+    throw new Error('Invalid subscription response');
+  }
+  const { subscription } = value;
+  if (subscription !== null && (
+    !isRecord(subscription) ||
+    typeof subscription.plan_slug !== 'string' ||
+    !SLUG_RE.test(subscription.plan_slug) ||
+    !isNonEmptyString(subscription.status) ||
+    (subscription.billing_cycle !== 'monthly' && subscription.billing_cycle !== 'annual') ||
+    (subscription.current_period_end !== null && !isUtcIsoTimestamp(subscription.current_period_end)) ||
+    typeof subscription.cancel_at_period_end !== 'boolean'
+  )) {
+    throw new Error('Invalid subscription response');
+  }
+  return /** @type {SubscriptionResponse} */ (value);
+}
+
+/**
+ * Validates POST /api/billing/checkout/ success payloads. Paddle needs every field:
+ * without `user_id` the webhook cannot match the payment to the account.
+ * @param {unknown} value
+ * @returns {CheckoutConfig}
+ */
+export function parseCheckoutConfig(value) {
+  if (
+    !isRecord(value) ||
+    typeof value.checkout_id !== 'string' || !UUID_RE.test(value.checkout_id) ||
+    typeof value.user_id !== 'string' || !UUID_RE.test(value.user_id) ||
+    !isNonEmptyString(value.environment) ||
+    typeof value.client_token !== 'string' ||
+    !isNonEmptyString(value.price_id) ||
+    !isNonEmptyString(value.email)
+  ) {
+    throw new Error('Invalid checkout response');
+  }
+  return /** @type {CheckoutConfig} */ (value);
 }

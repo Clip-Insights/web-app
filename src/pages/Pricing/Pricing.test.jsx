@@ -4,6 +4,7 @@ import { render as rtlRender, screen, fireEvent, act, within } from '@testing-li
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import Pricing from './Pricing';
 import { fetchPlans, fetchMyPlan } from '../../services/planService';
+import billingContract from '../../../contracts/http/billing.json';
 import { cancelSubscription, createCheckout, fetchBillingCatalog, fetchSubscription, releaseCheckout } from '../../services/billingService';
 import { openCheckout } from '../../services/paddle';
 vi.mock('../../context/useAuth', () => ({useAuth: () => auth}));
@@ -14,6 +15,7 @@ vi.mock('../../context/useAccountUsage', () => ({useAccountUsage: () => account}
 const render = ui => rtlRender(<>{ui}<Toaster /></>);
 const auth = {isAuthenticated:false,authRequest:vi.fn()};
 vi.mock('../../services/planService', () => ({fetchPlans:vi.fn(),fetchMyPlan:vi.fn(),formatStorage:value=>`${value} MB`}));
+const checkoutRefusals = billingContract.operations.find(operation => operation.id === 'billing_checkout').error;
 vi.mock('../../services/billingService', () => ({fetchBillingCatalog:vi.fn(),fetchSubscription:vi.fn(),createCheckout:vi.fn(),cancelSubscription:vi.fn(),releaseCheckout:vi.fn()}));
 vi.mock('../../services/paddle', () => ({ openCheckout: vi.fn(), isPaddleLoadError: error => error?.code === 'PADDLE_LOAD_FAILED' }));
 const freePlan = {slug:'free',name:'Free',description:'Essential study tools.',monthly_price_usd:0,daily_summaries:5,daily_chat_messages:20,transcript_token_budget:8000,storage_limit_mb:100,max_file_size_mb:10,max_note_chars:2000,max_notes_per_video:50,max_screenshots_per_video:20};
@@ -498,11 +500,11 @@ describe('pricing catalogue', () => {
     });
    createCheckout.mockRejectedValue({
     message: 'Request failed with status code 409',
-    response: { status: 409, data: { code: 'subscription_active', error: 'You already have an active Pro subscription.' } },
+    response: { status: 409, data: checkoutRefusals.subscription_active.body },
    });
    render(<MemoryRouter><Pricing /></MemoryRouter>);
    fireEvent.click(await screen.findByRole('button', { name: 'Upgrade to Premium' }));
-   expect((await screen.findByRole('alert')).textContent).toContain('You already have an active Pro subscription.');
+   expect((await screen.findByRole('alert')).textContent).toContain(checkoutRefusals.subscription_active.body.error);
    await vi.waitFor(() => expect(fetchSubscription).toHaveBeenCalledTimes(2));
    expect(account.refresh).toHaveBeenCalledTimes(1);
    expect(openCheckout).not.toHaveBeenCalled();
@@ -531,11 +533,11 @@ describe('pricing catalogue', () => {
     });
    createCheckout.mockRejectedValue({
     message: 'Request failed with status code 409',
-    response: { status: 409, data: { code: 'checkout_pending', error: 'A checkout is already in progress for your account.' } },
+    response: { status: 409, data: checkoutRefusals.checkout_pending.body },
    });
    render(<MemoryRouter><Pricing /></MemoryRouter>);
    fireEvent.click(await screen.findByRole('button', { name: 'Upgrade to Pro' }));
-   expect((await screen.findByRole('alert')).textContent).toContain('A checkout is already in progress for your account.');
+   expect((await screen.findByRole('alert')).textContent).toContain(checkoutRefusals.checkout_pending.body.error);
    await vi.waitFor(() => expect(fetchSubscription).toHaveBeenCalledTimes(2));
    expect(account.refresh).toHaveBeenCalledTimes(1);
    expect(openCheckout).not.toHaveBeenCalled();

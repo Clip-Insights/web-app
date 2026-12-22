@@ -152,7 +152,54 @@
         "operationId": "videos_summary_create",
         "responses": {
           "200": {
-            "description": "No response body"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SummaryResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlainFieldErrors"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailError"
+                }
+              }
+            },
+            "description": ""
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LimitExceeded"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SummaryInternalError"
+                }
+              }
+            },
+            "description": ""
           }
         },
         "security": [
@@ -214,6 +261,305 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/BillingCatalogResponse"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "billing"
+        ]
+      }
+    },
+    "/api/billing/subscription/": {
+      "get": {
+        "description": "The signed-in user's Paddle subscription state (plan/usage: /api/plans/me/).",
+        "operationId": "billing_subscription_retrieve",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          }
+        ],
+        "tags": [
+          "billing"
+        ]
+      }
+    },
+    "/api/billing/checkout/": {
+      "post": {
+        "description": "Everything Paddle.js needs to open the overlay checkout for a plan.\n\nNo server-side transaction is created: the browser opens the checkout with\na price id, and the webhook brings the resulting subscription back to us\n(with our user id in custom_data).",
+        "operationId": "billing_checkout_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckoutInputRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckoutInputRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckoutInputRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckoutConfigResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlainBadRequest"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailError"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckoutConflict"
+                }
+              }
+            },
+            "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          }
+        ],
+        "tags": [
+          "billing"
+        ]
+      }
+    },
+    "/api/billing/checkout/release/": {
+      "post": {
+        "operationId": "billing_checkout_release_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReleaseCheckoutInputRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/ReleaseCheckoutInputRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/ReleaseCheckoutInputRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No response body"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlainBadRequest"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          }
+        ],
+        "tags": [
+          "billing"
+        ]
+      }
+    },
+    "/api/billing/cancel/": {
+      "post": {
+        "description": "Schedule cancellation at period end (the webhook records the change).",
+        "operationId": "billing_cancel_create",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Msg"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailError"
+                }
+              }
+            },
+            "description": ""
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          }
+        ],
+        "tags": [
+          "billing"
+        ]
+      }
+    },
+    "/api/billing/webhook/": {
+      "post": {
+        "description": "Receives Paddle notifications. Signature-verified, so AllowAny is safe.",
+        "operationId": "billing_webhook_create",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Paddle-Signature",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": {},
+                "type": "object"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "additionalProperties": {},
+                "type": "object"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "additionalProperties": {},
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookAccepted"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
                 }
               }
             },
@@ -560,6 +906,111 @@
         ],
         "type": "object"
       },
+      "SummaryResponse": {
+        "properties": {
+          "keypoints": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "message": {
+            "type": "string"
+          },
+          "slice_time": {
+            "type": "integer"
+          },
+          "success": {
+            "type": "boolean"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "youtube_url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "keypoints",
+          "message",
+          "slice_time",
+          "success",
+          "summary",
+          "youtube_url"
+        ],
+        "type": "object"
+      },
+      "PlainFieldErrors": {
+        "additionalProperties": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "type": "object"
+      },
+      "LimitExceeded": {
+        "description": "Structured 429 body from plans.services.LimitExceeded and plans.throttling.RateLimited.\n\n`resets_at` is omitted (never null) when waiting does not help (zero plan limit,\nstorage full, max file size, or cloud sync unavailable).",
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/LimitExceededCodeEnum"
+          },
+          "cta": {
+            "$ref": "#/components/schemas/CtaEnum"
+          },
+          "message": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "resets_at": {
+            "description": "UTC ISO-8601 (`+00:00`) moment the next allowance returns or the throttle expires; omitted when waiting does not help.",
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "cta",
+          "message",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "LimitExceededCodeEnum": {
+        "description": "* `limit_exceeded` - limit_exceeded",
+        "enum": [
+          "limit_exceeded"
+        ],
+        "type": "string"
+      },
+      "CtaEnum": {
+        "description": "* `upgrade` - upgrade\n* `wait` - wait",
+        "enum": [
+          "upgrade",
+          "wait"
+        ],
+        "type": "string"
+      },
+      "SummaryInternalError": {
+        "description": "500 response from SummaryView: `generate_summary` errors include `success` and\n`message`, while uncaught view exceptions return only `error`.",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "type": "object"
+      },
       "PlanListResponse": {
         "properties": {
           "plans": {
@@ -617,6 +1068,212 @@
           "paddle_price_id_annual",
           "paddle_price_id_monthly",
           "plan_slug"
+        ],
+        "type": "object"
+      },
+      "SubscriptionResponse": {
+        "properties": {
+          "checkout_pending": {
+            "description": "A checkout was started and has not finished or expired.",
+            "type": "boolean"
+          },
+          "subscription": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SubscriptionState"
+              }
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "checkout_pending",
+          "subscription"
+        ],
+        "type": "object"
+      },
+      "SubscriptionState": {
+        "nullable": true,
+        "properties": {
+          "billing_cycle": {
+            "$ref": "#/components/schemas/BillingCycleEnum"
+          },
+          "cancel_at_period_end": {
+            "type": "boolean"
+          },
+          "current_period_end": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "plan_slug": {
+            "pattern": "^[-a-zA-Z0-9_]+$",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SubscriptionStateStatusEnum"
+          }
+        },
+        "required": [
+          "billing_cycle",
+          "cancel_at_period_end",
+          "current_period_end",
+          "plan_slug",
+          "status"
+        ],
+        "type": "object"
+      },
+      "BillingCycleEnum": {
+        "description": "* `monthly` - monthly\n* `annual` - annual",
+        "enum": [
+          "monthly",
+          "annual"
+        ],
+        "type": "string"
+      },
+      "SubscriptionStateStatusEnum": {
+        "description": "* `active` - active\n* `trialing` - trialing\n* `past_due` - past_due\n* `paused` - paused\n* `canceled` - canceled",
+        "enum": [
+          "active",
+          "trialing",
+          "past_due",
+          "paused",
+          "canceled"
+        ],
+        "type": "string"
+      },
+      "CheckoutInputRequest": {
+        "properties": {
+          "billing_cycle": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BillingCycleEnum"
+              }
+            ],
+            "default": "monthly"
+          },
+          "plan_code": {
+            "minLength": 1,
+            "pattern": "^[-a-zA-Z0-9_]+$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "plan_code"
+        ],
+        "type": "object"
+      },
+      "CheckoutConfigResponse": {
+        "properties": {
+          "checkout_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "client_token": {
+            "type": "string"
+          },
+          "email": {
+            "format": "email",
+            "type": "string"
+          },
+          "environment": {
+            "type": "string"
+          },
+          "price_id": {
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "checkout_id",
+          "client_token",
+          "email",
+          "environment",
+          "price_id",
+          "user_id"
+        ],
+        "type": "object"
+      },
+      "PlainBadRequest": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/PlainFieldErrors"
+          },
+          {
+            "$ref": "#/components/schemas/DetailError"
+          }
+        ]
+      },
+      "CheckoutConflict": {
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/CheckoutConflictCodeEnum"
+          },
+          "error": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "error"
+        ],
+        "type": "object"
+      },
+      "CheckoutConflictCodeEnum": {
+        "description": "* `subscription_active` - subscription_active\n* `checkout_pending` - checkout_pending",
+        "enum": [
+          "subscription_active",
+          "checkout_pending"
+        ],
+        "type": "string"
+      },
+      "ErrorMessage": {
+        "description": "Plain error envelope used by hand-built views: {\"error\": \"...\"}.",
+        "properties": {
+          "error": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "type": "object"
+      },
+      "ReleaseCheckoutInputRequest": {
+        "properties": {
+          "checkout_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "checkout_id"
+        ],
+        "type": "object"
+      },
+      "Msg": {
+        "description": "Plain confirmation used by account and billing views: {\"msg\": \"...\"}.",
+        "properties": {
+          "msg": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "msg"
+        ],
+        "type": "object"
+      },
+      "WebhookAccepted": {
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok"
         ],
         "type": "object"
       }

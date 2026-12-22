@@ -5,6 +5,7 @@ import emailLoginContract from '../../contracts/http/email_login.json';
 import profileContract from '../../contracts/http/profile.json';
 import myPlanContract from '../../contracts/http/my_plan_and_quota.json';
 import publicCatalogContract from '../../contracts/http/public_catalog.json';
+import billingContract from '../../contracts/http/billing.json';
 import { signIn } from './authService';
 import { fetchProfile, updateProfileName } from './accountService';
 import { fetchMyPlan, fetchPlans, formatResetTime } from './planService';
@@ -39,6 +40,7 @@ const jsonResponse = (body, status = 200) =>
 const emailLoginOp = operationById(emailLoginContract, 'email_login');
 const profileOp = operationById(profileContract, 'profile_get');
 const plansMeOp = operationById(myPlanContract, 'plans_me');
+const subscriptionOp = operationById(billingContract, 'billing_subscription');
 const plansListOp = operationById(publicCatalogContract, 'plans_list');
 const billingCatalogOp = operationById(publicCatalogContract, 'billing_catalog');
 
@@ -437,7 +439,7 @@ describe('public_catalog HTTP contracts (GET /api/plans/ and GET /api/billing/ca
     const authRequest = vi.fn(async (config) => {
       if (config.url.includes('plans/me/')) return { data: plansMeOp.success.body };
       if (config.url.includes('storage-info')) return { data: { allowed_space: 100 * 1024 * 1024, used_space: 0 } };
-      if (config.url.includes('billing/subscription/')) return { data: { subscription: null } };
+      if (config.url.includes('billing/subscription/')) return { data: subscriptionOp.null.body };
       throw new Error(`Unexpected authRequest ${config.url}`);
     });
 

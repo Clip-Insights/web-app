@@ -1,26 +1,13 @@
 import { getApiUrl } from './apiService';
-import { parseBillingCatalogResponse } from './httpContracts';
+import { parseBillingCatalogResponse, parseCheckoutConfig, parseSubscriptionResponse } from './httpContracts';
 
 /**
  * @typedef {import('./apiService').AuthRequest} AuthRequest
  * @typedef {'monthly' | 'annual'} BillingCycle
  * @typedef {import('./httpContracts').CatalogEntry} CatalogEntry
- * @typedef {{
- *   plan_slug: string,
- *   status: string,
- *   billing_cycle: BillingCycle,
- *   current_period_end: string | null,
- *   cancel_at_period_end: boolean
- * }} Subscription
- * @typedef {{
- *   environment: string,
- *   client_token: string,
- *   price_id: string,
- *   email: string,
- *   user_id: string,
- *   checkout_id?: string
- * }} Checkout
- * @typedef {{ msg: string }} CancelSubscriptionResponse
+ * @typedef {import('./httpContracts').Subscription} Subscription
+ * @typedef {import('./httpContracts').CheckoutConfig} Checkout
+ * @typedef {{ msg: string | undefined }} CancelSubscriptionResponse
  */
 
 /**
@@ -49,8 +36,9 @@ export async function fetchBillingCatalog() {
  */
 export async function fetchSubscription(authRequest, onCheckoutStatus) {
   const response = await authRequest({ method: 'get', url: getApiUrl('billing/subscription/') });
-  if (typeof response.data.checkout_pending === 'boolean') onCheckoutStatus?.(response.data.checkout_pending);
-  return response.data.subscription;
+  const { checkout_pending: pending, subscription } = parseSubscriptionResponse(response.data);
+  onCheckoutStatus?.(pending);
+  return subscription;
 }
 
 /**
@@ -66,7 +54,17 @@ export async function createCheckout(authRequest, planSlug, billingCycle) {
     url: getApiUrl('billing/checkout/'),
     data: { plan_code: planSlug, billing_cycle: billingCycle },
   });
-  return response.data;
+  try {
+    return parseCheckoutConfig(response.data);
+  } catch (error) {
+    // The backend has already reserved the checkout. Nothing opened, so release it, or
+    // the user cannot try again until it expires.
+    const checkoutId = response.data?.checkout_id;
+    if (typeof checkoutId === 'string' && checkoutId) {
+      await releaseCheckout(authRequest, checkoutId).catch(() => {});
+    }
+    throw error;
+  }
 }
 
 /**
@@ -86,11 +84,13 @@ export async function releaseCheckout(authRequest, checkoutId) {
 }
 
 /**
- * Schedule cancellation at the end of the current billing period.
+ * Schedule cancellation at the end of the current billing period. A 2xx means it is
+ * scheduled, so an unusable message is dropped instead of reported as a failure.
  * @param {AuthRequest} authRequest
  * @returns {Promise<CancelSubscriptionResponse>}
  */
 export async function cancelSubscription(authRequest) {
   const response = await authRequest({ method: 'post', url: getApiUrl('billing/cancel/') });
-  return response.data;
+  const msg = response.data?.msg;
+  return { msg: typeof msg === 'string' ? msg : undefined };
 }
