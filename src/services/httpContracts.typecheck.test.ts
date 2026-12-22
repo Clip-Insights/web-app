@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { components } from '../../contracts/http/schema';
 import type { fetchProfile, updateProfileName } from './accountService';
 import type { signIn } from './authService';
-import type { fetchBillingCatalog } from './billingService';
+import type { createCheckout, fetchBillingCatalog, fetchSubscription } from './billingService';
 import type { fetchMyPlan, fetchPlans } from './planService';
 
 type AssertEqual<Actual, Expected> =
@@ -16,6 +16,8 @@ type LoginReturn = Awaited<ReturnType<typeof signIn>>;
 type PlansReturn = Awaited<ReturnType<typeof fetchPlans>>;
 type MyPlanReturn = Awaited<ReturnType<typeof fetchMyPlan>>;
 type CatalogReturn = Awaited<ReturnType<typeof fetchBillingCatalog>>;
+type SubscriptionReturn = Awaited<ReturnType<typeof fetchSubscription>>;
+type CheckoutReturn = Awaited<ReturnType<typeof createCheckout>>;
 
 const checks: {
   profile: AssertEqual<ProfileReturn, Schemas['UserProfile']>;
@@ -27,6 +29,8 @@ const checks: {
   planPriceIsNumber: AssertEqual<PlansReturn[number]['monthly_price_usd'], number>;
   myPlan: AssertEqual<MyPlanReturn, Schemas['MyPlanResponse']>;
   catalog: AssertEqual<CatalogReturn, Schemas['CatalogEntry'][]>;
+  subscription: AssertEqual<SubscriptionReturn, Schemas['SubscriptionState']>;
+  checkout: AssertEqual<CheckoutReturn, Schemas['CheckoutConfigResponse']>;
 } = {
   profile: true,
   updateProfile: true,
@@ -37,6 +41,8 @@ const checks: {
   planPriceIsNumber: true,
   myPlan: true,
   catalog: true,
+  subscription: true,
+  checkout: true,
 };
 
 // Negative compile-time guards: numeric profile IDs and string prices must not typecheck.

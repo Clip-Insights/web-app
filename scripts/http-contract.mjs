@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import openapiTS, { astToString } from "openapi-typescript";
 
-const fixtures = ["email_login", "profile", "my_plan_and_quota", "public_catalog"];
+const fixtures = ["email_login", "profile", "my_plan_and_quota", "public_catalog", "billing"];
 const repository = "Clip-Insights/backend";
 const [checkout, revision, ...extra] = process.argv.slice(2);
 if (process.argv.length > 2 && (!checkout || !/^[a-f0-9]{40}$/.test(revision ?? "") || extra.length)) {

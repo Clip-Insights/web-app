@@ -118,6 +118,96 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/billing/subscription/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The signed-in user's Paddle subscription state (plan/usage: /api/plans/me/). */
+        get: operations["billing_subscription_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/billing/checkout/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Everything Paddle.js needs to open the overlay checkout for a plan.
+         *
+         *     No server-side transaction is created: the browser opens the checkout with
+         *     a price id, and the webhook brings the resulting subscription back to us
+         *     (with our user id in custom_data).
+         */
+        post: operations["billing_checkout_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/billing/checkout/release/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["billing_checkout_release_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/billing/cancel/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Schedule cancellation at period end (the webhook records the change). */
+        post: operations["billing_cancel_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/billing/webhook/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Receives Paddle notifications. Signature-verified, so AllowAny is safe. */
+        post: operations["billing_webhook_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -226,6 +316,54 @@ export interface components {
         DetailError: {
             detail: string;
         };
+        SummaryResponse: {
+            keypoints: string[];
+            message: string;
+            slice_time: number;
+            success: boolean;
+            summary: string;
+            youtube_url: string;
+        };
+        PlainFieldErrors: {
+            [key: string]: string[];
+        };
+        /**
+         * @description Structured 429 body from plans.services.LimitExceeded and plans.throttling.RateLimited.
+         *
+         *     `resets_at` is omitted (never null) when waiting does not help (zero plan limit,
+         *     storage full, max file size, or cloud sync unavailable).
+         */
+        LimitExceeded: {
+            code: components["schemas"]["LimitExceededCodeEnum"];
+            cta: components["schemas"]["CtaEnum"];
+            message: string;
+            reason: string;
+            /**
+             * Format: date-time
+             * @description UTC ISO-8601 (`+00:00`) moment the next allowance returns or the throttle expires; omitted when waiting does not help.
+             */
+            resets_at?: string;
+        };
+        /**
+         * @description * `limit_exceeded` - limit_exceeded
+         * @enum {string}
+         */
+        LimitExceededCodeEnum: "limit_exceeded";
+        /**
+         * @description * `upgrade` - upgrade
+         *     * `wait` - wait
+         * @enum {string}
+         */
+        CtaEnum: "upgrade" | "wait";
+        /**
+         * @description 500 response from SummaryView: `generate_summary` errors include `success` and
+         *     `message`, while uncaught view exceptions return only `error`.
+         */
+        SummaryInternalError: {
+            error: string;
+            message?: string;
+            success?: boolean;
+        };
         PlanListResponse: {
             plans: components["schemas"]["Plan"][];
         };
@@ -242,6 +380,76 @@ export interface components {
             /** @description Empty until the plan is synced to Paddle; checkout is then unavailable. */
             paddle_price_id_monthly: string;
             plan_slug: string;
+        };
+        SubscriptionResponse: {
+            /** @description A checkout was started and has not finished or expired. */
+            checkout_pending: boolean;
+            subscription: components["schemas"]["SubscriptionState"] | null;
+        };
+        SubscriptionState: {
+            billing_cycle: components["schemas"]["BillingCycleEnum"];
+            cancel_at_period_end: boolean;
+            /** Format: date-time */
+            current_period_end: string | null;
+            plan_slug: string;
+            status: components["schemas"]["SubscriptionStateStatusEnum"];
+        } | null;
+        /**
+         * @description * `monthly` - monthly
+         *     * `annual` - annual
+         * @enum {string}
+         */
+        BillingCycleEnum: "monthly" | "annual";
+        /**
+         * @description * `active` - active
+         *     * `trialing` - trialing
+         *     * `past_due` - past_due
+         *     * `paused` - paused
+         *     * `canceled` - canceled
+         * @enum {string}
+         */
+        SubscriptionStateStatusEnum: "active" | "trialing" | "past_due" | "paused" | "canceled";
+        CheckoutInputRequest: {
+            /** @default monthly */
+            billing_cycle: components["schemas"]["BillingCycleEnum"];
+            plan_code: string;
+        };
+        CheckoutConfigResponse: {
+            /** Format: uuid */
+            checkout_id: string;
+            client_token: string;
+            /** Format: email */
+            email: string;
+            environment: string;
+            price_id: string;
+            /** Format: uuid */
+            user_id: string;
+        };
+        PlainBadRequest: components["schemas"]["PlainFieldErrors"] | components["schemas"]["DetailError"];
+        CheckoutConflict: {
+            code: components["schemas"]["CheckoutConflictCodeEnum"];
+            error: string;
+        };
+        /**
+         * @description * `subscription_active` - subscription_active
+         *     * `checkout_pending` - checkout_pending
+         * @enum {string}
+         */
+        CheckoutConflictCodeEnum: "subscription_active" | "checkout_pending";
+        /** @description Plain error envelope used by hand-built views: {"error": "..."}. */
+        ErrorMessage: {
+            error: string;
+        };
+        ReleaseCheckoutInputRequest: {
+            /** Format: uuid */
+            checkout_id: string;
+        };
+        /** @description Plain confirmation used by account and billing views: {"msg": "..."}. */
+        Msg: {
+            msg: string;
+        };
+        WebhookAccepted: {
+            ok: boolean;
         };
     };
     responses: never;
@@ -364,12 +572,45 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description No response body */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["SummaryResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlainFieldErrors"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LimitExceeded"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SummaryInternalError"];
+                };
             };
         };
     };
@@ -425,6 +666,214 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BillingCatalogResponse"];
+                };
+            };
+        };
+    };
+    billing_subscription_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubscriptionResponse"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailError"];
+                };
+            };
+        };
+    };
+    billing_checkout_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckoutInputRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["CheckoutInputRequest"];
+                "multipart/form-data": components["schemas"]["CheckoutInputRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckoutConfigResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlainBadRequest"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckoutConflict"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorMessage"];
+                };
+            };
+        };
+    };
+    billing_checkout_release_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReleaseCheckoutInputRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ReleaseCheckoutInputRequest"];
+                "multipart/form-data": components["schemas"]["ReleaseCheckoutInputRequest"];
+            };
+        };
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlainBadRequest"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailError"];
+                };
+            };
+        };
+    };
+    billing_cancel_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Msg"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorMessage"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailError"];
+                };
+            };
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorMessage"];
+                };
+            };
+        };
+    };
+    billing_webhook_create: {
+        parameters: {
+            query?: never;
+            header: {
+                "Paddle-Signature": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+                "application/x-www-form-urlencoded": {
+                    [key: string]: unknown;
+                };
+                "multipart/form-data": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookAccepted"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorMessage"];
                 };
             };
         };
