@@ -16,6 +16,7 @@ describe('checkout event lifecycle',()=>{
   [[], false],
   [['checkout.payment.initiated'], true],
   [['checkout.payment.initiated', 'checkout.payment.failed'], false],
+  [['checkout.payment.initiated', 'checkout.payment.dismissed'], false],
  ])('reports whether closing an unpaid checkout leaves the payment unknown after %j', async (events, unknown) => {
   const {openCheckout}=await import('./paddle');
   const onClose=vi.fn();
@@ -125,6 +126,77 @@ describe('checkout event lifecycle',()=>{
    callback({ name: 'checkout.completed', data: mine({ status: 'completed' }) });
    expect(onClose).toHaveBeenCalledExactlyOnceWith(true);
    expect(onSuccess).toHaveBeenCalledTimes(1);
+  });
+
+  describe.each(['checkout.payment.failed', 'checkout.payment.dismissed'])('when %s follows its own payment', (name) => {
+   it.each([
+    ['no data', undefined],
+    ['data naming no checkout', { status: 'ready' }],
+    ['a Paddle id that contradicts its checkout_id', mine({ id: 'che_second' })],
+   ])('stays locked after %s and still reports the late completion', async (_label, data) => {
+    const { onSuccess, onClose } = await open();
+    callback({ name: 'checkout.payment.initiated', data: mine() });
+    callback({ name, data });
+    callback({ name: 'checkout.closed', data: mine({ status: 'ready' }) });
+    expect(onClose).toHaveBeenCalledExactlyOnceWith(true);
+    callback({ name: 'checkout.completed', data: mine({ status: 'completed' }) });
+    expect(onSuccess).toHaveBeenCalledTimes(1);
+   });
+
+   it('unlocks when it carries only the bound Paddle id', async () => {
+    const { onClose } = await open();
+    callback({ name: 'checkout.payment.initiated', data: mine() });
+    callback({ name, data: { id: 'che_mine' } });
+    callback({ name: 'checkout.closed', data: { id: 'che_mine', status: 'ready' } });
+    expect(onClose).toHaveBeenCalledExactlyOnceWith(false);
+   });
+  });
+
+  it('does not report success for a completion that names no checkout', async () => {
+   const { onSuccess } = await open();
+   callback({ name: 'checkout.completed' });
+   callback({ name: 'checkout.completed', data: { status: 'completed' } });
+   callback({ name: 'checkout.completed', data: { id: 'che_unbound', status: 'completed' } });
+   expect(onSuccess).not.toHaveBeenCalled();
+   callback({ name: 'checkout.completed', data: mine({ status: 'completed' }) });
+   expect(onSuccess).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the payment unknown when an unpaid close contradicts the bound Paddle id', async () => {
+   const { onClose } = await open();
+   callback({ name: 'checkout.loaded', data: mine({ status: 'draft' }) });
+   callback({ name: 'checkout.closed', data: mine({ id: 'che_second', status: 'ready' }) });
+   expect(onClose).toHaveBeenCalledExactlyOnceWith(true);
+  });
+
+  it('waits for a consistent late completion when Paddle ids conflict', async () => {
+   const { onSuccess } = await open();
+   callback({ name: 'checkout.loaded', data: mine({ status: 'draft' }) });
+   callback({ name: 'checkout.closed', data: mine() });
+   callback({ name: 'checkout.completed', data: mine({ id: 'che_second', status: 'completed' }) });
+   expect(onSuccess).not.toHaveBeenCalled();
+   callback({ name: 'checkout.completed', data: { id: 'che_mine', status: 'completed' } });
+   expect(onSuccess).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the reservation if an unidentified completion precedes an unpaid close', async () => {
+   const { onSuccess, onClose } = await open();
+   callback({ name: 'checkout.loaded', data: mine() });
+   callback({ name: 'checkout.completed', data: { status: 'completed' } });
+   callback({ name: 'checkout.closed', data: mine({ status: 'ready' }) });
+   expect(onClose).toHaveBeenCalledExactlyOnceWith(true);
+   expect(onSuccess).not.toHaveBeenCalled();
+   callback({ name: 'checkout.completed', data: mine({ status: 'completed' }) });
+   expect(onSuccess).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores another checkout_id even under its own Paddle id', async () => {
+   const { onSuccess, onClose } = await open();
+   callback({ name: 'checkout.loaded', data: mine({ status: 'draft' }) });
+   callback({ name: 'checkout.closed', data: other({ id: 'che_mine', status: 'ready' }) });
+   callback({ name: 'checkout.completed', data: other({ id: 'che_mine', status: 'completed' }) });
+   expect(onClose).not.toHaveBeenCalled();
+   expect(onSuccess).not.toHaveBeenCalled();
   });
  });
 });

@@ -49,9 +49,9 @@ export const loadPaddle = (environment, clientToken) => {
 // unfamiliar status proves nothing, so the payment stays unknown.
 const UNPAID_STATUSES = new Set(['draft', 'ready']);
 
-// Says whether an event belongs to this checkout: true, false, or null when the event
-// does not name one. Paddle repeats our customData as `custom_data`, and the first event
-// that matches it also tells us Paddle's own checkout id.
+// True for this checkout, false for another, null for missing or conflicting evidence.
+// Paddle repeats our customData as `custom_data`, and the first event that matches it also
+// tells us Paddle's own checkout id.
 const checkoutMatcher = (checkoutId) => {
   let paddleId = null;
   return (data) => {
@@ -59,7 +59,7 @@ const checkoutMatcher = (checkoutId) => {
     if (named) {
       if (named !== checkoutId) return false;
       paddleId ??= data.id ?? null;
-      return true;
+      return data.id && data.id !== paddleId ? null : true;
     }
     return paddleId && data?.id ? data.id === paddleId : null;
   };
@@ -72,11 +72,15 @@ export const openCheckout = async (config, { onSuccess, onError, onClose } = {})
   const paddle = await loadPaddle(config.environment, config.client_token);
   const belongs = checkoutMatcher(config.checkout_id);
   let paymentUnconfirmed = false;
+  let ambiguousCompletion = false;
   let ended = false;
   const unsubscribe = onPaddleEvent(event => {
     const match = belongs(event?.data);
     // Once this checkout has ended, an event has to name it to count.
     if (match === false || (ended && (match !== true || event.name !== 'checkout.completed'))) return;
+    // Anything that unlocks a leased checkout has to be certainly about this one.
+    // Without a checkout_id there is no reservation to match or release.
+    const certain = !config.checkout_id || match === true;
     const status = event?.data?.status;
     switch (event?.name) {
       case 'checkout.payment.initiated':
@@ -84,15 +88,19 @@ export const openCheckout = async (config, { onSuccess, onError, onClose } = {})
         break;
       case 'checkout.payment.failed':
       case 'checkout.payment.dismissed':
-        paymentUnconfirmed = false;
+        if (certain) paymentUnconfirmed = false;
         break;
       case 'checkout.completed':
+        if (!certain) {
+          // A later failure can describe another attempt. Keep the lease until confirmed.
+          ambiguousCompletion = true;
+          break;
+        }
         unsubscribe();
         onSuccess?.(event);
         break;
       case 'checkout.closed': {
-        // Without a checkout_id there is no reservation to match or release.
-        const unpaid = !paymentUnconfirmed && UNPAID_STATUSES.has(status) && (match || !config.checkout_id);
+        const unpaid = !ambiguousCompletion && !paymentUnconfirmed && UNPAID_STATUSES.has(status) && certain;
         ended = true;
         if (unpaid) unsubscribe();
         onClose?.(!unpaid);
@@ -100,7 +108,7 @@ export const openCheckout = async (config, { onSuccess, onError, onClose } = {})
       }
       case 'checkout.error':
         ended = true;
-        onError?.(paymentUnconfirmed || status === 'paid' || status === 'completed');
+        onError?.(ambiguousCompletion || paymentUnconfirmed || status === 'paid' || status === 'completed');
         break;
     }
   });
