@@ -634,9 +634,16 @@ function parseArgs(argv) {
   return args;
 }
 
+function cleanGitEnv() {
+  return Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_")));
+}
+
 function resolveGitHead(repoRoot) {
   try {
-    return execFileSync("git", ["-C", repoRoot, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+    return execFileSync("git", ["-C", repoRoot, "rev-parse", "HEAD"], {
+      env: cleanGitEnv(),
+      encoding: "utf8",
+    }).trim();
   } catch {
     return "";
   }
