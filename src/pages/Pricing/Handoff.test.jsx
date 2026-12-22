@@ -25,6 +25,7 @@ vi.mock('../../services/billingService', () => ({
   fetchSubscription: async () => null,
   fetchBillingCatalog: async () => [{ plan_slug: 'pro', annual_price_usd: 100, paddle_price_id_annual: 'fixture-year' }],
   createCheckout: vi.fn(async () => ({ price_id: 'fixture-year' })),
+  releaseCheckout: vi.fn(async () => ({})),
 }));
 vi.mock('../../services/paddle', () => ({ openCheckout: vi.fn(async () => {}) }));
 

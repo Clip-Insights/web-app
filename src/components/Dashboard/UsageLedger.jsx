@@ -12,8 +12,9 @@ const used = (row) => (row.unit ? `${formatMegabytes(row.allowance.used)} of ${f
 
 function NextBack({ allowance, nowMs }) {
   if (allowance.unit) return <span className="text-muted-foreground">Doesn’t refill: delete files to free space</span>;
+  if (allowance.limit === 0) return <span className="text-muted-foreground">Not included on this plan</span>;
   if (allowance.used === 0) return <span className="text-muted-foreground">All {allowance.limit} available</span>;
-  const clock = formatClock(allowance.resetsAt);
+  const clock = formatClock(allowance.resetsAt, nowMs);
   if (!clock) return <span className="text-muted-foreground">—</span>;
   const until = formatResetTime(allowance.resetsAt, nowMs);
   return <span className={allowance.status === 'out' ? 'font-medium' : undefined}>{clock}{until && <span className="font-normal text-muted-foreground"> · {until}</span>}</span>;

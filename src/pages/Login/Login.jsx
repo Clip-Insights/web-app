@@ -54,9 +54,14 @@ const Login = () => {
       clearPendingPlanSelection();
       navigate(destination, { replace: true });
     } catch (error) {
-      if (error.status) {
-        // The server's message names the problem ("Email or password is not valid",
-        // "verify your email"), so it goes under the password, where people retype.
+      const { email: emailErrors, password: passwordErrors } = error.fieldErrors || {};
+      if (emailErrors?.[0]) {
+        setErrors({ email: emailErrors[0] });
+      } else if (passwordErrors?.[0]) {
+        setErrors({ password: passwordErrors[0] });
+      } else if (error.status) {
+        // The server's message names the problem ("Invalid Email or Password",
+        // "Please verify your email before logging in."), so it goes under the password.
         setErrors({ password: error.message });
       } else {
         console.error("Login error:", error.message);

@@ -38,7 +38,9 @@ let library;
 let usedMb;
 const respond = async (config) => {
   if (config.method === 'delete') return { data: { ok: true } };
-  if (config.url.includes('profile')) return { data: { name: 'Sam Learner' } };
+  if (config.url.includes('profile')) {
+    return { data: { id: '00000000-0000-4000-8000-0000000000a1', email: 'sam@example.test', name: 'Sam Learner' } };
+  }
   if (config.url.includes('storage-info')) return { data: { message: 'success', allowed_space: 100 * MB, used_space: usedMb * MB } };
   if (config.url.includes('folders/')) return { data: library.folders };
   return { data: { files: library.files } };

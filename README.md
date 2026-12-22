@@ -22,50 +22,51 @@ The extension creates the study PDF; this dashboard is where you find and organi
 
 ## Built with
 
-**React 18 · JavaScript · Vite · Tailwind CSS · React Router**
+**React 19 · JavaScript · Vite · Tailwind CSS v4 · React Router**
 
 A shared session layer handles sign-in and token renewal. Document storage, authorization, and account allowances are managed by the backend.
 
-## Run locally
+## Bootstrap and verify (zero credentials)
 
-Use Node.js 22.24.0 with npm 10.9.9. Sign-in and account features need a configured Clip Insights backend. See the [development guide](./docs/DEVELOPMENT.md) for environment setup.
-
-```bash
-npm ci
-npm run dev
-```
-
-Use `npm run build` to create the static application bundle.
-
-## Local checks
-
-See the [validation baseline](./docs/VALIDATION.md) for the inspected revision, commands, hooks, test paths, compatibility notes, ownership and hosted deployment unknowns.
-
-Git hooks run these checks on your machine through [prek](https://prek.j178.dev). There is no cloud CI.
+Select the pinned toolchain — **Node.js `22.24.0`** (`.nvmrc`), **npm `10.9.9`** (`package.json`), and **prek `0.6.1`** (`.tool-versions`) — plus Python 3.9+ for factory governance checks. From a clean clone, you can reproduce the exact CI verdict offline without any backend credentials:
 
 ```bash
-uv tool install prek==0.6.1   # once per machine
-prek install           # once per clone
+./scripts/bootstrap     # npm ci + Git hooks (`--no-hooks` skips prek install)
+./scripts/verify        # matches CI `web-app-verify` (static checks, contracts, lint, typecheck, tests, build guards)
 ```
 
-| When | What runs |
-| --- | --- |
-| On commit | ESLint on staged files |
-| On push | Tests and production build |
-
-Every commit is also checked for private keys, merge conflict markers and files over 1 MB. To run everything by hand, use `prek run --all-files` and `prek run --all-files --stage pre-push`.
-
-Run `npm ci` first, since the hooks use the repo's own packages.
-
-To run the real-browser Playwright journeys against the production bundle (offline, with a synthetic local API harness):
+To run the real-browser Playwright journeys against the production bundle (offline, with a synthetic local API harness, matching CI `web-app-e2e`):
 
 ```bash
 npx --no-install playwright install chromium   # once per machine / Playwright version
 npm run test:e2e
 ```
 
+To run the app interactively against a local or staging backend, see the [development guide](./docs/DEVELOPMENT.md):
+
+```bash
+npm run dev
+```
+
+## Local hooks and CI
+
+Local Git hooks run through [prek](https://prek.j178.dev) (`prek install`, configured automatically by `./scripts/bootstrap`) and mirror the hosted GitHub Actions CI in [.github/workflows/verify.yml](./.github/workflows/verify.yml) (`web-app-verify` and `web-app-e2e`).
+
+| When | What runs |
+| --- | --- |
+| On commit (`prek`) | Merge-conflict, private-key, and >1 MB file checks, staged ESLint, and service JSDoc typecheck |
+| On push (`prek`) | `./scripts/verify` (full fast, test, and build verification) |
+| On PR & `main` (CI) | `web-app-verify`, `web-app-e2e`, advisory PR evidence, and `main` release evidence |
+
+To run all pre-commit hooks manually: `prek run --all-files`.
+
+## Ownership and operations
+
+- **Confirmed release approvers (recorded 21 December 2026):** `@anaswaleedtahir` and `@zubayr-ahmad`.
+- **Scheduled live qualification policy:** Existing approved test accounts where configured, with **no paid calls** (never trigger real checkouts or paid AI usage). Scheduled probes run separately from required PR checks in [.github/workflows/scheduled-advisory.yml](./.github/workflows/scheduled-advisory.yml).
+
 ## Explore further
 
-[Detailed architecture](./ARCHITECTURE.md) · [Development and verification](./docs/DEVELOPMENT.md) · [Contributing](./AGENTS.md)
+[Detailed architecture](./ARCHITECTURE.md) · [Development guide](./docs/DEVELOPMENT.md) · [Validation baseline](./docs/VALIDATION.md) · [Release and recovery](./docs/RELEASE_AND_RECOVERY.md) · [Operations and governance](./docs/OPERATIONS.md) · [Agent & coding standards](./AGENTS.md)
 
 Part of [Clip Insights](https://github.com/Clip-Insights): [Chrome extension](https://github.com/Clip-Insights/chrome-extension) · [backend](https://github.com/Clip-Insights/backend) · [public website](https://github.com/Clip-Insights/main-site).

@@ -1,0 +1,179 @@
+name: Scheduled advisory checks
+
+on:
+  schedule:
+    # Daily at 06:17 UTC — separated from PR checks and staggered from main-site.
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+    inputs:
+      run_live_availability:
+        description: Run bounded read-only availability probe against app.clipinsights.org
+        type: boolean
+        default: true
+      run_dependency_advisories:
+        description: Run advisory npm audit report
+        type: boolean
+        default: true
+      run_randomized_tests:
+        description: Run Vitest with a recorded random seed
+        type: boolean
+        default: true
+      seed:
+        description: Optional numeric seed for randomized Vitest order
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web-app-live-availability:
+    name: Live availability (advisory)
+    if: github.event_name == 'schedule' || inputs.run_live_availability != false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      - name: Run bounded read-only availability probe
+        id: live
+        continue-on-error: true
+        run: |
+          ./scripts/verify-live \
+            --json "$RUNNER_TEMP/live-availability.json" \
+            --summary "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload live availability report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web-app-live-availability-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/live-availability.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Surface advisory failure for owner triage
+        if: steps.live.outcome != 'success'
+        run: |
+          echo "::warning::Advisory live availability check failed. Triage Vercel/network incidents separately from code regressions (owners: zubayr-ahmad, anaswaleedtahir)."
+          exit 1
+
+  web-app-dependency-advisories:
+    name: Dependency advisories (advisory)
+    if: github.event_name == 'schedule' || inputs.run_dependency_advisories != false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      - name: Collect npm advisory report (non-blocking to PRs)
+        id: audit
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          audit_rc=0
+          npm audit --json > "$RUNNER_TEMP/npm-audit.json" || audit_rc=$?
+          node -e '
+            const fs = require("node:fs");
+            const raw = fs.readFileSync(process.argv[1], "utf8").trim();
+            const auditRc = Number(process.argv[2]);
+            let data = null;
+            try { data = raw ? JSON.parse(raw) : null; } catch {}
+            const counts = data?.metadata?.vulnerabilities ?? null;
+            const total = counts
+              ? (counts.critical ?? 0) + (counts.high ?? 0) + (counts.moderate ?? 0) + (counts.low ?? 0)
+              : null;
+            const lines = [
+              "### Web App Dependency Advisories (Advisory)",
+              "- **Owner:** @zubayr-ahmad",
+              counts
+                ? `- **Critical:** ${counts.critical ?? 0} · **High:** ${counts.high ?? 0} · **Moderate:** ${counts.moderate ?? 0} · **Low:** ${counts.low ?? 0}`
+                : `- **Status:** audit error (exit ${auditRc}); inspect uploaded artifact`,
+              "- **Policy:** Triage external advisory feed updates separately from required PR checks; patch through reviewed PRs.",
+            ];
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n");
+            if (!counts || total > 0 || auditRc !== 0) process.exit(1);
+          ' "$RUNNER_TEMP/npm-audit.json" "$audit_rc"
+
+      - name: Upload advisory report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web-app-dependency-advisories-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/npm-audit.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Surface advisory findings for owner triage
+        if: steps.audit.outcome != 'success'
+        run: |
+          echo "::warning::Advisory npm audit reported vulnerabilities or an audit error. Triage separately from required PR checks (owner: @zubayr-ahmad)."
+          exit 1
+
+  web-app-randomized-tests:
+    name: Randomized test order (advisory)
+    if: github.event_name == 'schedule' || inputs.run_randomized_tests != false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Run Vitest in shuffled order with recorded seed
+        id: shuffle
+        env:
+          INPUT_SEED: ${{ inputs.seed }}
+        run: |
+          set -euo pipefail
+          SEED="${INPUT_SEED:-${GITHUB_RUN_ID}}"
+          if ! [[ "$SEED" =~ ^[0-9]+$ ]]; then
+            echo "::error::Seed must be a positive integer."
+            exit 2
+          fi
+          echo "seed=$SEED" >> "$GITHUB_OUTPUT"
+          TZ=UTC CI=1 npx --no-install vitest run --maxWorkers=50% --sequence.shuffle --sequence.seed="$SEED"
+
+      - name: Write randomized order summary
+        if: always()
+        run: |
+          {
+            echo "### Web App Randomized Test Order (Advisory)"
+            echo "- **SHA:** \`$(git rev-parse HEAD)\`"
+            echo "- **Seed:** \`${{ steps.shuffle.outputs.seed }}\`"
+            echo "- **Result:** \`${{ steps.shuffle.outcome }}\`"
+            echo "- **Reproduce locally:** \`npx --no-install vitest run --sequence.shuffle --sequence.seed=${{ steps.shuffle.outputs.seed }}\`"
+          } >> "$GITHUB_STEP_SUMMARY"

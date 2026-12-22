@@ -1,15 +1,10 @@
 import { getApiUrl } from './apiService';
+import { parseBillingCatalogResponse } from './httpContracts';
 
 /**
  * @typedef {import('./apiService').AuthRequest} AuthRequest
  * @typedef {'monthly' | 'annual'} BillingCycle
- * @typedef {{
- *   plan_slug: string,
- *   monthly_price_usd: number,
- *   annual_price_usd: number,
- *   paddle_price_id_monthly: string,
- *   paddle_price_id_annual: string
- * }} CatalogEntry
+ * @typedef {import('./httpContracts').CatalogEntry} CatalogEntry
  * @typedef {{
  *   plan_slug: string,
  *   status: string,
@@ -22,7 +17,8 @@ import { getApiUrl } from './apiService';
  *   client_token: string,
  *   price_id: string,
  *   email: string,
- *   user_id: string
+ *   user_id: string,
+ *   checkout_id?: string
  * }} Checkout
  * @typedef {{ msg: string }} CancelSubscriptionResponse
  */
@@ -42,16 +38,18 @@ export async function fetchBillingCatalog() {
   const response = await fetch(getApiUrl('billing/catalog/'));
   if (!response.ok) throw new Error(`Failed to load billing catalog (${response.status})`);
   const data = await response.json();
-  return data.catalog;
+  return parseBillingCatalogResponse(data);
 }
 
 /**
  * The user's Paddle subscription state, or null when they never subscribed.
  * @param {AuthRequest} authRequest
+ * @param {(pending: boolean) => void} [onCheckoutStatus]
  * @returns {Promise<Subscription | null>}
  */
-export async function fetchSubscription(authRequest) {
+export async function fetchSubscription(authRequest, onCheckoutStatus) {
   const response = await authRequest({ method: 'get', url: getApiUrl('billing/subscription/') });
+  if (typeof response.data.checkout_pending === 'boolean') onCheckoutStatus?.(response.data.checkout_pending);
   return response.data.subscription;
 }
 
@@ -69,6 +67,22 @@ export async function createCheckout(authRequest, planSlug, billingCycle) {
     data: { plan_code: planSlug, billing_cycle: billingCycle },
   });
   return response.data;
+}
+
+/**
+ * Release a pending checkout attempt when it fails before opening or is
+ * confirmed closed without payment. Never call for unknown or completed
+ * payments.
+ * @param {AuthRequest} authRequest
+ * @param {string} checkoutId
+ * @returns {Promise<void>}
+ */
+export async function releaseCheckout(authRequest, checkoutId) {
+  await authRequest({
+    method: 'post',
+    url: getApiUrl('billing/checkout/release/'),
+    data: { checkout_id: checkoutId },
+  });
 }
 
 /**

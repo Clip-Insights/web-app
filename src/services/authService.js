@@ -1,19 +1,13 @@
 import { getApiUrl } from './apiService';
+import { parseAuthErrorPayload, parseLoginResponse } from './httpContracts';
 
-/** @typedef {Error & { status?: number, fieldErrors?: Record<string, string[]> }} AuthError */
+/**
+ * @typedef {import('./httpContracts').LoginResponse} LoginResponse
+ * @typedef {Error & { status?: number, fieldErrors?: Record<string, string[]> }} AuthError
+ */
 
 const UNKNOWN_ERROR = 'An unknown error occurred. Please try again.';
-
-// The backend words errors a few ways: {errors: {non_field_errors: [...]}},
-// {message}, {error} or {msg}. This returns the first one that is text.
-/**
- * @param {any} data
- * @returns {string | undefined}
- */
-function serverMessage(data) {
-  const [nonField] = data?.errors?.non_field_errors || [];
-  return [nonField, data?.message, data?.error, data?.msg].find(value => typeof value === 'string' && value);
-}
+const INVALID_CREDENTIALS_FALLBACK = 'Invalid email or password.';
 
 /**
  * POSTs to a signed-out account endpoint and returns the parsed JSON.
@@ -22,7 +16,7 @@ function serverMessage(data) {
  * A network failure or a non-JSON reply rejects without a `status`.
  * @param {string} endpoint
  * @param {Record<string, unknown>} body
- * @param {string} [fallback]
+ * @param {string | ((status: number) => string)} [fallback]
  * @returns {Promise<any>}
  */
 async function post(endpoint, body, fallback = UNKNOWN_ERROR) {
@@ -35,10 +29,12 @@ async function post(endpoint, body, fallback = UNKNOWN_ERROR) {
   if (!contentType || !contentType.includes('application/json')) throw new Error('Server returned non-JSON response');
   const data = await response.json();
   if (!response.ok) {
+    const { message, fieldErrors } = parseAuthErrorPayload(data);
+    const defaultMessage = typeof fallback === 'function' ? fallback(response.status) : fallback;
     /** @type {AuthError} */
-    const error = new Error(serverMessage(data) || fallback);
+    const error = new Error(message || defaultMessage);
     error.status = response.status;
-    error.fieldErrors = data?.errors && typeof data.errors === 'object' ? data.errors : {};
+    error.fieldErrors = fieldErrors;
     throw error;
   }
   return data;
@@ -47,8 +43,14 @@ async function post(endpoint, body, fallback = UNKNOWN_ERROR) {
 /**
  * @param {string} email
  * @param {string} password
+ * @returns {Promise<LoginResponse>}
  */
-export const signIn = (email, password) => post('login/', { email, password });
+export async function signIn(email, password) {
+  const data = await post('login/', { email, password }, (status) =>
+    status === 401 ? INVALID_CREDENTIALS_FALLBACK : UNKNOWN_ERROR
+  );
+  return parseLoginResponse(data);
+}
 
 // Name is optional; when it is left out the server uses the part of the email before the "@".
 /**

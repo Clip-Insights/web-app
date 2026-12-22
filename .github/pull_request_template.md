@@ -17,6 +17,7 @@
 ## Verification
 
 - [ ] Ran `./scripts/verify`
+- [ ] Ran `npm run test:e2e` (for auth, library, routing, or pricing UI changes)
 <!-- Include failed cases before the fix, skips and anything CI cannot verify. -->
 
 ## Compatibility
@@ -26,3 +27,12 @@
 ## Recovery
 
 <!-- How can the release owner detect a failure and restore the previous behavior? -->
+
+## Review checklist
+
+<!-- Check an item once it is reviewed, or say under Compatibility or Recovery why it does not apply. These boxes are not acceptance evidence. -->
+- [ ] **Changed behavior & tests:** New or changed behavior is covered by colocated tests (and Playwright `e2e/` when browser journeys are affected) with no unapproved skips or retries ([validation](https://github.com/Clip-Insights/web-app/blob/main/docs/VALIDATION.md)).
+- [ ] **Contracts & service boundaries:** All HTTP calls stay in `src/services/*`, `contracts/http/` was updated via `node scripts/http-contract.mjs` if backend payloads changed, and `npm run typecheck` passes ([HTTP contracts](https://github.com/Clip-Insights/web-app/blob/main/contracts/http/README.md)).
+- [ ] **User-facing states:** Loading, empty, error (`sonner` feedback), and retry states work cleanly, including duplicate-checkout protection and paused/past-due billing alignment where relevant.
+- [ ] **Accessibility, layout & routing:** Semantic HTML, keyboard focus/retry paths, responsive mobile widths, and SPA route metadata / deep links are preserved.
+- [ ] **Rollback, release & operations:** Compatibility notes, target safety (no secrets or `.invalid` assumptions in production config), recovery steps, and any exception/incident record align with [release & recovery](https://github.com/Clip-Insights/web-app/blob/main/docs/RELEASE_AND_RECOVERY.md) and [operations](https://github.com/Clip-Insights/web-app/blob/main/docs/OPERATIONS.md).
