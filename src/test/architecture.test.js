@@ -25,6 +25,8 @@ describe('HTTP boundary lint rules', () => {
     ['a hook importing apiRequest/getData/accountRequest', 'src/hooks/useExample.js', "import { apiRequest, getData, accountRequest } from '@/services/apiService';\nexport const useExample = () => [apiRequest, getData, accountRequest];", 'no-restricted-imports'],
     ['a hook dynamically importing axios', 'src/hooks/useExample.js', "export const load = () => import('axios');", 'no-restricted-syntax'],
     ['a hook dynamically importing apiService', 'src/hooks/useExample.js', "export const load = () => import('../services/apiService');", 'no-restricted-syntax'],
+    ['a hook importing axios through a template literal', 'src/hooks/useExample.js', "export const load = () => import(`axios`);", 'no-restricted-syntax'],
+    ['a hook importing a module by variable', 'src/hooks/useExample.js', "export const load = name => import(name);", 'no-restricted-syntax'],
     ['a hook constructing URLs from VITE_API_URL', 'src/hooks/useExample.js', "export const url = () => `${import.meta.env.VITE_API_URL}/api/x`;", 'no-restricted-syntax'],
   ])('rejects %s', async (_name, filePath, code, rule) => {
     expect((await messagesFor(code, filePath)).some(message => message.startsWith(rule))).toBe(true);
