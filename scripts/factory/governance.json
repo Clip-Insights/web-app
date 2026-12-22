@@ -16,7 +16,8 @@
   },
   "critical_scenarios": {
     "Email and Google sign-in, 401 refresh, legacy token migration, auth guards, and password recovery": [
-      "src/context/AuthContext.test.jsx",
+      "src/context/AuthContext.test.jsx::coalesces concurrent 401s into one refresh and retries each request once",
+      "src/context/AuthContext.test.jsx::decrypts legacy tokens once, re-stores the refresh token in plain form and keeps the user signed in",
       "src/services/authService.test.js",
       "src/components/Auth/AuthGuard.test.jsx",
       "src/components/Auth/GoogleAuthButton.test.jsx",
@@ -25,7 +26,7 @@
     ],
     "Pro annual handoff preservation, explicit checkout confirmation, duplicate-checkout protection, and paused/past-due billing alignment": [
       "src/pages/Pricing/Handoff.test.jsx",
-      "src/pages/Pricing/Pricing.test.jsx",
+      "src/pages/Pricing/Pricing.test.jsx::prevents a second purchase for any plan while payment activation is pending",
       "src/pages/Login/PlanFlow.test.jsx",
       "src/hooks/usePlanActivation.test.jsx",
       "src/services/billingService.test.js",
@@ -33,7 +34,7 @@
       "src/utils/planSelection.test.js"
     ],
     "File and folder CRUD, keyboard retry on failed delete, sidebar counts, storage usage, and AI allowance display": [
-      "src/pages/Files/Files.test.jsx",
+      "src/pages/Files/Files.test.jsx::keeps sidebar counts and storage unchanged on failure and updates both on keyboard retry",
       "src/pages/Folders/Folders.test.jsx",
       "src/services/fileService.test.js",
       "src/hooks/useLibrary.test.jsx",
@@ -47,7 +48,8 @@
       "src/config/buildEnv.test.js"
     ],
     "Real-browser Playwright verification of sign-in, library, error recovery, and layout against the built SPA": [
-      "e2e/dashboard-files.spec.js"
+      "e2e/dashboard-files.spec.js::loads authenticated library, uploads, renames, moves, rejects quota 429, and recovers cleanly",
+      "e2e/dashboard-files.spec.js::strict host isolation aborts and records unexpected external host requests"
     ],
     "Offline release qualification, sync-vercel promotion gate, read-only live probe classification, and factory governance": [
       "scripts/release.test.mjs",
