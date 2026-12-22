@@ -9,13 +9,15 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import http from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { describe, it } from "node:test";
+import { after, before, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import {
   CANONICAL_ORIGIN,
@@ -32,9 +34,10 @@ const PREV_SHA = "b".repeat(40);
 const PROD_API = "https://clipinsights-159611886407.europe-west1.run.app";
 const PROD_CLIENT_ID = "1234567890-abcdefg.apps.googleusercontent.com";
 
-function makeSyntheticDist(baseDir, { html, assetContent, assetName = "app-abc123.js" } = {}) {
+function makeSyntheticDist(baseDir, { html, assetContent, assetName = "index-abcd1234.js" } = {}) {
   const distDir = path.join(baseDir, "dist");
   mkdirSync(path.join(distDir, "assets"), { recursive: true });
+  writeFileSync(path.join(distDir, "robots.txt"), "User-agent: *\n");
   writeFileSync(
     path.join(distDir, "index.html"),
     html ??
@@ -51,8 +54,43 @@ function makeSyntheticDist(baseDir, { html, assetContent, assetName = "app-abc12
   return distDir;
 }
 
+const CLEAN_ENV = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_")));
+
+const checkRun = (id, name, headSha, extra = {}) => ({
+  id,
+  name,
+  head_sha: headSha,
+  status: "completed",
+  conclusion: "success",
+  app: { slug: "github-actions" },
+  ...extra,
+});
+
+// A small Git checkout with the files the qualifier reads, so every revision is real.
+function makeCheckout(dir) {
+  for (const rel of [
+    ".nvmrc", "package.json", ".tool-versions", "vercel.json", "contracts",
+    "scripts/release-qualify.mjs", "src/config/buildEnv.js",
+  ]) {
+    cpSync(path.join(REPO_ROOT, rel), path.join(dir, rel), { recursive: true });
+  }
+  mkdirSync(path.join(dir, "public"));
+  writeFileSync(path.join(dir, "public/robots.txt"), "User-agent: *\n");
+  writeFileSync(path.join(dir, ".gitignore"), "dist\n.env.*.local\n");
+  const git = (...args) =>
+    execFileSync("git", ["-c", "user.name=Test", "-c", "user.email=test@example.test", ...args], {
+      cwd: dir,
+      env: CLEAN_ENV,
+      encoding: "utf8",
+    }).trim();
+  git("init", "-q");
+  git("add", "-A");
+  git("commit", "-qm", "fixture");
+  return git("rev-parse", "HEAD");
+}
+
 function makeTempWorkspace(fn) {
-  const dir = mkdtempSync(path.join(tmpdir(), "clipinsights-webapp-release-test-"));
+  const dir = realpathSync(mkdtempSync(path.join(tmpdir(), "clipinsights-webapp-release-test-")));
   try {
     return fn(dir);
   } finally {
@@ -73,16 +111,43 @@ async function withLoopbackServer(handler, body) {
 }
 
 describe("L1 release qualification (web-app)", () => {
+  let checkout;
+  let sha;
+  const CHECKS = ["web-app-verify", "web-app-e2e", "Release evidence (main)"];
+  const passed = (overrides = {}) => ({
+    check_runs: CHECKS.map((name, index) => checkRun(index + 1, name, sha, overrides[name])),
+  });
+  before(() => {
+    checkout = realpathSync(mkdtempSync(path.join(tmpdir(), "clipinsights-webapp-checkout-")));
+    sha = makeCheckout(checkout);
+  });
+  after(() => rmSync(checkout, { recursive: true, force: true }));
+
+  const strictInput = (distDir) => ({
+    repoRoot: checkout,
+    sourceSha: sha,
+    checkRuns: passed(),
+    distDir,
+    builtFromCheckout: true,
+    apiUrl: PROD_API,
+    googleClientId: PROD_CLIENT_ID,
+    vercelProjectId: "prj_TestWebAppTarget1234",
+    deploymentId: "dpl_NewReleaseDeploy1234",
+    previousKnownGoodDeploymentId: "dpl_PrevGoodDeploy5678",
+    previousKnownGoodSha: PREV_SHA,
+    strictRelease: true,
+  });
+
   it("qualifies a verified merged SHA in CI mode without inventing Vercel IDs or deploy evidence", () => {
     const evidence = qualifyWebAppRelease({
-      repoRoot: REPO_ROOT,
-      sourceSha: VALID_SHA,
-      checkResults: { "web-app-verify": "success", "web-app-e2e": "success" },
+      repoRoot: checkout,
+      sourceSha: sha,
+      checkRuns: passed(),
     });
 
     assert.equal(evidence.promotable, true);
     assert.equal(evidence.strict_ready, false);
-    assert.equal(evidence.source_sha, VALID_SHA);
+    assert.equal(evidence.source_sha, sha);
     assert.deepEqual(evidence.release_approvers, ["anaswaleedtahir", "zubayr-ahmad"]);
     assert.equal(
       evidence.live_qualification_policy,
@@ -104,19 +169,7 @@ describe("L1 release qualification (web-app)", () => {
   it("qualifies a strict release with valid production dist/ artifact and operator target metadata", () => {
     makeTempWorkspace((dir) => {
       const distDir = makeSyntheticDist(dir);
-      const evidence = qualifyWebAppRelease({
-        repoRoot: REPO_ROOT,
-        sourceSha: VALID_SHA,
-        checkResults: { "web-app-verify": "success", "web-app-e2e": "success" },
-        distDir,
-        apiUrl: PROD_API,
-        googleClientId: PROD_CLIENT_ID,
-        vercelProjectId: "prj_TestWebAppTarget1234",
-        deploymentId: "dpl_NewReleaseDeploy1234",
-        previousKnownGoodDeploymentId: "dpl_PrevGoodDeploy5678",
-        previousKnownGoodSha: PREV_SHA,
-        strictRelease: true,
-      });
+      const evidence = qualifyWebAppRelease(strictInput(distDir));
 
       assert.equal(evidence.promotable, true);
       assert.equal(evidence.strict_ready, true);
@@ -127,22 +180,105 @@ describe("L1 release qualification (web-app)", () => {
   });
 
   it("rejects failed, cancelled, skipped, or missing required checks", () => {
-    for (const checkResults of [
-      { "web-app-verify": "failure", "web-app-e2e": "success" },
-      { "web-app-verify": "success", "web-app-e2e": "failure" },
-      { "web-app-verify": "success", "web-app-e2e": "cancelled" },
-      { "web-app-verify": "success", "web-app-e2e": "skipped" },
-      { "web-app-verify": "success" },
-      {},
+    const run = (name, extra) => checkRun(9, name, sha, extra);
+    for (const checkRuns of [
+      passed({ "web-app-verify": { conclusion: "failure" } }),
+      passed({ "web-app-e2e": { conclusion: "failure" } }),
+      passed({ "web-app-e2e": { conclusion: "cancelled" } }),
+      passed({ "web-app-e2e": { conclusion: "skipped" } }),
+      passed({ "web-app-e2e": { status: "in_progress", conclusion: null } }),
+      passed({ "web-app-e2e": { head_sha: PREV_SHA } }),
+      passed({ "web-app-e2e": { app: { slug: "another-app" } } }),
+      { check_runs: [run("web-app-verify")] },
+      { check_runs: [] },
+      null,
     ]) {
-      const evidence = qualifyWebAppRelease({
-        repoRoot: REPO_ROOT,
-        sourceSha: VALID_SHA,
-        checkResults,
-      });
-      assert.equal(evidence.promotable, false, `Expected failure for ${JSON.stringify(checkResults)}`);
+      const evidence = qualifyWebAppRelease({ repoRoot: checkout, sourceSha: sha, checkRuns });
+      assert.equal(evidence.promotable, false, `Expected failure for ${JSON.stringify(checkRuns)}`);
       assert.equal(evidence.all_required_checks_passed, false);
     }
+  });
+
+  it("requires release evidence from main for a strict release", () => {
+    makeTempWorkspace((dir) => {
+      const input = strictInput(makeSyntheticDist(dir));
+      input.checkRuns = passed({ "Release evidence (main)": { conclusion: "skipped" } });
+      const evidence = qualifyWebAppRelease(input);
+      assert.equal(evidence.promotable, false);
+      assert.ok(evidence.errors.some((err) => err.includes("Release evidence (main): conclusion=skipped")));
+    });
+  });
+
+  it("rejects a revision that is not the checked-out commit", () => {
+    for (const sourceSha of [VALID_SHA, "main", "", null]) {
+      const checkRuns = { check_runs: CHECKS.map((name, index) => checkRun(index + 1, name, sourceSha)) };
+      const evidence = qualifyWebAppRelease({ repoRoot: checkout, sourceSha, checkRuns });
+      assert.equal(evidence.promotable, false, `Expected failure for ${sourceSha}`);
+    }
+  });
+
+  it("rejects a strict release from an edited checkout or an artifact it did not build", () => {
+    makeTempWorkspace((dir) => {
+      const input = strictInput(makeSyntheticDist(dir));
+      const errorsWith = (rel) => {
+        writeFileSync(path.join(checkout, rel), "VITE_API_URL=http://localhost:1\n");
+        try {
+          return qualifyWebAppRelease(input).errors.join("\n");
+        } finally {
+          rmSync(path.join(checkout, rel));
+        }
+      };
+      assert.match(errorsWith("src/extra.js"), /without local changes/);
+      assert.match(errorsWith(".env.production.local"), /without local \.env files/);
+      assert.match(qualifyWebAppRelease({ ...input, builtFromCheckout: false }).errors.join("\n"), /--build-release/);
+    });
+  });
+
+  it("rejects empty, hollow, incomplete or unfixed dist/ artifacts", () => {
+    const good = `const API="${PROD_API}";const G="${PROD_CLIENT_ID}";`;
+    const write = (dist, name, text) => writeFileSync(path.join(dist, name), text);
+    const page = (tags) => `<!doctype html><div id="root"></div>${tags}`;
+    const cases = [
+      ["an empty index.html", /missing the root mount/, (dist) => write(dist, "index.html", "")],
+      ["an entry script with no code", /missing or empty asset "\/assets\/index-abcd1234\.js"/, (dist) => write(dist, "assets/index-abcd1234.js", " \n")],
+      [
+        "configuration only in a script nothing loads",
+        /not loaded by the application/,
+        (dist) => {
+          write(dist, "assets/index-abcd1234.js", "void 0;");
+          write(dist, "assets/other-abcd1234.js", good);
+        },
+      ],
+      ["no module script", /does not load a built/, (dist) => write(dist, "index.html", page('<link href="/assets/index-abcd1234.js">'))],
+      [
+        "a missing lazy chunk",
+        /missing or empty asset "\/assets\/Files-abcd1234\.js"/,
+        (dist) => write(dist, "assets/index-abcd1234.js", `${good}import("./Files-abcd1234.js");`),
+      ],
+      ["a missing public file", /public\/robots\.txt/, (dist) => rmSync(path.join(dist, "robots.txt"))],
+      ["a changed public file", /public\/robots\.txt/, (dist) => write(dist, "robots.txt", "changed")],
+      ["a placeholder outside HTML and JS", /api\.e2e\.invalid/, (dist) => write(dist, "config.json", '"https://api.e2e.invalid"')],
+      ["a symbolic link", /link or special file/, (dist) => symlinkSync("/etc/hosts", path.join(dist, "hosts"))],
+    ];
+    for (const [label, message, damage] of cases) {
+      makeTempWorkspace((dir) => {
+        const distDir = makeSyntheticDist(dir);
+        damage(distDir);
+        const evidence = qualifyWebAppRelease(strictInput(distDir));
+        assert.equal(evidence.strict_ready, false, label);
+        assert.match(evidence.errors.join("\n"), message, label);
+      });
+    }
+  });
+
+  it("changes the artifact hash with any file", () => {
+    makeTempWorkspace((dir) => {
+      const distDir = makeSyntheticDist(dir);
+      const hash = () => qualifyWebAppRelease(strictInput(distDir)).artifact.artifact_sha256;
+      const original = hash();
+      writeFileSync(path.join(distDir, "assets/font-abcd1234.woff2"), "x");
+      assert.notEqual(hash(), original);
+    });
   });
 
   it("rejects synthetic CI/E2E .invalid origins and placeholder Google client IDs for release builds", () => {
@@ -178,9 +314,9 @@ describe("L1 release qualification (web-app)", () => {
         assetContent: `const API="https://api.validation.invalid";const G="${PROD_CLIENT_ID}";`,
       });
       const res = qualifyWebAppRelease({
-        repoRoot: REPO_ROOT,
-        sourceSha: VALID_SHA,
-        checkResults: { "web-app-verify": "success", "web-app-e2e": "success" },
+        repoRoot: checkout,
+        sourceSha: sha,
+        checkRuns: passed(),
         distDir: badDist,
         apiUrl: PROD_API,
         googleClientId: PROD_CLIENT_ID,
@@ -192,9 +328,9 @@ describe("L1 release qualification (web-app)", () => {
     makeTempWorkspace((dir) => {
       const missingAssetDist = makeSyntheticDist(dir, { assetContent: null });
       const res = qualifyWebAppRelease({
-        repoRoot: REPO_ROOT,
-        sourceSha: VALID_SHA,
-        checkResults: { "web-app-verify": "success", "web-app-e2e": "success" },
+        repoRoot: checkout,
+        sourceSha: sha,
+        checkRuns: passed(),
         distDir: missingAssetDist,
         apiUrl: PROD_API,
         googleClientId: PROD_CLIENT_ID,
@@ -206,77 +342,113 @@ describe("L1 release qualification (web-app)", () => {
 
   it("rejects cross-target main-site project ID or origin and rejects incomplete strict release", () => {
     const wrongOrigin = qualifyWebAppRelease({
-      repoRoot: REPO_ROOT,
-      sourceSha: VALID_SHA,
-      checkResults: { "web-app-verify": "success", "web-app-e2e": "success" },
+      repoRoot: checkout,
+      sourceSha: sha,
+      checkRuns: passed(),
       targetOrigin: "https://clipinsights.org",
     });
     assert.equal(wrongOrigin.promotable, false);
     assert.ok(wrongOrigin.errors.some((err) => err.includes("Cross-target")));
 
     const wrongProject = qualifyWebAppRelease({
-      repoRoot: REPO_ROOT,
-      sourceSha: VALID_SHA,
-      checkResults: { "web-app-verify": "success", "web-app-e2e": "success" },
+      repoRoot: checkout,
+      sourceSha: sha,
+      checkRuns: passed(),
       vercelProjectId: FORBIDDEN_CROSS_TARGET_PROJECT_IDS[0],
     });
     assert.equal(wrongProject.promotable, false);
     assert.ok(wrongProject.errors.some((err) => err.includes("Cross-target")));
 
     const incompleteStrict = qualifyWebAppRelease({
-      repoRoot: REPO_ROOT,
-      sourceSha: VALID_SHA,
-      checkResults: { "web-app-verify": "success", "web-app-e2e": "success" },
+      repoRoot: checkout,
+      sourceSha: sha,
+      checkRuns: passed(),
       strictRelease: true,
     });
     assert.equal(incompleteStrict.promotable, false);
+    assert.ok(incompleteStrict.errors.some((err) => err.includes("--build-release")));
     assert.ok(incompleteStrict.errors.some((err) => err.includes("Vercel project ID")));
     assert.ok(incompleteStrict.errors.some((err) => err.includes("Previous known-good")));
   });
 
   it("rejects tampered contract lock files", () => {
     makeTempWorkspace((dir) => {
-      for (const rel of [".nvmrc", "package.json", ".tool-versions", "vercel.json", "contracts"]) {
-        cpSync(path.join(REPO_ROOT, rel), path.join(dir, rel), { recursive: true });
-      }
+      const sourceSha = makeCheckout(dir);
       writeFileSync(path.join(dir, "contracts/http/profile.json"), '{"tampered":true}\n', "utf8");
       const res = qualifyWebAppRelease({
         repoRoot: dir,
-        sourceSha: VALID_SHA,
-        checkResults: { "web-app-verify": "success", "web-app-e2e": "success" },
+        sourceSha,
+        checkRuns: passed(),
       });
       assert.equal(res.promotable, false);
       assert.ok(res.errors.some((err) => err.includes("Contract digest mismatch")));
     });
   });
 
-  it("exits non-zero via CLI when a required check failed while still writing release-evidence.json", () => {
-    makeTempWorkspace((dir) => {
-      const jsonPath = path.join(dir, "evidence.json");
-      const summaryPath = path.join(dir, "summary.md");
+  describe("command line", () => {
+    // `gh` is a stub that answers for the fixture revision only, as GitHub would.
+    const runCli = (dir, checkRuns, args = []) => {
+      const bin = path.join(dir, "bin");
+      mkdirSync(bin);
+      writeFileSync(path.join(dir, "checks.json"), JSON.stringify([checkRuns]));
+      writeFileSync(
+        path.join(bin, "gh"),
+        `#!/bin/sh
+case "$*" in
+  *"--hostname github.com"*"repos/Clip-Insights/web-app/commits/${sha}/check-runs"*) cat "${dir}/checks.json" ;;
+  *) echo "gh: No commit found for SHA (HTTP 422)" >&2; exit 1 ;;
+esac
+`,
+        { mode: 0o755 }
+      );
       const run = spawnSync(
         process.execPath,
-        [
-          path.join(REPO_ROOT, "scripts/release-qualify.mjs"),
-          "--sha",
-          VALID_SHA,
-          "--verify-result",
-          "success",
-          "--e2e-result",
-          "failure",
-          "--json",
-          jsonPath,
-          "--summary",
-          summaryPath,
-        ],
-        { encoding: "utf8" }
+        [path.join(checkout, "scripts/release-qualify.mjs"), "--json", path.join(dir, "evidence.json"),
+          "--summary", path.join(dir, "summary.md"), ...args],
+        {
+          encoding: "utf8",
+          env: { ...CLEAN_ENV, PATH: `${bin}:${process.env.PATH}`, WEB_APP_VERIFY_RESULT: "success", WEB_APP_E2E_RESULT: "success" },
+        }
       );
-      assert.equal(run.status, 1);
-      const written = JSON.parse(readFileSync(jsonPath, "utf8"));
-      assert.equal(written.promotable, false);
-      assert.equal(written.required_checks["web-app-e2e"].result, "failure");
-      const summary = readFileSync(summaryPath, "utf8");
-      assert.match(summary, /HELD \(promotion blocked\)/);
+      const read = (name, parse) => {
+        try { return parse(readFileSync(path.join(dir, name), "utf8")); } catch { return null; }
+      };
+      return { ...run, evidence: read("evidence.json", JSON.parse), summary: read("summary.md", String) };
+    };
+
+    it("records the results GitHub reports for the revision", () => {
+      makeTempWorkspace((dir) => {
+        const run = runCli(dir, passed(), ["--sha", sha]);
+        assert.equal(run.status, 0, run.stderr);
+        assert.deepEqual(run.evidence.required_checks["web-app-e2e"], { result: "success", passed: true, check_run_id: 2 });
+      });
+    });
+
+    it("exits non-zero when a required check failed while still writing the evidence", () => {
+      makeTempWorkspace((dir) => {
+        const run = runCli(dir, passed({ "web-app-e2e": { conclusion: "failure" } }), ["--sha", sha]);
+        assert.equal(run.status, 1);
+        assert.equal(run.evidence.promotable, false);
+        assert.equal(run.evidence.required_checks["web-app-e2e"].result, "conclusion=failure");
+        assert.match(run.summary, /HELD \(promotion blocked\)/);
+      });
+    });
+
+    it("holds a revision GitHub does not have, whatever the environment claims", () => {
+      makeTempWorkspace((dir) => {
+        const run = runCli(dir, passed(), ["--sha", VALID_SHA]);
+        assert.equal(run.status, 1);
+        assert.equal(run.evidence.all_required_checks_passed, false);
+        assert.match(run.stderr, /No commit found/);
+      });
+    });
+
+    it("does not accept typed check results", () => {
+      makeTempWorkspace((dir) => {
+        const run = runCli(dir, { check_runs: [] }, ["--sha", sha, "--verify-result", "success", "--e2e-result", "success"]);
+        assert.equal(run.status, 2);
+        assert.match(run.stderr, /Unexpected argument: --verify-result/);
+      });
     });
   });
 });
@@ -303,15 +475,7 @@ describe("sync-vercel.yml promotion gate (web-app)", () => {
     assert.match(workflowText, /VERCEL_REPO_TOKEN/);
   });
 
-  const mkRun = (id, name, extra = {}) => ({
-    id,
-    name,
-    head_sha: VALID_SHA,
-    status: "completed",
-    conclusion: "success",
-    app: { slug: "github-actions" },
-    ...extra,
-  });
+  const mkRun = (id, name, extra) => checkRun(id, name, VALID_SHA, extra);
 
   const evidenceRun = (extra) => mkRun(12, "Release evidence (main)", extra);
   const gateCases = [
@@ -471,7 +635,7 @@ describe("sync-vercel.yml publishes exactly the revision that was verified (web-
         ].join("\n")
       );
       const env = {
-        ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_"))),
+        ...CLEAN_ENV,
         GIT_CONFIG_GLOBAL: gitConfig,
         GIT_CONFIG_NOSYSTEM: "1",
       };
@@ -507,14 +671,7 @@ esac
         writeFileSync(
           path.join(dir, `checks-${sha}.json`),
           JSON.stringify({
-            check_runs: names.map((name, index) => ({
-              id: index + 1,
-              name,
-              head_sha: sha,
-              status: "completed",
-              conclusion: "success",
-              app: { slug: "github-actions" },
-            })),
+            check_runs: names.map((name, index) => checkRun(index + 1, name, sha)),
           })
         );
       const run = (triggerSha) => {

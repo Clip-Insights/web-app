@@ -40,11 +40,9 @@ Do not fabricate or copy hosting identifiers from another repository. Update the
 When preparing or verifying a production release in a trusted operator environment (with real public `VITE_API_URL` and `VITE_GOOGLE_CLIENT_ID`, never secrets):
 
 ```bash
-# 1. Rebuild the exact merged SHA and qualify the actual dist/ artifact offline:
+# From a clean checkout of the merged SHA, signed in to `gh`: rebuild it and qualify dist/.
 node scripts/release-qualify.mjs \
   --sha "$(git rev-parse HEAD)" \
-  --verify-result success \
-  --e2e-result success \
   --build-release \
   --api-url "https://<confirmed-production-backend-origin>" \
   --google-client-id "<confirmed-public-client-id>.apps.googleusercontent.com" \
@@ -56,9 +54,11 @@ node scripts/release-qualify.mjs \
 ```
 
 `--strict-release` fails unless:
-- Both `web-app-verify` and `web-app-e2e` succeeded on the exact 40-hex merged SHA.
+- `--sha` is the checked-out commit, with no local changes and no local `.env` files.
+- GitHub reports `web-app-verify`, `web-app-e2e` and `Release evidence (main)` as successful on that SHA. The script reads the results itself; they cannot be passed in.
+- `dist/` was built by this run (`--build-release`).
 - `VITE_API_URL` is a bare `https://` backend origin (not localhost, `.invalid`, placeholder, path-bearing, or frontend origin) and `VITE_GOOGLE_CLIENT_ID` is a non-placeholder `*.apps.googleusercontent.com` ID.
-- The actual built `dist/` bundle passes asset integrity checks, embeds the expected production config, and contains zero placeholder/synthetic CI values.
+- Every file that `index.html` and its scripts load exists and is not empty, no script is left unloaded, and every `public/` file is present unchanged. The loaded scripts contain the production config, and no file contains a placeholder or synthetic CI value. `artifact_sha256` covers every file.
 - `vercel.json` retains the SPA rewrite (`/(.*) -> /index.html`) and immutable `/assets/(.*)` cache header.
 - Operator-supplied distinct target metadata (`--vercel-project-id`, `--prev-deployment-id`) is present and does not match `main-site`.
 

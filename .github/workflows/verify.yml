@@ -164,6 +164,9 @@ jobs:
     if: always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    permissions:
+      contents: read
+      checks: read
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -180,8 +183,8 @@ jobs:
         id: qualify
         continue-on-error: true
         env:
-          WEB_APP_VERIFY_RESULT: ${{ needs.web-app-verify.result }}
-          WEB_APP_E2E_RESULT: ${{ needs.web-app-e2e.result }}
+          # The script reads the results of web-app-verify and web-app-e2e from GitHub.
+          GH_TOKEN: ${{ github.token }}
         run: |
           node scripts/release-qualify.mjs \
             --sha "$GITHUB_SHA" \

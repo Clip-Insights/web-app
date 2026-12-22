@@ -1,13 +1,15 @@
 #!/usr/bin/env node
 // Executable release evidence and qualification for Clip-Insights/web-app (Vercel).
-// Ties a merged SHA to required verification results, runtime/contract pins,
+// Ties the checked-out SHA to the check runs GitHub recorded for it, runtime/contract pins,
 // distinct Vercel target checks, and optional built dist/ artifact inspection.
+// Check results are read from GitHub; nobody can type them in.
 // Never invents Vercel project IDs, provider status, or deployment evidence.
 
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   existsSync,
+  lstatSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -54,6 +56,10 @@ const FORBIDDEN_BUNDLE_MARKERS = [
   "e2e.apps.googleusercontent.com",
 ];
 
+// Names Vite gives the files it builds: <name>-<8 character hash>.<extension>.
+const BUILT_FILE_REFERENCE = /["'`](?:\.\/|\/?assets\/)([\w.-]+-[\w-]{8}\.[a-z0-9]+)["'`]/g;
+const SCRIPT_FILE = /\.m?js$/;
+
 const SHA_RE = /^[0-9a-f]{40}$/;
 const VERCEL_PROJECT_ID_RE = /^prj_[A-Za-z0-9]{10,}$/;
 const VERCEL_DEPLOYMENT_ID_RE = /^dpl_[A-Za-z0-9]{10,}$/;
@@ -64,29 +70,6 @@ function sha256Text(text) {
 
 function sha256Buffer(buffer) {
   return createHash("sha256").update(buffer).digest("hex");
-}
-
-function normalizeCheckResult(value) {
-  if (typeof value !== "string" || !value.trim()) return "missing";
-  return value.trim().toLowerCase();
-}
-
-export function evaluateRequiredChecks(results) {
-  const checks = {};
-  const failures = [];
-  for (const name of REQUIRED_CHECKS) {
-    const status = normalizeCheckResult(results?.[name]);
-    const passed = status === "success";
-    checks[name] = { result: status, passed };
-    if (!passed) {
-      failures.push(`Required check "${name}" did not succeed (observed: ${status}).`);
-    }
-  }
-  return {
-    checks,
-    all_required_passed: failures.length === 0,
-    failures,
-  };
 }
 
 // Mirrors the exact check-runs promotion gate enforced in .github/workflows/sync-vercel.yml.
@@ -137,6 +120,45 @@ export function evaluateCheckRunsGate(checkRunsPayload, expectedSha, required = 
     checks: evaluated,
     failures: failed.map((item) => `${item.name}: ${item.reason}`),
   };
+}
+
+// Asks GitHub which checks ran on a revision. GitHub answers with an error for a SHA it
+// does not have, so this also proves that the revision was pushed.
+export function fetchCheckRuns(sha) {
+  if (!SHA_RE.test(sha ?? "")) return { payload: null, error: null };
+  try {
+    const output = execFileSync(
+      "gh",
+      [
+        "api", "--hostname", "github.com", "--paginate", "--slurp",
+        `repos/${REPOSITORY}/commits/${sha}/check-runs?per_page=100`,
+      ],
+      { encoding: "utf8", maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] }
+    );
+    return { payload: JSON.parse(output), error: null };
+  } catch (error) {
+    const reason = String(error?.stderr || error?.message || error).trim().split("\n")[0];
+    return { payload: null, error: `Could not read check runs for ${sha} from GitHub: ${reason}` };
+  }
+}
+
+// The pins, configuration and build all come from the checkout, so it has to be the revision
+// being qualified. A strict release also allows no local edits or local dotenv files.
+export function inspectCheckout(repoRoot, sourceSha, { strict = false } = {}) {
+  if (!SHA_RE.test(sourceSha ?? "")) {
+    return [`Invalid merged source SHA "${sourceSha ?? ""}" (expected 40 lowercase hex characters).`];
+  }
+  const head = git(repoRoot, ["rev-parse", "HEAD"]);
+  if (head !== sourceSha) {
+    return [`Source SHA ${sourceSha} is not the checked-out revision (${head || "no Git checkout"}).`];
+  }
+  if (!strict) return [];
+  const edits = git(repoRoot, ["status", "--porcelain", "--untracked-files=all"]);
+  const dotenv = git(repoRoot, ["ls-files", "--others", "--ignored", "--exclude-standard", "--", ".env*"]);
+  return [
+    ...(edits === "" ? [] : ["Strict release qualification requires a checkout without local changes."]),
+    ...(dotenv === "" ? [] : ["Strict release qualification requires a checkout without local .env files."]),
+  ];
 }
 
 export function validateReleaseBuildConfig({ apiUrl, googleClientId }) {
@@ -289,14 +311,29 @@ function walkFiles(rootDir, currentDir = rootDir, list = []) {
     const full = path.join(currentDir, entry.name);
     if (entry.isDirectory()) {
       walkFiles(rootDir, full, list);
-    } else if (entry.isFile()) {
+    } else {
       list.push(path.relative(rootDir, full).split(path.sep).join("/"));
     }
   }
   return list;
 }
 
-export function inspectDistArtifact(distDir, { apiUrl, googleClientId } = {}) {
+// Follows the imports that start at index.html, the way a browser would.
+function walkModules(scripts, entries) {
+  const reached = new Set();
+  const queue = [...entries];
+  while (queue.length > 0) {
+    const rel = queue.pop();
+    if (reached.has(rel)) continue;
+    reached.add(rel);
+    for (const [, name] of (scripts.get(rel) ?? "").matchAll(BUILT_FILE_REFERENCE)) {
+      queue.push(`assets/${name}`);
+    }
+  }
+  return reached;
+}
+
+export function inspectDistArtifact(distDir, { apiUrl, googleClientId, publicDir } = {}) {
   const errors = [];
   if (!distDir || !existsSync(distDir) || !statSync(distDir).isDirectory()) {
     return {
@@ -323,61 +360,75 @@ export function inspectDistArtifact(distDir, { apiUrl, googleClientId } = {}) {
   const manifestEntries = [];
   let indexHtml = "";
   let indexHtmlSha256 = null;
-  const textBlobs = [];
+  const scripts = new Map();
+  const digests = new Map();
 
   for (const rel of files) {
     const full = path.join(distDir, rel);
+    if (!lstatSync(full).isFile()) {
+      errors.push(`Built artifact "${rel}" is a link or special file, so its content is not fixed.`);
+      continue;
+    }
     const buf = readFileSync(full);
     const digest = sha256Buffer(buf);
     manifestEntries.push({ path: rel, bytes: buf.length, sha256: digest });
+    digests.set(rel, digest);
     if (rel === "index.html") {
       indexHtml = buf.toString("utf8");
       indexHtmlSha256 = digest;
     }
-    if (rel.endsWith(".html") || rel.endsWith(".js") || rel.endsWith(".mjs")) {
-      textBlobs.push({ rel, text: buf.toString("utf8") });
+    if (SCRIPT_FILE.test(rel)) scripts.set(rel, buf.toString("utf8"));
+    for (const marker of FORBIDDEN_BUNDLE_MARKERS) {
+      if (buf.includes(marker)) {
+        errors.push(`Built artifact "${rel}" embeds forbidden placeholder or synthetic value "${marker}".`);
+      }
     }
   }
 
   const referencedAssets = [];
-  if (indexHtml) {
+  const entryScripts = [];
+  if (existsSync(indexPath)) {
     if (!/<div\b[^>]*\bid=["']root["']/i.test(indexHtml)) {
       errors.push('dist/index.html is missing the root mount element (<div id="root">).');
     }
-    for (const match of indexHtml.matchAll(/\b(?:src|href)=["'](\/assets\/[^"'?#]+)["']/g)) {
-      const assetPath = match[1].replace(/^\//, "");
-      referencedAssets.push(assetPath);
-      const fullAsset = path.join(distDir, assetPath);
-      if (!existsSync(fullAsset) || statSync(fullAsset).size === 0) {
-        errors.push(`dist/index.html references missing or empty asset "${match[1]}".`);
+    for (const match of indexHtml.matchAll(/\b(?:src|href)=["']\/(assets\/[^"'?#]+)["']/g)) {
+      referencedAssets.push(match[1]);
+    }
+    for (const [tag] of indexHtml.matchAll(/<script\b[^>]*>/gi)) {
+      const source = tag.match(/\bsrc=["']\/(assets\/[^"'?#]+)["']/)?.[1];
+      if (source && /\btype=["']module["']/i.test(tag)) entryScripts.push(source);
+    }
+    if (entryScripts.length === 0) {
+      errors.push("dist/index.html does not load a built /assets/* module script.");
+    }
+  }
+
+  const reached = walkModules(scripts, [...entryScripts, ...referencedAssets]);
+  for (const rel of reached) {
+    const full = path.join(distDir, rel);
+    const empty = SCRIPT_FILE.test(rel) ? !scripts.get(rel)?.trim() : !existsSync(full) || statSync(full).size === 0;
+    if (empty) errors.push(`Built application references missing or empty asset "/${rel}".`);
+  }
+  const reachedScripts = [...scripts].filter(([rel]) => reached.has(rel));
+  for (const rel of scripts.keys()) {
+    if (rel.startsWith("assets/") && !reached.has(rel)) {
+      errors.push(`Built script "${rel}" is not loaded by the application.`);
+    }
+  }
+
+  if (publicDir && existsSync(publicDir)) {
+    for (const rel of walkFiles(publicDir)) {
+      if (digests.get(rel) !== sha256Buffer(readFileSync(path.join(publicDir, rel)))) {
+        errors.push(`Built artifact does not contain public/${rel} as committed.`);
       }
     }
-    if (referencedAssets.length === 0) {
-      errors.push("dist/index.html does not reference any built /assets/* bundle.");
-    }
   }
 
-  for (const marker of FORBIDDEN_BUNDLE_MARKERS) {
-    const hit = textBlobs.find(({ text }) => text.includes(marker));
-    if (hit) {
-      errors.push(`Built artifact "${hit.rel}" embeds forbidden placeholder or synthetic value "${marker}".`);
-    }
+  if (apiUrl && !reachedScripts.some(([, text]) => text.includes(apiUrl))) {
+    errors.push(`Built application does not contain the expected production VITE_API_URL ("${apiUrl}").`);
   }
-
-  if (apiUrl) {
-    const foundApi = textBlobs.some(({ rel, text }) => rel.endsWith(".js") && text.includes(apiUrl));
-    if (!foundApi) {
-      errors.push(`Built JS bundle does not contain the expected production VITE_API_URL ("${apiUrl}").`);
-    }
-  }
-
-  if (googleClientId) {
-    const foundClientId = textBlobs.some(
-      ({ rel, text }) => rel.endsWith(".js") && text.includes(googleClientId)
-    );
-    if (!foundClientId) {
-      errors.push("Built JS bundle does not contain the expected production VITE_GOOGLE_CLIENT_ID.");
-    }
+  if (googleClientId && !reachedScripts.some(([, text]) => text.includes(googleClientId))) {
+    errors.push("Built application does not contain the expected production VITE_GOOGLE_CLIENT_ID.");
   }
 
   const artifactSha256 = sha256Text(
@@ -450,8 +501,9 @@ export function readRepoPins(repoRoot) {
 export function qualifyWebAppRelease({
   repoRoot,
   sourceSha,
-  checkResults,
+  checkRuns,
   distDir = null,
+  builtFromCheckout = false,
   apiUrl = null,
   googleClientId = null,
   targetOrigin = CANONICAL_ORIGIN,
@@ -464,15 +516,18 @@ export function qualifyWebAppRelease({
   const errors = [];
   const openRisks = [];
 
-  if (!SHA_RE.test(sourceSha ?? "")) {
-    errors.push(`Invalid merged source SHA "${sourceSha ?? ""}" (expected 40 lowercase hex characters).`);
-  }
+  errors.push(...inspectCheckout(repoRoot, sourceSha, { strict: strictRelease }));
 
   const pins = readRepoPins(repoRoot);
   errors.push(...pins.errors);
 
-  const requiredChecks = evaluateRequiredChecks(checkResults);
-  errors.push(...requiredChecks.failures);
+  // Release evidence runs this script in CI, so only a later, strict run can require it.
+  const requiredChecks = evaluateCheckRunsGate(
+    checkRuns,
+    sourceSha,
+    strictRelease ? PROMOTION_CHECKS : REQUIRED_CHECKS
+  );
+  errors.push(...requiredChecks.failures.map((failure) => `Required check did not succeed: ${failure}.`));
 
   const targetValidation = validateWebAppTarget({
     targetOrigin,
@@ -514,6 +569,7 @@ export function qualifyWebAppRelease({
     const inspected = inspectDistArtifact(distDir, {
       apiUrl: buildConfig.validated ? apiUrl : null,
       googleClientId: buildConfig.validated ? googleClientId : null,
+      publicDir: path.join(repoRoot, "public"),
     });
     errors.push(...inspected.errors);
     artifact = {
@@ -524,12 +580,14 @@ export function qualifyWebAppRelease({
       index_html_sha256: inspected.index_html_sha256,
       referenced_assets: inspected.referenced_assets,
     };
-  } else if (strictRelease) {
-    errors.push("Strict release qualification requires --dist <dir> (or --build-release) for the actual built artifact.");
-  } else {
+  } else if (!strictRelease) {
     openRisks.push(
       "Disposable CI builds use synthetic origins; rebuild this verified SHA with production VITE_API_URL and VITE_GOOGLE_CLIENT_ID and qualify dist/ before operator sign-off."
     );
+  }
+
+  if (strictRelease && !(distDir && builtFromCheckout)) {
+    errors.push("Strict release qualification requires --build-release, so that the artifact comes from this checkout.");
   }
 
   if (!vercelProjectId) {
@@ -565,8 +623,13 @@ export function qualifyWebAppRelease({
     live_qualification_policy: LIVE_QUALIFICATION_POLICY,
     promotable,
     strict_ready: strictReady,
-    required_checks: requiredChecks.checks,
-    all_required_checks_passed: requiredChecks.all_required_passed,
+    required_checks: Object.fromEntries(
+      requiredChecks.checks.map(({ name, ok, id = null, reason }) => [
+        name,
+        { result: ok ? "success" : reason, passed: ok, check_run_id: id },
+      ])
+    ),
+    all_required_checks_passed: requiredChecks.ok,
     runtime_pins: pins.runtime_pins,
     contract_pin: pins.contract_pin,
     target: {
@@ -598,8 +661,9 @@ export function formatMarkdownSummary(evidence) {
     `- **Repository:** \`${evidence.repository}\``,
     `- **Merged SHA:** \`${evidence.source_sha ?? "unknown"}\``,
     `- **Release approvers:** ${(evidence.release_approvers ?? []).map((u) => `@${u}`).join(", ")}`,
-    `- **web-app-verify:** \`${evidence.required_checks["web-app-verify"]?.result ?? "missing"}\``,
-    `- **web-app-e2e:** \`${evidence.required_checks["web-app-e2e"]?.result ?? "missing"}\``,
+    ...Object.entries(evidence.required_checks).map(
+      ([name, { result, check_run_id: id }]) => `- **${name}:** \`${result}\`${id ? ` (check run ${id})` : ""}`
+    ),
     `- **Runtime pins:** Node \`${evidence.runtime_pins.node}\`, npm \`${evidence.runtime_pins.npm}\`, prek \`${evidence.runtime_pins.prek}\``,
     `- **Backend contract pin:** \`${evidence.contract_pin?.revision ?? "missing"}\``,
     `- **Target:** Vercel \`${evidence.target.canonical_origin}\` (mirror \`${evidence.target.mirror_repository}\`, project ID \`${evidence.target.vercel_project_id ?? "unverified"}\`)`,
@@ -617,13 +681,19 @@ export function formatMarkdownSummary(evidence) {
   return lines.join("\n") + "\n";
 }
 
+const FLAGS = ["--strict-release", "--build-release"];
+const OPTIONS = [
+  "--sha", "--dist", "--api-url", "--google-client-id", "--target-origin", "--vercel-project-id",
+  "--deployment-id", "--prev-deployment-id", "--prev-sha", "--json", "--summary",
+];
+
 function parseArgs(argv) {
   const args = {};
   for (let i = 0; i < argv.length; i += 1) {
     const token = argv[i];
-    if (token === "--strict-release" || token === "--build-release") {
+    if (FLAGS.includes(token)) {
       args[token] = true;
-    } else if (token.startsWith("--")) {
+    } else if (OPTIONS.includes(token)) {
       const value = argv[i + 1];
       if (value === undefined || value.startsWith("--")) {
         throw new Error(`Missing value for ${token}`);
@@ -641,14 +711,15 @@ function cleanGitEnv() {
   return Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_")));
 }
 
-function resolveGitHead(repoRoot) {
+function git(repoRoot, args) {
   try {
-    return execFileSync("git", ["-C", repoRoot, "rev-parse", "HEAD"], {
+    return execFileSync("git", ["-C", repoRoot, ...args], {
       env: cleanGitEnv(),
       encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
     }).trim();
   } catch {
-    return "";
+    return null;
   }
 }
 
@@ -688,11 +759,14 @@ if (isDirectRun) {
   const apiUrl = parsed["--api-url"] ?? process.env.RELEASE_VITE_API_URL ?? null;
   const googleClientId =
     parsed["--google-client-id"] ?? process.env.RELEASE_VITE_GOOGLE_CLIENT_ID ?? null;
-  const sourceSha = parsed["--sha"] ?? process.env.GITHUB_SHA ?? resolveGitHead(repoRoot);
+  const sourceSha = parsed["--sha"] ?? process.env.GITHUB_SHA ?? git(repoRoot, ["rev-parse", "HEAD"]);
 
   let distDir = parsed["--dist"] ? path.resolve(parsed["--dist"]) : null;
   let tempDistRoot = null;
   try {
+    const { payload: checkRuns, error: checkRunsError } = fetchCheckRuns(sourceSha);
+    if (checkRunsError) console.error(checkRunsError);
+
     if (parsed["--build-release"]) {
       const precheck = validateReleaseBuildConfig({ apiUrl, googleClientId });
       if (!precheck.valid) {
@@ -709,11 +783,9 @@ if (isDirectRun) {
     const evidence = qualifyWebAppRelease({
       repoRoot,
       sourceSha,
-      checkResults: {
-        "web-app-verify": parsed["--verify-result"] ?? process.env.WEB_APP_VERIFY_RESULT,
-        "web-app-e2e": parsed["--e2e-result"] ?? process.env.WEB_APP_E2E_RESULT,
-      },
+      checkRuns,
       distDir,
+      builtFromCheckout: Boolean(parsed["--build-release"]),
       apiUrl,
       googleClientId,
       targetOrigin: parsed["--target-origin"] ?? CANONICAL_ORIGIN,
