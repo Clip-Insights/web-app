@@ -1,4 +1,5 @@
 import { getApiUrl } from './apiService';
+import { parseFileListResponse, parseUploadedFile } from './httpContracts';
 
 /**
  * @typedef {import('./apiService').AuthRequest} AuthRequest
@@ -16,7 +17,7 @@ const FILES_URL = () => getApiUrl('userspace/files/');
  */
 export async function fetchFiles(authRequest) {
   const response = await authRequest({ method: 'get', url: FILES_URL() });
-  return response?.data?.files || [];
+  return parseFileListResponse(response?.data);
 }
 
 /**
@@ -41,7 +42,7 @@ export async function uploadFile(authRequest, file, folderId = null) {
   form.append('file', file);
   if (folderId != null) form.append('folder_id', String(folderId));
   const response = await authRequest({ method: 'post', url: FILES_URL(), data: form, headers: { 'Content-Type': 'multipart/form-data' } });
-  return response.data.file;
+  return parseUploadedFile(response?.data);
 }
 
 /**

@@ -26,7 +26,7 @@ describe('auth service', () => {
   });
 
   it('sends the Google credential as a token', async () => {
-    fetch.mockResolvedValue(json({ token: {} }));
+    fetch.mockResolvedValue(json({ token: { access: 'a', refresh: 'r' } }));
     await signInWithGoogle('google-token');
     expect(fetch.mock.calls[0][0]).toMatch(/account\/google-login\/$/);
     expect(sent()).toEqual({ token: 'google-token' });

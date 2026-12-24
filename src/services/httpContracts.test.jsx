@@ -1,3 +1,4 @@
+import axios from 'axios';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
@@ -6,13 +7,21 @@ import profileContract from '../../contracts/http/profile.json';
 import myPlanContract from '../../contracts/http/my_plan_and_quota.json';
 import publicCatalogContract from '../../contracts/http/public_catalog.json';
 import billingContract from '../../contracts/http/billing.json';
-import { signIn } from './authService';
-import { fetchProfile, updateProfileName } from './accountService';
+import accountContract from '../../contracts/http/account.json';
+import libraryToolsContract from '../../contracts/http/library_tools.json';
+import libraryContract from '../../contracts/http/files_and_sync.json';
+import { signIn, signInWithGoogle, signUp, signUpWithGoogle } from './authService';
+import { fetchProfile, requestPasswordReset, resendVerification, updatePassword, updateProfileName, verifyEmail } from './accountService';
+import { refreshSession } from './apiService';
+import { fetchStorage } from './storageService';
+import { fetchFiles, uploadFile } from './fileService';
+import { createFolderRequest, deleteFolderRequest, fetchFolders } from './folderService';
 import { fetchMyPlan, fetchPlans, formatResetTime } from './planService';
 import { fetchBillingCatalog } from './billingService';
 import { aiAllowance, formatClock, leftLabel } from '@/lib/allowance';
 import { parseUtcIsoTimestamp } from '@/lib/timestamp';
 import Login from '@/pages/Login/Login';
+import Signup from '@/pages/Signup/Signup';
 import Settings from '@/pages/Settings/Settings';
 import Pricing from '@/pages/Pricing/Pricing';
 import UsageStrip from '@/components/Dashboard/UsageStrip';
@@ -41,6 +50,10 @@ const emailLoginOp = operationById(emailLoginContract, 'email_login');
 const profileOp = operationById(profileContract, 'profile_get');
 const plansMeOp = operationById(myPlanContract, 'plans_me');
 const subscriptionOp = operationById(billingContract, 'billing_subscription');
+const signupOp = operationById(accountContract, 'signup');
+const googleLoginOp = operationById(accountContract, 'google_login');
+const tokenRefreshOp = operationById(accountContract, 'token_refresh');
+const storageInfoOp = operationById(libraryToolsContract, 'storage_info');
 const plansListOp = operationById(publicCatalogContract, 'plans_list');
 const billingCatalogOp = operationById(publicCatalogContract, 'billing_catalog');
 
@@ -438,7 +451,7 @@ describe('public_catalog HTTP contracts (GET /api/plans/ and GET /api/billing/ca
   it('renders public_catalog contract fixtures in Pricing (annual selection, unsynced Coming soon, empty unavailable)', async () => {
     const authRequest = vi.fn(async (config) => {
       if (config.url.includes('plans/me/')) return { data: plansMeOp.success.body };
-      if (config.url.includes('storage-info')) return { data: { allowed_space: 100 * 1024 * 1024, used_space: 0 } };
+      if (config.url.includes('storage-info')) return { data: storageInfoOp.null.body };
       if (config.url.includes('billing/subscription/')) return { data: subscriptionOp.null.body };
       throw new Error(`Unexpected authRequest ${config.url}`);
     });
@@ -487,5 +500,128 @@ describe('public_catalog HTTP contracts (GET /api/plans/ and GET /api/billing/ca
     mountPricing('/pricing');
     expect(await screen.findByText(/Plans are currently unavailable/)).toBeTruthy();
     expect(screen.queryByRole('table')).toBeNull();
+  });
+});
+
+describe('account HTTP contract (/api/account/*)', () => {
+  it.each([['sign-in', signInWithGoogle], ['sign-up', signUpWithGoogle]])(
+    'reads the Google %s tokens and rejects a reply without them',
+    async (_name, request) => {
+      for (const sample of [googleLoginOp.success, googleLoginOp.extra_field]) {
+        fetch.mockResolvedValueOnce(jsonResponse(sample.body, sample.status));
+        expect((await request('google-token')).token).toEqual(googleLoginOp.success.body.token);
+      }
+      for (const sample of Object.values(googleLoginOp.invalid_type)) {
+        fetch.mockResolvedValueOnce(jsonResponse(sample.body, sample.status));
+        await expect(request('google-token')).rejects.toThrow('Invalid login response');
+      }
+    },
+  );
+
+  it.each(Object.entries(googleLoginOp.error))('shows the server guidance for Google error %s', async (_name, sample) => {
+    fetch.mockResolvedValueOnce(jsonResponse(sample.body, sample.status));
+    await expect(signInWithGoogle('google-token')).rejects.toMatchObject({ status: sample.status, message: sample.body.error });
+  });
+
+  it('reads the refreshed access token and rejects a reply without one', async () => {
+    const post = vi.spyOn(axios, 'post');
+    for (const sample of [tokenRefreshOp.success, tokenRefreshOp.extra_field]) {
+      post.mockResolvedValueOnce({ data: sample.body });
+      expect(await refreshSession('<jwt>')).toBe('<jwt>');
+    }
+    for (const sample of Object.values(tokenRefreshOp.invalid_type)) {
+      post.mockResolvedValueOnce({ data: sample.body });
+      await expect(refreshSession('<jwt>')).rejects.toThrow('The session could not be refreshed');
+    }
+  });
+
+  const recovery = {
+    password_reset_request: () => requestPasswordReset('contract.user@example.test'),
+    password_reset_confirm: () => updatePassword('uid', 'token', 'synthetic-password-2'),
+    email_verify: () => verifyEmail('uid', 'token'),
+    verification_resend: () => resendVerification('contract.user@example.test'),
+  };
+  it.each(Object.entries(recovery).flatMap(([id, request]) =>
+    Object.entries(operationById(accountContract, id).error).map(([name, sample]) => [`${id}.${name}`, request, sample]),
+  ))('passes on the status and guidance of %s', async (_name, request, sample) => {
+    const guidance = sample.body.error ?? Object.values(sample.body.errors)[0][0];
+    fetch.mockResolvedValueOnce(jsonResponse(sample.body, sample.status));
+    await expect(request()).rejects.toMatchObject({ status: sample.status, message: guidance });
+  });
+
+  it('tells a returning visitor to sign in, which depends on the wording of the server error', async () => {
+    const taken = signupOp.error.email_taken;
+    fetch.mockImplementation(async (url) =>
+      String(url).endsWith('/account/signup/') ? jsonResponse(taken.body, taken.status) : jsonResponse(plansListOp.success.body));
+    await expect(signUp(taken.request.email, taken.request.password)).rejects.toMatchObject({
+      status: taken.status,
+      fieldErrors: taken.body.errors,
+    });
+    render(
+      <AuthContext.Provider value={{ isAuthenticated: false, login: vi.fn(), authRequest: vi.fn(), logout: vi.fn() }}>
+        <MemoryRouter initialEntries={['/signup']}><Signup /></MemoryRouter>
+      </AuthContext.Provider>,
+    );
+    fireEvent.change(screen.getByLabelText('Email address'), { target: { value: taken.request.email } });
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: taken.request.password } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create free account' }));
+    expect(await screen.findByText('An account with this email already exists. Sign in instead.')).toBeTruthy();
+  });
+});
+
+describe('storage_info HTTP contract (GET /api/userspace/storage-info/)', () => {
+  const read = (sample) => fetchStorage(vi.fn(async () => ({ data: sample.body })));
+
+  it('converts the sizes to megabytes, with 0 for an empty library', async () => {
+    expect(await read(storageInfoOp.success)).toEqual({ totalMb: 100, usedMb: 3072 / 1024 / 1024 });
+    expect(await read(storageInfoOp.extra_field)).toEqual(await read(storageInfoOp.success));
+    expect(await read(storageInfoOp.null)).toEqual({ totalMb: 100, usedMb: 0 });
+  });
+
+  it('rejects sizes it cannot read and ignores the one it never uses', async () => {
+    const { null_remaining_space: unread, ...unreadable } = storageInfoOp.invalid_type;
+    for (const sample of Object.values(unreadable)) await expect(read(sample)).rejects.toThrow('Storage unavailable');
+    expect(await read(unread)).toEqual(await read(storageInfoOp.success));
+  });
+});
+
+describe('library HTTP contract (/api/userspace/files/, /api/userspace/folders/)', () => {
+  const op = (id) => operationById(libraryContract, id);
+  const answer = (body) => vi.fn(async () => ({ data: body }));
+
+  it('reads the recorded files and folders, with empty lists for an empty library', async () => {
+    const files = op('files_list');
+    for (const sample of [files.success, files.null, files.extra_field, files.variants.empty_library]) {
+      expect(await fetchFiles(answer(sample.body))).toEqual(sample.body.files);
+    }
+    const folders = op('folders_list');
+    for (const sample of [folders.success, folders.null, folders.extra_field]) {
+      expect(await fetchFolders(answer(sample.body))).toEqual(sample.body);
+    }
+    const upload = op('files_upload').success.body;
+    expect(await uploadFile(answer(upload), new File(['pdf'], 'upload.pdf'))).toEqual(upload.file);
+    const created = op('folders_create').success.body;
+    expect(await createFolderRequest(answer(created), created.name)).toEqual(created);
+  });
+
+  it('never shows an unreadable reply as an empty library', async () => {
+    for (const body of [op('files_list').invalid_type.files_not_array.body, {}, null, { files: [{ name: 'no-id.pdf' }] }]) {
+      await expect(fetchFiles(answer(body))).rejects.toThrow('Unexpected files response');
+    }
+    for (const body of [op('folders_list').invalid_type.wrapped_object.body, null, [{ id: 'f1' }]]) {
+      await expect(fetchFolders(answer(body))).rejects.toThrow('Unexpected folders response');
+    }
+    const missingFile = op('files_upload').invalid_type.missing_file_object.body;
+    await expect(uploadFile(answer(missingFile), new File(['pdf'], 'upload.pdf'))).rejects.toThrow('Unexpected upload response');
+    await expect(createFolderRequest(answer({ name: 'No id' }), 'No id')).rejects.toThrow('Unexpected folders response');
+  });
+
+  it('rejects a folder deletion that left files behind, and only that one', async () => {
+    await expect(deleteFolderRequest(answer(op('folders_delete').success.body), 'f1')).resolves.toBeUndefined();
+    // 207 bodies from the backend's folder deletion view; the samples do not record them.
+    const processed = { success: true, message: 'All files were processed, but some had errors', s3_errors: ['x'] };
+    await expect(deleteFolderRequest(answer(processed), 'f1')).resolves.toBeUndefined();
+    const partial = { success: false, message: 'Partial deletion completed', files_deleted: 1, files_remaining: 2, s3_errors: ['x'] };
+    await expect(deleteFolderRequest(answer(partial), 'f1')).rejects.toThrow('Folder only partly deleted');
   });
 });

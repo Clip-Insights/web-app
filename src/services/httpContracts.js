@@ -9,6 +9,9 @@ import { isUtcIsoTimestamp } from '../lib/timestamp';
  * The dashboard accepts older login replies without the informational message.
  * @typedef {HttpContractComponents['schemas']['LoginResponse']} BackendLogin
  * @typedef {Pick<BackendLogin, 'token'> & Partial<Pick<BackendLogin, 'msg'>>} LoginResponse
+ * @typedef {HttpContractComponents['schemas']['RefreshedToken']} RefreshedToken
+ * The storage meter reads two of the sizes; the others may change freely.
+ * @typedef {Pick<HttpContractComponents['schemas']['StorageInfoResponse'], 'allowed_space' | 'used_space'>} StorageInfo
  * @typedef {HttpContractComponents['schemas']['UserProfile']} UserProfile
  * @typedef {HttpContractComponents['schemas']['Plan']} Plan
  * @typedef {HttpContractComponents['schemas']['UsageCounter']} UsageCounter
@@ -68,7 +71,7 @@ function isNonNegativeSafeInteger(value) {
 }
 
 /**
- * Validates POST /api/account/login/ success payloads.
+ * Validates POST /api/account/login/ and /api/account/google-login/ success payloads.
  * Accepts additive top-level and `token` fields; rejects missing or non-string tokens.
  * @param {unknown} value
  * @returns {LoginResponse}
@@ -85,6 +88,88 @@ export function parseLoginResponse(value) {
     throw new Error('Invalid login response');
   }
   return /** @type {LoginResponse} */ (value);
+}
+
+/**
+ * Validates POST /api/account/refresh-token/ success payloads.
+ * @param {unknown} value
+ * @returns {RefreshedToken}
+ */
+export function parseRefreshedToken(value) {
+  if (!isRecord(value) || !isNonEmptyString(value.access)) {
+    throw new Error('The session could not be refreshed. Please try again.');
+  }
+  return /** @type {RefreshedToken} */ (value);
+}
+
+/**
+ * Validates GET /api/userspace/storage-info/ payloads (sizes in bytes).
+ * @param {unknown} value
+ * @returns {StorageInfo}
+ */
+export function parseStorageInfo(value) {
+  if (
+    !isRecord(value) ||
+    value.message !== 'success' ||
+    !isNonNegativeFiniteNumber(value.allowed_space) ||
+    !isNonNegativeFiniteNumber(value.used_space)
+  ) {
+    throw new Error('Storage unavailable');
+  }
+  return /** @type {StorageInfo} */ (/** @type {unknown} */ (value));
+}
+
+/**
+ * Whether a file or folder record has what the library needs to show and act on
+ * it. Ids are compared as text and sizes are optional, so neither is stricter here.
+ * @param {unknown} value
+ * @returns {value is { id: string | number, name: string }}
+ */
+function isLibraryRecord(value) {
+  return isRecord(value) && (isNonEmptyString(value.id) || typeof value.id === 'number') && typeof value.name === 'string';
+}
+
+/**
+ * Validates GET /api/userspace/files/ payloads. No files is an empty list, so a
+ * missing one is an error and must never look like an empty library.
+ * @param {unknown} value
+ * @returns {import('./fileService').LibraryFile[]}
+ */
+export function parseFileListResponse(value) {
+  if (!isRecord(value) || !Array.isArray(value.files) || !value.files.every(isLibraryRecord)) {
+    throw new Error('Unexpected files response');
+  }
+  return /** @type {import('./fileService').LibraryFile[]} */ (value.files);
+}
+
+/**
+ * Validates POST /api/userspace/files/ success payloads.
+ * @param {unknown} value
+ * @returns {import('./fileService').LibraryFile}
+ */
+export function parseUploadedFile(value) {
+  if (!isRecord(value) || !isLibraryRecord(value.file)) throw new Error('Unexpected upload response');
+  return /** @type {import('./fileService').LibraryFile} */ (value.file);
+}
+
+/**
+ * Validates GET /api/userspace/folders/ payloads.
+ * @param {unknown} value
+ * @returns {import('./folderService').Folder[]}
+ */
+export function parseFolderListResponse(value) {
+  if (!Array.isArray(value)) throw new Error('Unexpected folders response');
+  return value.map(parseFolder);
+}
+
+/**
+ * Validates one folder, as listed or as created by POST /api/userspace/folders/.
+ * @param {unknown} value
+ * @returns {import('./folderService').Folder}
+ */
+export function parseFolder(value) {
+  if (!isLibraryRecord(value)) throw new Error('Unexpected folders response');
+  return value;
 }
 
 /**
