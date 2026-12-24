@@ -13,13 +13,13 @@ describe('vercel.json security headers', () => {
     (globalRule?.headers ?? []).map((h) => [h.key.toLowerCase(), h.value])
   );
 
-  it('sets clickjacking, MIME sniffing, referrer, permissions, and conservative HSTS headers on all routes', () => {
+  it('sets clickjacking, MIME sniffing, referrer, permissions, and host-only HSTS headers on all routes', () => {
     expect(globalRule).toBeTruthy();
     expect(headersByKey['x-frame-options']).toBe('DENY');
     expect(headersByKey['x-content-type-options']).toBe('nosniff');
     expect(headersByKey['referrer-policy']).toBe('strict-origin-when-cross-origin');
     expect(headersByKey['permissions-policy']).toContain('camera=()');
-    expect(headersByKey['strict-transport-security']).toBe('max-age=300');
+    expect(headersByKey['strict-transport-security']).toBe('max-age=63072000');
     expect(headersByKey['strict-transport-security']).not.toContain('preload');
   });
 

@@ -125,7 +125,7 @@ test.describe('Real browser CSP and security headers verification', () => {
 
     const response = await page.goto('/');
     expect(response?.headers()['content-security-policy']).toContain("'wasm-unsafe-eval'");
-    expect(response?.headers()['strict-transport-security']).toBe('max-age=300');
+    expect(response?.headers()['strict-transport-security']).toBe('max-age=63072000');
     expect(response?.headers()['x-frame-options']).toBe('DENY');
 
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Ada');
