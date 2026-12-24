@@ -7,8 +7,6 @@ import BrandMark from '@/components/Brand/BrandMark';
 
 const loadWorkspace = () => import('./Workspace');
 const Workspace = lazy(loadWorkspace);
-// A returning visitor with a saved session (AuthContext's "refresh" key) will need the
-// workspace, so start downloading it now, alongside the page, rather than after it.
 if (localStorage.getItem('refresh')) loadWorkspace();
 
 function MainLayout() {
@@ -18,8 +16,6 @@ function MainLayout() {
   const hideSidebarRoutes = ['/login', '/signup', '/reset-password'];
   const shouldHideSidebar = hideSidebarRoutes.includes(location.pathname) || location.pathname.startsWith('/reset-password/');
 
-  // Sign-in, sign-up and password pages fetch the workspace a little after they appear,
-  // once the browser is idle, so it is ready by the time the visitor signs in.
   useEffect(() => {
     if (!shouldHideSidebar) return undefined;
     const idle = window.requestIdleCallback ?? window.setTimeout;
@@ -31,8 +27,6 @@ function MainLayout() {
     return <main className="min-h-screen bg-background text-foreground"><Outlet /></main>;
   }
 
-  // Public pages (get started) seen while signed out: the brand and a
-  // way in, not a workspace sidebar whose links would bounce to sign-in.
   if (!isAuthenticated) {
     return (
       <div className="min-h-screen bg-background text-foreground">

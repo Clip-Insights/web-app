@@ -11,7 +11,6 @@ import { parseFileListResponse, parseUploadedFile } from './httpContracts';
 const FILES_URL = () => getApiUrl('userspace/files/');
 
 /**
- * Every file in the account's library.
  * @param {AuthRequest} authRequest
  * @returns {Promise<LibraryFile[]>}
  */
@@ -31,7 +30,6 @@ export async function renameFile(authRequest, fileId, name) {
 }
 
 /**
- * Uploads one file, optionally into a folder, and returns the saved record.
  * @param {AuthRequest} authRequest
  * @param {File} file
  * @param {LibraryFile['folder_id']} [folderId]
@@ -46,7 +44,6 @@ export async function uploadFile(authRequest, file, folderId = null) {
 }
 
 /**
- * Each existing endpoint changes one file; retain per-file results on partial failure.
  * @param {AuthRequest} authRequest
  * @param {Array<number | string>} ids
  * @param {'move' | 'delete'} action
@@ -74,7 +71,7 @@ export async function applyFileOperation(authRequest, ids, action, folderId) {
 /**
  * @param {{ type: string, size: number }} file
  * @param {UploadPlan} plan
- * @returns {string | null} a message for the user, or null when the upload is allowed
+ * @returns {string | null}
  */
 export function validateUpload(file, plan) {
   if (file.type !== 'application/pdf') return 'Choose a PDF file. Other file types aren’t supported for uploads yet.';
@@ -85,10 +82,6 @@ export function validateUpload(file, plan) {
   return null;
 }
 
-/**
- * Saves a stored PDF to the device. Files live on another origin, where the
- * `download` attribute of a link is ignored, so the bytes are fetched first.
- */
 export async function downloadFile(file) {
   const response = await fetch(file.path);
   if (!response.ok) throw new Error(`Download failed (${response.status})`);

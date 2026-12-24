@@ -27,7 +27,7 @@ const checks: {
   login: AssertEqual<LoginReturn['token'], Schemas['LoginResponse']['token']>;
   googleSignIn: AssertEqual<Awaited<ReturnType<typeof signInWithGoogle>>, LoginReturn>;
   googleSignUp: AssertEqual<Awaited<ReturnType<typeof signUpWithGoogle>>, LoginReturn>;
-  refreshedToken: AssertEqual<Awaited<ReturnType<typeof refreshSession>>, Schemas['RefreshedToken']['access']>;
+  refreshedToken: AssertEqual<Awaited<ReturnType<typeof refreshSession>>, Schemas['RefreshedToken']>;
   loginMessage: AssertEqual<LoginReturn['msg'], Schemas['LoginResponse']['msg'] | undefined>;
   plans: AssertEqual<PlansReturn, Schemas['Plan'][]>;
   planPriceIsNumber: AssertEqual<PlansReturn[number]['monthly_price_usd'], number>;
@@ -52,7 +52,6 @@ const checks: {
   checkout: true,
 };
 
-// Negative compile-time guards: numeric profile IDs and string prices must not typecheck.
 // @ts-expect-error UserProfile.id is a UUID string, never a number
 const invalidNumericProfileId: ProfileReturn['id'] = 17;
 // @ts-expect-error Plan.monthly_price_usd is a JSON number, never a string

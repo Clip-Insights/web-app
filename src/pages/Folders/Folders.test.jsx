@@ -8,12 +8,10 @@ import { LibraryProvider } from '../../context/LibraryContext';
 const request = vi.fn();
 vi.mock('../../context/useAuth', () => ({ useAuth: () => ({ authRequest: request, isAuthenticated: true }) }));
 
-// Two folders share a name; the "Latest" sort puts id 2 first and id 4 second.
 const chemistry = () => [
   { id: 2, name: 'Chemistry', created_date: '2024-01-02' },
   { id: 4, name: 'Chemistry', created_date: '2024-01-01' },
 ];
-// Counts and sizes come from the files: three in folder 2, one in folder 4.
 const files = () => [2, 2, 2, 4].map((folder_id, index) => ({ id: index + 10, name: `Notes ${index}.pdf`, path: '#', size: 1024 * 1024, created_date: '2024-02-01', folder_id }));
 const reply = config => ({ data: config.url.includes('folders/') ? (config.method === 'get' ? chemistry() : { ok: true }) : { files: files() } });
 const calls = method => request.mock.calls.map(([config]) => config).filter(config => config.method === method);

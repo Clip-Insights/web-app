@@ -9,9 +9,6 @@ import SelectionCheckbox from '../Cards/SelectionCheckbox';
 import { DRAG_TYPE, SORTS, fileTitle, formatBytes, formatShortDate, sameId } from '@/lib/library';
 import { cn } from '@/lib/utils';
 
-// Columns follow the table's own width, not the window's: the preview pane and the
-// sidebar both change how much room there is. What doesn't fit moves under the name.
-// Keys that move through the table. Modifiers and action keys alone don't reveal the cursor rail.
 const NAVIGATION_KEYS = new Set(['ArrowDown', 'ArrowUp', 'Home', 'End', 'Tab', 'j', 'k', 'J', 'K']);
 
 const SORT_LABELS = {
@@ -27,7 +24,6 @@ const COLUMNS = [
   { id: 'size', label: 'Size', sort: 'size', className: 'hidden w-24 text-right @lg:table-cell' },
 ];
 
-// Typing a new title saves on Enter or when focus leaves; Escape keeps the old name.
 function RenameField({ file, onSubmit, onCancel }) {
   const [draft, setDraft] = useState(fileTitle(file.name));
   const [saving, setSaving] = useState(false);
@@ -57,10 +53,6 @@ function RenameField({ file, onSubmit, onCancel }) {
 }
 RenameField.propTypes = { file: PropTypes.object.isRequired, onSubmit: PropTypes.func.isRequired, onCancel: PropTypes.func.isRequired };
 
-/**
- * The library's file table. One row at a time is the "cursor" (the only row in
- * the tab order); keyboard shortcuts act on it. Rows can be dragged onto a folder.
- */
 export default function LibraryTable({
   label, showFolder = true, files, folderById, sort, onSort, selected, onToggle, onToggleAll, busy = false,
   cursor, onCursor, focusCursor, openId = null, editingId, onRenameSubmit, onRenameCancel, onOpen, actionsFor, onDragStart,
@@ -81,7 +73,6 @@ export default function LibraryTable({
     return () => window.removeEventListener('pointerdown', clearKeyboard, true);
   }, [keyboardActive]);
   const allChecked = files.length > 0 && selected.length === files.length;
-  // A plain click opens the file in the app. Modified clicks keep the browser's new-tab behaviour.
   const openHere = (event, file, index) => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
@@ -156,14 +147,10 @@ export default function LibraryTable({
                 onFocus={(event) => {
                   const fromPointer = pointerDown.current;
                   pointerDown.current = false;
-                  // Focus anywhere in the row (the row, its title link, checkbox or menu)
-                  // makes it the target of row shortcuts, so Delete, E and M never act on
-                  // a different file than the one the learner tabbed to.
                   onCursor(index);
                   if (event.target === event.currentTarget && !fromPointer && event.currentTarget.matches?.(':focus-visible') !== false) setKeyboardActive(true);
                 }}
                 onClick={(event) => {
-                  // Clicks that only reach the row through portals (menus, dialogs) don't count.
                   if (!event.currentTarget.contains(event.target) || event.target.closest('a, button, input')) return;
                   onCursor(index);
                   onOpen(file);
@@ -171,7 +158,6 @@ export default function LibraryTable({
                 onDoubleClick={(event) => { if (!event.target.closest('a, button, input')) actionsFor(file)[0].onClick(); }}
                 className={cn(
                   'library-row group h-14 border-b outline-none last:border-b-0 sm:h-12',
-                  // The keyboard cursor is an outline and the open file a left bar with a tint, so the two read apart (and apart from hover).
                   showCursor && 'outline-2 -outline-offset-2 outline-ring',
                   !open && (showCursor ? 'bg-muted/60' : 'hover:bg-muted/40'),
                   open && 'shadow-[inset_2px_0_0_var(--primary)]',

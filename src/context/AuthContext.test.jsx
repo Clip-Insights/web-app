@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useState } from 'react';
+import PropTypes from 'prop-types';
 import axios from 'axios';
 import AES from 'crypto-js/aes';
 import { AuthProvider } from './AuthContext';
@@ -35,7 +36,6 @@ describe('session recovery', () => {
     axios.post.mockRejectedValueOnce(networkError).mockRejectedValueOnce(networkError).mockResolvedValueOnce({data:{access:token(300)}});
     axios.mockResolvedValue({data:{ok:true}});
     renderApp();
-    // The startup refresh failed too, but a network error is no reason to sign out.
     expect(await screen.findByText('Signed in')).toBeTruthy();
     fireEvent.click(screen.getByRole('button',{name:'Load'}));
     await screen.findByText('Retry available');
@@ -89,7 +89,6 @@ describe('token storage', () => {
     axios.post.mockReturnValue(new Promise(resolve => { finish = resolve; }));
     axios.mockResolvedValue({data:{ok:true}});
     renderApp();
-    // Nothing (in particular no guarded page or sign-in redirect) renders mid-refresh.
     expect(screen.getByRole('status',{name:'Opening your workspace'})).toBeTruthy();
     expect(screen.queryByText('Signed out')).toBeNull();
     await act(async () => finish({data:{access:fresh}}));
@@ -109,7 +108,6 @@ describe('token storage', () => {
     fireEvent.click(await screen.findByRole('button',{name:'Load three'}));
     await screen.findByText('Loaded');
     expect(axios).toHaveBeenCalledTimes(3);
-    // One failed startup attempt, then a single refresh for all three requests.
     expect(axios.post).toHaveBeenCalledTimes(2);
   });
   it('signs out locally, clears storage and logs no token when the server call fails', async () => {
@@ -149,7 +147,6 @@ describe('migration from encrypted storage', () => {
     expect(await screen.findByText('Signed in')).toBeTruthy();
     expect(localStorage.getItem('refresh')).toBe(refresh);
     expect(localStorage.getItem('access')).toBeNull();
-    // The still-valid migrated access token is used from memory; no refresh needed.
     expect(axios.post).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button',{name:'Load'}));
     await screen.findByText('Loaded');
@@ -279,13 +276,12 @@ describe('401 recovery', () => {
     renderApp();
     await screen.findByText('Signed in');
     axios.post.mockReset();
-    axios.post.mockResolvedValue({ data: {} }); // logout endpoint
+    axios.post.mockResolvedValue({ data: {} });
     axios.mockReset();
 
     const inflightA = deferred();
     axios.mockImplementationOnce(() => inflightA.promise);
 
-    // User A starts a write, waits until it is in flight, then signs out and User B signs in before A's 401 arrives.
     const requestA = api({ method: 'post', url: '/save-as-a', data: { owner: 'A' } });
     await waitFor(() => expect(axios).toHaveBeenCalledTimes(1));
     fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
@@ -299,7 +295,6 @@ describe('401 recovery', () => {
       await expect(requestA).rejects.toMatchObject({ response: { status: 401 } });
     });
 
-    // Must never retry User A's write with User B's token, refresh, or expire User B's session.
     expect(axios).toHaveBeenCalledTimes(1);
     expect(bearerOf(axios.mock.calls[0])).toBe(`Bearer ${userAAccess}`);
     expect(axios.post).not.toHaveBeenCalled();
@@ -328,5 +323,481 @@ describe('401 recovery', () => {
     });
 
     expect(screen.getByText('Signed out')).toBeTruthy();
+  });
+
+  it('persists a rotated refresh token and uses it on subsequent refreshes and sign-out', async () => {
+    const rotatedRefresh = token(7200);
+    const secondRefresh = token(10800);
+    const firstAccess = token(300);
+    const secondAccess = token(600);
+    axios.post.mockResolvedValueOnce({ data: { access: firstAccess, refresh: rotatedRefresh } });
+    renderApp();
+    await screen.findByText('Signed in');
+    expect(localStorage.getItem('refresh')).toBe(rotatedRefresh);
+
+    axios.post.mockReset();
+    axios.post.mockResolvedValueOnce({ data: { access: secondAccess, refresh: secondRefresh } });
+    axios.mockReset();
+    axios.mockRejectedValueOnce(unauthorized()).mockResolvedValueOnce({ data: { ok: true } });
+
+    await act(async () => { await api({ method: 'get', url: '/profile' }); });
+    expect(axios.post).toHaveBeenCalledTimes(1);
+    expect(axios.post.mock.calls[0][1]).toEqual({ refresh: rotatedRefresh });
+    expect(localStorage.getItem('refresh')).toBe(secondRefresh);
+
+    axios.post.mockReset();
+    axios.post.mockResolvedValueOnce({ data: {} });
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+    await screen.findByText('Signed out');
+    expect(axios.post.mock.calls[0][1]).toEqual({ refresh: secondRefresh });
+  });
+
+  it('retries with a newer refresh token written by another tab instead of ending the session', async () => {
+    const initialAccess = token(300);
+    const newerRefresh = token(7200);
+    const recoveredAccess = token(900);
+    const finalRefresh = token(14400);
+    axios.post.mockResolvedValueOnce({ data: { access: initialAccess } });
+    renderApp();
+    await screen.findByText('Signed in');
+
+    const pendingRefresh = deferred();
+    axios.post.mockReset();
+    axios.post
+      .mockReturnValueOnce(pendingRefresh.promise)
+      .mockResolvedValueOnce({ data: { access: recoveredAccess, refresh: finalRefresh } });
+    axios.mockReset();
+    axios.mockRejectedValueOnce(unauthorized()).mockResolvedValueOnce({ data: { ok: true } });
+
+    let response;
+    await act(async () => {
+      const requestPromise = api({ method: 'get', url: '/data' });
+      await waitFor(() => expect(axios.post).toHaveBeenCalledTimes(1));
+      localStorage.setItem('refresh', newerRefresh);
+      pendingRefresh.reject(unauthorized());
+      response = await requestPromise;
+    });
+
+    expect(response.data).toEqual({ ok: true });
+    expect(axios.post).toHaveBeenCalledTimes(2);
+    expect(axios.post.mock.calls[1][1]).toEqual({ refresh: newerRefresh });
+    expect(localStorage.getItem('refresh')).toBe(finalRefresh);
+    expect(screen.getByText('Signed in')).toBeTruthy();
+  });
+});
+
+const userToken = (userId, seconds, jti = Math.random().toString(36).slice(2)) =>
+  `header.${btoa(JSON.stringify({ user_id: userId, exp: Math.floor(Date.now() / 1000) + seconds, jti }))}.signature`;
+
+function createMockWebLocks() {
+  const tails = new Map();
+  return {
+    request(name, callback) {
+      const prev = tails.get(name) ?? Promise.resolve();
+      const next = prev.then(() => callback({ name }), () => callback({ name }));
+      tails.set(name, next.catch(() => undefined));
+      return next;
+    },
+  };
+}
+
+describe('cross-tab serialization and account-switch isolation', () => {
+  it('serializes simultaneous cross-tab refreshes with Web Locks under strict rotation+blacklist without signing out', async () => {
+    const originalLocks = navigator.locks;
+    Object.defineProperty(navigator, 'locks', {
+      configurable: true,
+      value: createMockWebLocks(),
+    });
+
+    try {
+      const r1 = userToken('user-a', 3600, 'r1');
+      const r2 = userToken('user-a', 3600, 'r2');
+      const r3 = userToken('user-a', 3600, 'r3');
+      const a0 = userToken('user-a', 300, 'a0');
+      const a1 = userToken('user-a', 300, 'a1');
+      const a2 = userToken('user-a', 300, 'a2');
+      const a3 = userToken('user-a', 300, 'a3');
+      localStorage.setItem('refresh', r1);
+
+      const activeRefresh = new Set([r1]);
+      const blacklistedRefresh = new Set();
+      const refreshSeq = [
+        { from: r1, access: a2, refresh: r2 },
+        { from: r2, access: a3, refresh: r3 },
+      ];
+      let initCalls = 0;
+
+      axios.post.mockImplementation(async (_url, body) => {
+        if (initCalls < 2) {
+          initCalls += 1;
+          return { data: { access: initCalls === 1 ? a0 : a1 } };
+        }
+        const tokenSent = body?.refresh;
+        if (blacklistedRefresh.has(tokenSent) || !activeRefresh.has(tokenSent)) {
+          throw unauthorized();
+        }
+        const step = refreshSeq.find((s) => s.from === tokenSent);
+        if (!step) throw unauthorized();
+        activeRefresh.delete(tokenSent);
+        blacklistedRefresh.add(tokenSent);
+        activeRefresh.add(step.refresh);
+        // Simulate async network latency where an unlocked competitor would lose and get 401 before winner persists.
+        await Promise.resolve();
+        return { data: { access: step.access, refresh: step.refresh } };
+      });
+
+      const tabApis = {};
+      function TabProbe({ id }) {
+        const { isAuthenticated, sessionExpired, authRequest } = useAuth();
+        tabApis[id] = authRequest;
+        return <p data-testid={id}>{isAuthenticated ? 'Signed in' : sessionExpired ? 'Session expired' : 'Signed out'}</p>;
+      }
+      TabProbe.propTypes = { id: PropTypes.string.isRequired };
+
+      render(
+        <>
+          <AuthProvider><TabProbe id="tab-1" /></AuthProvider>
+          <AuthProvider><TabProbe id="tab-2" /></AuthProvider>
+        </>
+      );
+      await waitFor(() => {
+        expect(screen.getByTestId('tab-1').textContent).toBe('Signed in');
+        expect(screen.getByTestId('tab-2').textContent).toBe('Signed in');
+      });
+
+      axios.mockImplementation(async (config) => {
+        if (config.headers.Authorization === `Bearer ${a2}` || config.headers.Authorization === `Bearer ${a3}`) {
+          return { data: { ok: config.url } };
+        }
+        throw unauthorized();
+      });
+
+      let results;
+      await act(async () => {
+        results = await Promise.all([
+          tabApis['tab-1']({ method: 'get', url: '/from-tab-1' }),
+          tabApis['tab-2']({ method: 'get', url: '/from-tab-2' }),
+        ]);
+      });
+
+      expect(results.map((r) => r.data.ok)).toEqual(['/from-tab-1', '/from-tab-2']);
+      expect(screen.getByTestId('tab-1').textContent).toBe('Signed in');
+      expect(screen.getByTestId('tab-2').textContent).toBe('Signed in');
+      expect(localStorage.getItem('refresh')).toBe(r3);
+    } finally {
+      Object.defineProperty(navigator, 'locks', { configurable: true, value: originalLocks });
+    }
+  });
+
+  it('handles a lost refresh response safely: preserves session on transient error and expires cleanly if server rotated+blacklisted', async () => {
+    const r1 = userToken('user-a', 3600, 'r1');
+    const a1 = userToken('user-a', 300, 'a1');
+    localStorage.setItem('refresh', r1);
+
+    axios.post.mockResolvedValueOnce({ data: { access: a1 } });
+    renderApp();
+    await screen.findByText('Signed in');
+
+    // First refresh response is lost (network drop after server rotated & blacklisted r1).
+    axios.post.mockReset();
+    axios.post
+      .mockRejectedValueOnce(new Error('Network Error'))
+      .mockRejectedValueOnce(unauthorized());
+    axios.mockReset();
+    axios.mockRejectedValue(unauthorized());
+
+    await act(async () => {
+      await expect(api({ method: 'get', url: '/lost-response' })).rejects.toThrow('Network Error');
+    });
+    expect(screen.getByText('Signed in')).toBeTruthy();
+    expect(localStorage.getItem('refresh')).toBe(r1);
+
+    // Subsequent attempt gets 401 from server -> expires cleanly without weakening replay protection.
+    await act(async () => {
+      await expect(api({ method: 'get', url: '/retry-after-loss' })).rejects.toMatchObject({ response: { status: 401 } });
+    });
+    expect(screen.getByText('Session expired')).toBeTruthy();
+    expect(localStorage.getItem('refresh')).toBeNull();
+  });
+
+  it('never replays user A DELETE as user B when another tab switches accounts during a 401', async () => {
+    const aRefresh = userToken('user-a', 3600, 'a-ref');
+    const aAccess = userToken('user-a', 300, 'a-acc');
+    const bRefresh = userToken('user-b', 3600, 'b-ref');
+    const bAccess = userToken('user-b', 300, 'b-acc');
+    localStorage.setItem('refresh', aRefresh);
+
+    axios.post.mockResolvedValueOnce({ data: { access: aAccess } });
+    renderApp();
+    await screen.findByText('Signed in');
+
+    const deleteGate = deferred();
+    axios.mockReset();
+    axios.mockImplementation((config) => {
+      if (config.headers.Authorization === `Bearer ${aAccess}`) return deleteGate.promise;
+      return Promise.resolve({ data: { deletedAs: config.headers.Authorization } });
+    });
+
+    axios.post.mockReset();
+    axios.post.mockResolvedValue({ data: { access: bAccess, refresh: userToken('user-b', 7200, 'b-ref-2') } });
+
+    const deletePromise = api({ method: 'delete', url: '/files/42' });
+    await waitFor(() => expect(axios).toHaveBeenCalledTimes(1));
+
+    // Tab 2 switches account to User B without firing a storage event yet.
+    localStorage.setItem('refresh', bRefresh);
+
+    await act(async () => {
+      deleteGate.reject(unauthorized());
+      await expect(deletePromise).rejects.toMatchObject({ response: { status: 401 } });
+    });
+
+    // Must never call refresh with B's token, must never retry DELETE as B, and must preserve B in storage.
+    expect(axios.post).not.toHaveBeenCalled();
+    expect(axios).toHaveBeenCalledTimes(1);
+    expect(bearerOf(axios.mock.calls[0])).toBe(`Bearer ${aAccess}`);
+    expect(localStorage.getItem('refresh')).toBe(bRefresh);
+    expect(screen.getByText('Session expired')).toBeTruthy();
+  });
+
+  it('never retries refresh with user B token when user A refresh fails after cross-tab account switch', async () => {
+    const aRefresh = userToken('user-a', 3600, 'a-ref');
+    const aAccess = userToken('user-a', 300, 'a-acc');
+    const bRefresh = userToken('user-b', 3600, 'b-ref');
+    localStorage.setItem('refresh', aRefresh);
+
+    axios.post.mockResolvedValueOnce({ data: { access: aAccess } });
+    renderApp();
+    await screen.findByText('Signed in');
+
+    const pendingRefresh = deferred();
+    axios.post.mockReset();
+    axios.post.mockReturnValueOnce(pendingRefresh.promise);
+    axios.mockReset();
+    axios.mockRejectedValueOnce(unauthorized());
+
+    let requestPromise;
+    await act(async () => {
+      requestPromise = api({ method: 'delete', url: '/files/99' });
+      await waitFor(() => expect(axios.post).toHaveBeenCalledTimes(1));
+      // Tab 2 switches to User B while Tab 1's refresh for A is already in flight.
+      localStorage.setItem('refresh', bRefresh);
+      pendingRefresh.reject(unauthorized());
+      await expect(requestPromise).rejects.toMatchObject({ response: { status: 401 } });
+    });
+
+    expect(axios.post).toHaveBeenCalledTimes(1);
+    expect(axios.post.mock.calls[0][1]).toEqual({ refresh: aRefresh });
+    expect(axios).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem('refresh')).toBe(bRefresh);
+    expect(screen.getByText('Session expired')).toBeTruthy();
+  });
+
+  it('prevents a late user A refresh success from overwriting user B in localStorage', async () => {
+    const aRefresh = userToken('user-a', 3600, 'a-ref');
+    const aAccess = userToken('user-a', 300, 'a-acc');
+    const aAccessLate = userToken('user-a', 600, 'a-acc-late');
+    const aRefreshLate = userToken('user-a', 7200, 'a-ref-late');
+    const bRefresh = userToken('user-b', 3600, 'b-ref');
+    localStorage.setItem('refresh', aRefresh);
+
+    axios.post.mockResolvedValueOnce({ data: { access: aAccess } });
+    renderApp();
+    await screen.findByText('Signed in');
+
+    const pendingRefresh = deferred();
+    axios.post.mockReset();
+    axios.post.mockReturnValueOnce(pendingRefresh.promise);
+    axios.mockReset();
+    axios.mockRejectedValueOnce(unauthorized());
+
+    await act(async () => {
+      const requestPromise = api({ method: 'post', url: '/notes' });
+      await waitFor(() => expect(axios.post).toHaveBeenCalledTimes(1));
+      // Tab 2 switches localStorage to User B before Tab 1's refresh resolves.
+      localStorage.setItem('refresh', bRefresh);
+      pendingRefresh.resolve({ data: { access: aAccessLate, refresh: aRefreshLate } });
+      await expect(requestPromise).rejects.toMatchObject({ response: { status: 401 } });
+    });
+
+    expect(localStorage.getItem('refresh')).toBe(bRefresh);
+    expect(axios).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('Session expired')).toBeTruthy();
+  });
+
+  it('prevents a late user A refresh success from reviving a session after another tab signed out', async () => {
+    const aRefresh = userToken('user-a', 3600, 'a-ref');
+    const aAccess = userToken('user-a', 300, 'a-acc');
+    const aAccessLate = userToken('user-a', 600, 'a-acc-late');
+    const aRefreshLate = userToken('user-a', 7200, 'a-ref-late');
+    localStorage.setItem('refresh', aRefresh);
+
+    axios.post.mockResolvedValueOnce({ data: { access: aAccess } });
+    renderApp();
+    await screen.findByText('Signed in');
+
+    const pendingRefresh = deferred();
+    axios.post.mockReset();
+    axios.post.mockReturnValueOnce(pendingRefresh.promise);
+    axios.mockReset();
+    axios.mockRejectedValueOnce(unauthorized());
+
+    await act(async () => {
+      const requestPromise = api({ method: 'get', url: '/profile' });
+      await waitFor(() => expect(axios.post).toHaveBeenCalledTimes(1));
+      localStorage.removeItem('refresh');
+      pendingRefresh.resolve({ data: { access: aAccessLate, refresh: aRefreshLate } });
+      await expect(requestPromise).rejects.toMatchObject({ response: { status: 401 } });
+    });
+
+    expect(localStorage.getItem('refresh')).toBeNull();
+    expect(screen.getByText('Signed out')).toBeTruthy();
+  });
+
+  it('prevents stale tab A logout from clearing or revoking user B session in localStorage', async () => {
+    const aRefresh = userToken('user-a', 3600, 'a-ref');
+    const aAccess = userToken('user-a', 300, 'a-acc');
+    const bRefresh = userToken('user-b', 3600, 'b-ref');
+    localStorage.setItem('refresh', aRefresh);
+
+    axios.post.mockResolvedValueOnce({ data: { access: aAccess } });
+    renderApp();
+    await screen.findByText('Signed in');
+
+    // Tab 2 switches to User B before user clicks Sign out in stale Tab 1.
+    localStorage.setItem('refresh', bRefresh);
+    axios.post.mockReset();
+    axios.post.mockResolvedValueOnce({ data: {} });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+    await screen.findByText('Signed out');
+
+    expect(localStorage.getItem('refresh')).toBe(bRefresh);
+    expect(axios.post).toHaveBeenCalledTimes(1);
+    expect(axios.post.mock.calls[0][1]).toEqual({ refresh: aRefresh });
+  });
+
+  it('ends stale tab A immediately when storage event signals an account switch to B without wiping B', async () => {
+    const aRefresh = userToken('user-a', 3600, 'a-ref');
+    const aAccess = userToken('user-a', 300, 'a-acc');
+    const bRefresh = userToken('user-b', 3600, 'b-ref');
+    localStorage.setItem('refresh', aRefresh);
+
+    axios.post.mockResolvedValueOnce({ data: { access: aAccess } });
+    renderApp();
+    await screen.findByText('Signed in');
+
+    localStorage.setItem('refresh', bRefresh);
+    act(() => {
+      window.dispatchEvent(new StorageEvent('storage', { key: 'refresh', oldValue: aRefresh, newValue: bRefresh }));
+    });
+
+    expect(screen.getByText('Session expired')).toBeTruthy();
+    expect(localStorage.getItem('refresh')).toBe(bRefresh);
+  });
+
+  it('clears refreshInFlight when navigator.locks.request rejects so subsequent refreshes recover', async () => {
+    const originalLocks = navigator.locks;
+    const r1 = userToken('user-a', 3600, 'r-lock-1');
+    const a1 = userToken('user-a', 300, 'a-lock-1');
+    const a2 = userToken('user-a', 600, 'a-lock-2');
+    localStorage.setItem('refresh', r1);
+
+    let failNextLock = false;
+    Object.defineProperty(navigator, 'locks', {
+      configurable: true,
+      value: {
+        request(_name, callback) {
+          if (failNextLock) {
+            failNextLock = false;
+            return Promise.reject(new DOMException('Lock request aborted', 'AbortError'));
+          }
+          return Promise.resolve().then(() => callback({ name: _name }));
+        },
+      },
+    });
+
+    try {
+      axios.post.mockResolvedValueOnce({ data: { access: a1 } });
+      renderApp();
+      await screen.findByText('Signed in');
+
+      axios.post.mockReset();
+      axios.post.mockResolvedValueOnce({ data: { access: a2 } });
+      axios.mockReset();
+      axios.mockImplementation(async (config) => {
+        if (config.headers.Authorization === `Bearer ${a2}`) return { data: { ok: true } };
+        throw unauthorized();
+      });
+
+      failNextLock = true;
+      await act(async () => {
+        await expect(api({ method: 'get', url: '/lock-rejected' })).rejects.toThrow('Lock request aborted');
+      });
+
+      // Second call must not reuse the stuck rejected promise; it acquires the lock and succeeds.
+      let recovered;
+      await act(async () => {
+        recovered = await api({ method: 'get', url: '/after-lock-reject' });
+      });
+      expect(recovered.data).toEqual({ ok: true });
+      expect(axios.post).toHaveBeenCalledTimes(1);
+    } finally {
+      Object.defineProperty(navigator, 'locks', { configurable: true, value: originalLocks });
+    }
+  });
+
+  it('never lets a newly signed-in account inherit an older session refresh promise or failure', async () => {
+    const aRefresh = userToken('user-a', 3600, 'a-ref-iso');
+    const aAccess = userToken('user-a', 300, 'a-acc-iso');
+    const bRefresh = userToken('user-b', 3600, 'b-ref-iso');
+    const bAccessExpired = userToken('user-b', -60, 'b-acc-exp');
+    const bAccessFresh = userToken('user-b', 600, 'b-acc-fresh');
+    localStorage.setItem('refresh', aRefresh);
+
+    const pendingRefreshA = deferred();
+    axios.post.mockResolvedValueOnce({ data: { access: aAccess } });
+
+    let ctx;
+    function AccountSwitchProbe() {
+      ctx = useAuth();
+      return <p>{ctx.isAuthenticated ? 'Signed in' : ctx.sessionExpired ? 'Session expired' : 'Signed out'}</p>;
+    }
+
+    render(<AuthProvider><AccountSwitchProbe /></AuthProvider>);
+    await screen.findByText('Signed in');
+
+    // Start User A's refresh (triggered by 401) and hold it pending.
+    axios.post.mockReset();
+    axios.post.mockImplementation(async (_url, body) => {
+      if (body?.refresh === aRefresh) return pendingRefreshA.promise;
+      if (body?.refresh === bRefresh) return { data: { access: bAccessFresh } };
+      return { data: {} };
+    });
+    axios.mockReset();
+    axios.mockImplementation(async (config) => {
+      if (config.headers.Authorization === `Bearer ${bAccessFresh}`) return { data: { ok: 'user-b' } };
+      throw unauthorized();
+    });
+
+    const userARequest = ctx.authRequest({ method: 'get', url: '/user-a-data' });
+    await waitFor(() => expect(axios.post).toHaveBeenCalledWith(expect.any(String), { refresh: aRefresh }, expect.any(Object)));
+
+    // Switch to User B while User A's refresh is still in flight (with an expired access token so B must refresh immediately).
+    act(() => {
+      ctx.login({ access: bAccessExpired, refresh: bRefresh });
+    });
+
+    // User B calls authRequest while User A's refresh is still unresolved, then User A's refresh fails.
+    const userBRequest = ctx.authRequest({ method: 'get', url: '/user-b-data' });
+    await act(async () => {
+      pendingRefreshA.reject(new Error('Network Error for User A'));
+      await expect(userARequest).rejects.toThrow('Network Error for User A');
+    });
+
+    const userBResult = await userBRequest;
+    expect(userBResult.data).toEqual({ ok: 'user-b' });
+    expect(localStorage.getItem('refresh')).toBe(bRefresh);
+    expect(screen.getByText('Signed in')).toBeTruthy();
   });
 });

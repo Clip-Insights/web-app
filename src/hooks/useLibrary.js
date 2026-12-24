@@ -9,24 +9,12 @@ import { isUnfiled, sameId, withTones } from '@/lib/library';
 
 const plural = (count, noun) => `${count} ${noun}${count === 1 ? '' : 's'}`;
 
-/** Holds the one library the workspace shares; see LibraryProvider. */
 export const LibraryContext = createContext(null);
 
-/**
- * The library from LibraryProvider (in MainLayout), so the sidebar's folder list
- * and the pages always show the same files and folders.
- */
 export default function useLibrary() {
   return useContext(LibraryContext);
 }
 
-/**
- * The whole library (every file and folder) with the operations on it. All files
- * load at once, so switching folders is instant and "Not in a folder" is a filter.
- * Folder counts and sizes are worked out from the files, so they stay right after
- * moves, uploads and deletes. Operations reject on failure so the dialog that
- * started them can stay open and offer a retry.
- */
 export function useLibraryState({ enabled = true } = {}) {
   const { authRequest } = useAuth();
   const accountUsage = useAccountUsage();
@@ -35,8 +23,6 @@ export function useLibraryState({ enabled = true } = {}) {
   const [status, setStatus] = useState(enabled ? 'loading' : 'idle');
   const [foldersError, setFoldersError] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  // The ids of the last completed move. Moves can start outside the file list (a drop
-  // on a sidebar folder), and the list uses this to deselect what has moved.
   const [lastMoved, setLastMoved] = useState(null);
 
   const load = useCallback(() => Promise.allSettled([
@@ -58,8 +44,6 @@ export function useLibraryState({ enabled = true } = {}) {
     return () => { active = false; };
   }, [enabled, load, attempt]);
 
-  // Files saved from the extension arrive while the app is open in another tab.
-  // A quiet reload keeps what's shown and ignores failures; the next one may work.
   const refreshing = useRef(false);
   const refresh = useCallback(async () => {
     if (!enabled || status !== 'ready' || refreshing.current) return;
@@ -71,8 +55,6 @@ export function useLibraryState({ enabled = true } = {}) {
     } finally { refreshing.current = false; }
   }, [enabled, status, load]);
 
-  // When only the files request failed, the folders still list but their counts and
-  // sizes are unknown (null), never zero.
   const filesFailed = status === 'error';
   const folders = useMemo(() => withTones(rawFolders).map(folder => {
     if (filesFailed) return { ...folder, items: null, size: null };
@@ -94,7 +76,6 @@ export function useLibraryState({ enabled = true } = {}) {
     toast.success('File renamed');
   }, [authRequest]);
 
-  // Per-file requests: a partial failure keeps the files that failed, so they can be retried.
   const move = useCallback(async (ids, folderId) => {
     const result = await applyFileOperation(authRequest, ids, 'move', folderId);
     const moved = new Set(result.successfulIds.map(String));
@@ -120,10 +101,8 @@ export function useLibraryState({ enabled = true } = {}) {
     return result;
   }, [authRequest, accountUsage]);
 
-  /** Returns an error message for the page to show, or null once uploaded. */
   const upload = useCallback(async (file, folderId = null) => {
     try {
-      // The plan decides the per-file limit; read it fresh in case it just changed.
       const plan = accountUsage?.plan?.data ?? (await fetchMyPlan(authRequest)).plan;
       const problem = validateUpload(file, plan);
       if (problem) return problem;
@@ -133,7 +112,6 @@ export function useLibraryState({ enabled = true } = {}) {
       toast.success(`${saved.name} uploaded`);
       return null;
     } catch (error) {
-      // Plan-limit rejections (429) carry a user-facing message from the backend.
       const detail = error.response?.data;
       return detail?.message || detail?.error || 'Your file couldn’t be uploaded. Check your connection and try again.';
     }
@@ -152,7 +130,6 @@ export function useLibraryState({ enabled = true } = {}) {
     toast.success(`Folder renamed to ${name}`);
   }, [authRequest]);
 
-  // The server deletes the folder's files with it.
   const deleteFolder = useCallback(async (folderId) => {
     try {
       await deleteFolderRequest(authRequest, folderId);

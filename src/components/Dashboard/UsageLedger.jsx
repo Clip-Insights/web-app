@@ -28,12 +28,6 @@ function OnNextPlan({ row, next, current }) {
   return <><span className="font-medium">{amount(row, theirs)}</span>{times > 1 && <span className="text-muted-foreground"> · {Number.isInteger(times) || times >= 10 ? Math.round(times) : times.toFixed(1)}×</span>}</>;
 }
 
-/**
- * The full ledger behind the usage strip's "Details": each allowance with what's
- * left, how much is used, when the next use comes back, and what the next plan up
- * gives. Narrow containers stack each row; the table roles are explicit so the
- * stacked rows keep their table meaning.
- */
 export default function UsageLedger({ account, plans, nowMs }) {
   const { plan, usage, storage } = account;
   const current = plans?.find(entry => entry.slug === plan.data?.slug) ?? null;

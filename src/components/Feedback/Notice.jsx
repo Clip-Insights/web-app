@@ -2,8 +2,6 @@ import PropTypes from 'prop-types';
 import { CircleAlert, CheckCircle2, Info } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 
-// Inline message. Errors are announced at once (role="alert"); other tones are
-// polite status updates so they don't interrupt a screen reader mid-sentence.
 export default function Notice({ children, tone = 'info', action }) {
   const Icon = tone === 'error' ? CircleAlert : tone === 'success' ? CheckCircle2 : Info;
   return <Alert role={tone === 'error' ? 'alert' : 'status'} className="gap-x-3 bg-background p-4">

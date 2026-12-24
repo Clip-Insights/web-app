@@ -10,8 +10,6 @@ import { Button } from '@/components/ui/button';
 import { fileTitle, formatBytes, formatLongDate } from '@/lib/library';
 import { cn } from '@/lib/utils';
 
-// An iframe reports no error when the browser can't show a PDF, so after this long
-// without a load event the pane offers a new tab instead.
 const PREVIEW_TIMEOUT_MS = 8000;
 
 function OpenInNewTab({ file }) {
@@ -48,7 +46,6 @@ function Frame({ file }) {
           <OpenInNewTab file={file} />
         </div>
       )}
-      {/* Kept mounted after the timeout: a slow PDF that does arrive still replaces the message. */}
       {file.path && <iframe
         title={`Preview of ${file.name}`}
         src={`${file.path}#view=FitH&navpanes=0`}

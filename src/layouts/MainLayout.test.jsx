@@ -3,15 +3,9 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import MainLayout from './MainLayout';
-// Preload the chunk MainLayout imports lazily. Otherwise the first render has to wait
-// for Vite to transform the whole workspace inside waitFor's 1 s, which times out on a
-// busy machine. A static import does that work while the file is collected, untimed.
 import './Workspace';
 
 const logout = vi.fn();
-// Stable like the real (useCallback) authRequest. A new function on every render
-// re-runs MainLayout's plan effect forever, and that stream of updates starves
-// React Router 7's transition-based navigation.
 const authRequest = vi.fn();
 const auth = { isAuthenticated: true };
 vi.mock('../context/useAuth', () => ({ useAuth: () => ({ isAuthenticated: auth.isAuthenticated, authRequest, logout }) }));
@@ -48,7 +42,6 @@ function renderAt(path) {
   );
 }
 
-// The signed-in shell is its own chunk: wait for it to replace the loading screen.
 async function renderWorkspace(path) {
   const view = renderAt(path);
   await waitFor(() => expect(screen.queryByRole('status', { name: 'Opening your workspace' })).toBeNull(), { timeout: 3000 });
@@ -122,7 +115,6 @@ describe('app shell', () => {
     await user.type(screen.getByLabelText('Folder name'), 'Maths');
     await user.click(screen.getByRole('button', { name: 'Create folder' }));
     const nav = screen.getByRole('navigation', { name: 'Workspace navigation' });
-    // The folder appears in the list before the route transition completes.
     expect(await within(nav).findByRole('link', { name: 'Maths 0', current: 'page' })).toBeTruthy();
   });
 
@@ -191,7 +183,6 @@ describe('app shell', () => {
   it('offers sign out once, in the account menu', async () => {
     const user = userEvent.setup();
     await renderWorkspace('/');
-    // The sidebar footer used to repeat it; only the account menu should offer it now.
     expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Your account' }));
     expect(screen.getByRole('menuitem', { name: 'Account settings' }).getAttribute('href')).toBe('/settings');

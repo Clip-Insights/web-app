@@ -3,8 +3,6 @@ import PropTypes from 'prop-types';
 import { useAuth } from './useAuth';
 import { LibraryContext, useLibraryState } from '../hooks/useLibrary';
 
-// The sidebar lists the folders and the pages list the files, so one provider
-// loads the library once and every view changes together.
 export function LibraryProvider({ children }) {
   const { isAuthenticated } = useAuth();
   const library = useLibraryState({ enabled: Boolean(isAuthenticated) });

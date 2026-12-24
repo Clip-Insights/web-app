@@ -29,7 +29,6 @@ const Dashboard = () => {
   const account = useAccountUsage();
   const library = useLibrary();
   const profile = useAccountProfile();
-  // The plan catalogue only adds the "next plan up" column, so a failure just hides it.
   const plans = useAsyncResource(fetchPlans);
   const uploadInput = useRef(null);
   const [uploading, setUploading] = useState(false);
@@ -62,7 +61,6 @@ const Dashboard = () => {
         {!emptyLibrary && <Button className="[@media(pointer:coarse)]:min-h-11" onClick={() => uploadInput.current?.click()} aria-busy={uploading} disabled={uploading || library.status !== 'ready'}>{uploading ? <Spinner aria-hidden="true" /> : <Upload aria-hidden="true" />}{uploading ? 'Uploading…' : 'Upload PDF'}</Button>}
       </div>
 
-      {/* A new account gets its next step and nothing else; quotas mean nothing yet. */}
       {noFiles ? (
         <SetupChecklist uploading={uploading} onUpload={() => uploadInput.current?.click()} />
       ) : (

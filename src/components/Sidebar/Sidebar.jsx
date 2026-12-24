@@ -25,15 +25,11 @@ import {
 import { UNFILED, draggedIds, isFileDrag, sameId } from '@/lib/library';
 import { cn } from '@/lib/utils';
 
-// Rows are 44px on phones (easy touch targets) and 36px with a mouse.
 const itemClass = 'h-11 gap-3 px-3 text-sidebar-foreground/80 md:h-9 [&_svg]:size-[18px]';
 const current = 'aria-[current=page]:bg-sidebar-accent aria-[current=page]:font-medium aria-[current=page]:text-sidebar-primary';
 const count = (value) => value == null ? null : <span className="ml-auto shrink-0 pl-1 text-xs tabular-nums text-muted-foreground">{value}</span>;
 const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' });
 
-// Must render inside <SidebarProvider> (see MainLayout). On desktop it is a fixed
-// column; on phones shadcn turns it into a slide-in sheet, which traps focus,
-// closes on Escape and returns focus to the menu button.
 export default function Sidebar() {
   const navigate = useNavigate();
   const { isMobile, setOpenMobile, state } = useSidebar();
@@ -42,7 +38,6 @@ export default function Sidebar() {
   const close = () => setOpenMobile(false);
   const signedIn = library && library.status !== 'idle';
 
-  // A collapsed sidebar is only moved off screen, so `inert` takes it out of the tab order.
   return (
     <SidebarRoot label="Workspace" description="Move between the pages of your workspace." inert={!isMobile && state === 'collapsed'}>
       <SidebarHeader className="min-h-16 flex-row items-center justify-between px-6 py-0">
@@ -112,7 +107,6 @@ export default function Sidebar() {
 function Item({ to, end, icon: Icon, label, extra, onNavigate, className }) {
   return (
     <SidebarMenuItem>
-      {/* NavLink marks the current page with aria-current="page"; style from that. */}
       <SidebarMenuButton asChild className={cn(itemClass, current, className)}>
         <NavLink to={to} end={end} onClick={onNavigate}>
           <Icon strokeWidth={1.6} aria-hidden="true" />
@@ -124,14 +118,11 @@ function Item({ to, end, icon: Icon, label, extra, onNavigate, className }) {
   );
 }
 
-/** Every folder, A to Z. Files dragged from the table can be dropped on one to move them. */
 function FolderList({ library, onNavigate }) {
   const [target, setTarget] = useState(null);
   if (library.status === 'loading') {
     return <SidebarMenu role="status" aria-label="Loading folders">{[0, 1, 2].map(row => <SidebarMenuItem key={row}><SidebarMenuSkeleton showIcon /></SidebarMenuItem>)}</SidebarMenu>;
   }
-  // A failed files request alone keeps the folders listed (without counts); the
-  // folder error is only for the folders request itself.
   if (library.foldersError) {
     return <p className="px-3 py-1 text-xs text-muted-foreground">Folders couldn’t load. <button type="button" onClick={library.retry} className="font-medium text-foreground underline underline-offset-2">Try again</button></p>;
   }
@@ -141,7 +132,6 @@ function FolderList({ library, onNavigate }) {
     onDrop: (event) => {
       event.preventDefault(); setTarget(null);
       const ids = draggedIds(event);
-      // The move reports its own result in a toast.
       if (ids.length) library.move(ids, folderId).catch(() => {});
     },
   });

@@ -29,16 +29,12 @@ export function createSyntheticJwt(overrides = {}) {
   const header = { alg: 'HS256', typ: 'JWT' };
   const payload = {
     user_id: USER_ID,
-    exp: 4070908800, // 2099-01-01T00:00:00Z
+    exp: 4070908800,
     ...overrides,
   };
   return `${base64Url(header)}.${base64Url(payload)}.e2e-signature`;
 }
 
-/**
- * Generates a syntactically valid 1-page PDF 1.4 buffer with exact xref byte
- * offsets so pdfjs-dist renders thumbnails and previews cleanly offline.
- */
 export function createSyntheticPdfBuffer(targetBytes = 4096) {
   const chunks = [];
   const header = '%PDF-1.4\n%\xE2\xE3\xCF\xD3\n';
@@ -50,7 +46,6 @@ export function createSyntheticPdfBuffer(targetBytes = 4096) {
     '3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R >>\nendobj\n',
   ];
 
-  // Put any extra size inside object 4's PDF comment stream so offsets stay exact.
   const overheadEstimate = 500;
   const padLength = Math.max(0, targetBytes - overheadEstimate);
   const streamContent = padLength > 0 ? `% ${'a'.repeat(padLength)}\n` : '';
@@ -109,7 +104,6 @@ function parseMultipartUpload(contentType, bodyBuffer) {
     const headerEnd = bodyBuffer.indexOf(headerSep, partStart);
     if (headerEnd !== -1 && headerEnd < next) {
       const headersText = bodyBuffer.slice(partStart, headerEnd).toString('utf8');
-      // Multipart bodies end with CRLF before the next boundary delimiter.
       const valueEnd = next >= 2 && bodyBuffer[next - 2] === 13 && bodyBuffer[next - 1] === 10
         ? next - 2
         : next;
@@ -133,7 +127,6 @@ function parseMultipartUpload(contentType, bodyBuffer) {
 }
 
 function buildInitialState() {
-  // K1-accurate shapes from backend/contracts/http/v1/*.json
   const plans = [
     {
       slug: 'guest',
@@ -272,10 +265,6 @@ function buildInitialState() {
   };
 }
 
-/**
- * Installs strict host isolation, console/pageerror guards, auth bootstrap, and
- * a stateful K1-accurate synthetic backend on the given browser context + page.
- */
 export async function installDashboardHarness(context, page, { baseURL } = {}) {
   const allowedAppOrigin = new URL(baseURL).origin;
   const state = buildInitialState();
@@ -287,9 +276,6 @@ export async function installDashboardHarness(context, page, { baseURL } = {}) {
   const unexpectedRequests = [];
   const pageErrors = [];
   const consoleErrors = [];
-  // Each entry is one HTTP error response the mock deliberately served. A console error
-  // consumes exactly one matching entry (same status and same request URL), so a later
-  // failure from another URL, or a repeat beyond what was served, still fails the test.
   const expectedHttpErrors = [];
   const expectHttpError = (status, request) => expectedHttpErrors.push({ status, url: request.url() });
 
@@ -358,8 +344,6 @@ export async function installDashboardHarness(context, page, { baseURL } = {}) {
     });
   }
 
-  // The app opens no WebSockets in these journeys. Close any that appear and record
-  // them so a future socket fails the suite instead of reaching the network.
   await context.routeWebSocket(/.*/, (ws) => {
     unexpectedRequests.push(`WEBSOCKET ${ws.url()}`);
     ws.close({ code: 1008, reason: 'WebSockets are blocked by the e2e harness' });
@@ -380,10 +364,7 @@ export async function installDashboardHarness(context, page, { baseURL } = {}) {
       return route.continue();
     }
 
-    // Local preview server (built dashboard bundle + static assets)
     if (parsed.origin === allowedAppOrigin) {
-      // @vercel/analytics injects /_vercel/insights/script.js in production builds.
-      // Fulfill with empty JS so Vite's SPA fallback doesn't serve HTML for a <script>.
       if (parsed.pathname.startsWith('/_vercel/insights/')) {
         return route.fulfill({
           status: 200,
@@ -394,7 +375,6 @@ export async function installDashboardHarness(context, page, { baseURL } = {}) {
       return route.continue();
     }
 
-    // Strict outbound host isolation: abort and record ANY external host.
     if (parsed.origin !== API_ORIGIN) {
       unexpectedRequests.push(`${request.method()} ${urlString}`);
       return route.abort('blockedbyclient');
@@ -408,7 +388,6 @@ export async function installDashboardHarness(context, page, { baseURL } = {}) {
     const { pathname } = parsed;
     requests.push({ method, pathname });
 
-    // Synthetic PDF object storage on the allowed mock origin
     if (method === 'GET' && pathname.startsWith('/storage/') && pathname.endsWith('.pdf')) {
       return route.fulfill({
         status: 200,
@@ -597,8 +576,6 @@ export async function installDashboardHarness(context, page, { baseURL } = {}) {
         (entry) => entry.method === method.toUpperCase() && pathPattern.test(entry.pathname),
       ).length;
     },
-    // For a test that triggers blocked traffic on purpose: returns the recorded blocked
-    // requests and clears them, together with the console errors Chromium logged for them.
     acknowledgeBlockedRequests() {
       const acknowledged = [...unexpectedRequests];
       unexpectedRequests.length = 0;

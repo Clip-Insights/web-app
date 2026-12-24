@@ -11,11 +11,6 @@ import { GUIDE_URL } from '@/lib/onboarding';
 
 const quiet = 'inline-flex min-h-11 items-center rounded-sm text-sm font-medium text-muted-foreground outline-none hover:text-foreground hover:underline focus-visible:ring-3 focus-visible:ring-ring/50';
 
-/**
- * The first steps for an empty library. Nothing tells the web app whether the
- * extension is installed or a PDF was exported, so nothing is ticked: one step is
- * open at a time, and the learner moves on (or back) themselves.
- */
 export default function SetupChecklist({ onUpload, uploading = false }) {
   const [current, setCurrent] = useState(0);
   const steps = [

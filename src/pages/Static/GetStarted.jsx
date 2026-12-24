@@ -13,10 +13,6 @@ import { GUIDE_URL } from '@/lib/onboarding';
 
 const WALKTHROUGH_URL = 'https://youtu.be/qP1heQSfVUA';
 
-/**
- * The three steps to a kept PDF. Nothing syncs from the extension, so only a PDF in
- * the library proves anything: it ticks all three.
- */
 function stepsFor({ signedIn, fileCount }) {
   const done = fileCount > 0;
   return [

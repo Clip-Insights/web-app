@@ -6,8 +6,6 @@ import RecoveryScreen from './RecoveryScreen';
 export default class AppErrorBoundary extends Component {
   state = { failed: false };
   static getDerivedStateFromError() { return { failed: true }; }
-  // Message and component stack only: a rejected request thrown into render
-  // would otherwise log its config, Bearer token included.
   componentDidCatch(error, info) { console.error('Application error:', error?.message, info.componentStack); }
   render() {
     return this.state.failed ? <RecoveryScreen code="!" title="A page came loose." description="Something broke on our side. Your saved PDFs are safe. Reloading usually fixes it." retry={() => window.location.reload()} /> : this.props.children;

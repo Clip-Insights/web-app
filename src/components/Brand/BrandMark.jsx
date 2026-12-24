@@ -1,13 +1,6 @@
 import PropTypes from 'prop-types';
 import { cn } from '@/lib/utils';
 
-/**
- * The Clip Insights logo and wordmark, drawn to match the marketing site's brand mark.
- * It is inline so it follows the theme: the tile and letters take the text colour and
- * the dot takes the brand blue. `label` is what screen readers hear; the lettering is
- * hidden from them. `compact` is the smaller phone-header size, which drops to the
- * logo alone on very narrow screens.
- */
 export default function BrandMark({ label, compact = false, className }) {
   return (
     <span data-slot="brand-mark" className={cn('inline-flex items-center font-bold whitespace-nowrap text-foreground', compact ? 'gap-1.5 text-[17px] sm:gap-2 sm:text-xl' : 'gap-[9px] text-[23px]', 'tracking-[-0.05em]', className)}>

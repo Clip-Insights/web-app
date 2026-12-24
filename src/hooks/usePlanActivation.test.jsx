@@ -19,6 +19,20 @@ describe('payment activation', () => {
     await act(async()=>vi.advanceTimersByTimeAsync(20000));
     expect(fetchMyPlan).toHaveBeenCalledTimes(2);
   });
+  it('confirms the plan in memory when session storage is blocked', async () => {
+    const blocked = () => { throw new DOMException('Storage blocked', 'SecurityError'); };
+    vi.stubGlobal('sessionStorage', { getItem: blocked, setItem: blocked, removeItem: blocked });
+    try {
+      fetchMyPlan.mockResolvedValue({ plan: { slug: 'pro' } });
+      const { result } = renderHook(() => usePlanActivation(request, true, confirmed));
+      await act(async () => result.current.begin('pro'));
+      expect(confirmed).toHaveBeenCalledOnce();
+      expect(result.current.status).toBe('confirmed');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('offers a status retry after a delay instead of assuming activation succeeded', async () => {
     fetchMyPlan.mockResolvedValue({plan:{slug:'free'}});
     const {result,unmount}=renderHook(()=>usePlanActivation(request,true,confirmed));

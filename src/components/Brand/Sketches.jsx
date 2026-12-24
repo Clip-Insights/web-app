@@ -1,4 +1,3 @@
-// The decorative drawings from the Clip Insights homepage.
 export function Underline(props) {
   return <svg aria-hidden="true" viewBox="0 0 403 24" preserveAspectRatio="none" fill="currentColor" {...props}>
     <path d="M3 18C66 4 164-.7 236 1c61 .5 109 5 159 14 8 2 9 5 2 5-70-8-124-12-192-11C116 10 60 16 5 23c-6 .6-6-3-2-5Z"/>

@@ -26,12 +26,20 @@ describe('account recovery', () => {
     fireEvent.change(screen.getByLabelText('New password'),{target:{value:'12345678'}});
     fireEvent.click(screen.getByRole('button',{name:'Update password'}));
     expect(updatePassword).not.toHaveBeenCalled();
-    expect(screen.getByRole('alert').textContent).toBe('Use at least 8 characters, including a letter and a number.');
+    expect(screen.getByRole('alert').textContent).toBe('Use at least 8 characters, including a letter and a number. Avoid common passwords or your email/name.');
     expect(screen.getByLabelText('New password').getAttribute('aria-invalid')).toBe('true');
     fireEvent.change(screen.getByLabelText('New password'),{target:{value:'securepass1'}});
     expect(screen.queryByRole('alert')).toBeNull();
     fireEvent.click(screen.getByRole('button',{name:'Update password'}));
     expect(await screen.findByRole('link',{name:'Request a new reset link'})).toBeTruthy();
+  });
+  it('surfaces server password-strength rejections like password1 without flagging the reset link as expired', async () => {
+    updatePassword.mockRejectedValue(Object.assign(new Error('This password is too common.'), { status: 400 }));
+    show('/reset-password/user/token', <ResetPasswordNew />, '/reset-password/:uid/:token');
+    fireEvent.change(screen.getByLabelText('New password'), { target: { value: 'password1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Update password' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('This password is too common.');
+    expect(screen.queryByRole('link', { name: 'Request a new reset link' })).toBeNull();
   });
   it('offers an explicit sign-in step after a successful password update', async () => {
     updatePassword.mockResolvedValue({});

@@ -18,7 +18,6 @@ const PAGES = [
   { to: '/folders', label: 'Folders', icon: Folder },
   { to: '/get-started', label: 'Get started', icon: BookOpen },
 ];
-// With nothing typed, show only the newest files; typing searches all of them.
 const RECENT = 5;
 function matchScore({ label, keywords }, query) {
   const name = label.toLowerCase();
@@ -27,10 +26,6 @@ function matchScore({ label, keywords }, query) {
   return defaultFilter(name, query, keywords);
 }
 
-/**
- * Jump to any page, folder or file by name. A file opens in the library, as a
- * click on its name does.
- */
 export default function CommandPalette({ open, onOpenChange }) {
   const navigate = useNavigate();
   const library = useLibrary();
@@ -98,8 +93,6 @@ export default function CommandPalette({ open, onOpenChange }) {
     { heading: 'Pages', items: PAGES.map(({ to, label, icon }) => ({ id: `page-${to}`, label, icon, select: go(to) })) },
   ];
   const items = groups.flatMap(group => group.items);
-  // Rank the complete result set before rendering so a freshly revealed match
-  // can outrank a fuzzy match that was already visible for the previous query.
   const results = query ? items.map(item => ({ item, score: matchScore(item, query) }))
     .filter(result => result.score > 0)
     .sort((a, b) => b.score - a.score)

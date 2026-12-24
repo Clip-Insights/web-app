@@ -1,7 +1,3 @@
-// Offline positive and negative tests for web-app L1 release qualification,
-// sync-vercel promotion gating, and L2 scheduled read-only availability checks.
-// Zero external network requests: live probes are tested strictly against loopback 127.0.0.1.
-
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import {
@@ -66,7 +62,6 @@ const checkRun = (id, name, headSha, extra = {}) => ({
   ...extra,
 });
 
-// A small Git checkout with the files the qualifier reads, so every revision is real.
 function makeCheckout(dir) {
   for (const rel of [
     ".nvmrc", "package.json", ".tool-versions", "vercel.json", "contracts",
@@ -386,7 +381,6 @@ describe("L1 release qualification (web-app)", () => {
   });
 
   describe("command line", () => {
-    // `gh` is a stub that answers for the fixture revision only, as GitHub would.
     const runCli = (dir, checkRuns, args = []) => {
       const bin = path.join(dir, "bin");
       mkdirSync(bin);
@@ -591,12 +585,10 @@ describe("sync-vercel.yml promotion gate (web-app)", () => {
 
   for (const testCase of gateCases) {
     it(`gate ${testCase.name}`, () => {
-      // Release evidence passes unless the case is about it.
       const payload = [...testCase.payload, { check_runs: testCase.evidence ?? [evidenceRun()] }];
       const jsResult = evaluateCheckRunsGate(payload, VALID_SHA);
       assert.equal(jsResult.ok, testCase.expected);
 
-      // Also execute the exact jq filter from .github/workflows/sync-vercel.yml when jq is installed.
       if (hasJq) {
         const jqFilter = jqMatch[1];
         const merged = execFileSync("jq", ["-s", "{check_runs: [.[].check_runs[]]}"], {
@@ -613,7 +605,6 @@ describe("sync-vercel.yml promotion gate (web-app)", () => {
   }
 });
 
-// Runs the workflow's own shell script against local bare repositories. Only `gh` is a stub.
 describe("sync-vercel.yml publishes exactly the revision that was verified (web-app)", () => {
   const workflow = readFileSync(path.join(REPO_ROOT, ".github/workflows/sync-vercel.yml"), "utf8");
   const script = workflow

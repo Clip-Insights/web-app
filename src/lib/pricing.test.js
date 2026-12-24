@@ -9,7 +9,6 @@ describe('annual savings badge', () => {
       pro: { annual_price_usd: 45, paddle_price_id_annual: 'pri_a' },
       premium: { annual_price_usd: 120, paddle_price_id_annual: 'pri_b' },
     };
-    // Pro saves exactly 25%; Premium saves 16.67%, which is not rounded up.
     expect(annualSaveLabel(plans, catalog)).toBe('Save up to 25%');
     expect(annualSaveLabel(plans, { premium: catalog.premium })).toBe('Save 16%');
   });

@@ -4,17 +4,9 @@ import { GoogleLogin, GoogleOAuthProvider } from '@react-oauth/google';
 import { AuthDivider } from './AuthActions';
 import { useResolvedTheme } from '@/hooks/useTheme';
 
-// Google's button takes a fixed pixel width between 200 and 400, so measure the
-// column and pass its width: full width on phones, capped at 400px elsewhere.
 const MIN_WIDTH = 200;
 const MAX_WIDTH = 400;
-// The provider loads Google's script (about 100 KB), so only pages with this button load it.
 
-// Without a client id, or when Google's script can't load (ad blocker, offline,
-// school network), there is nothing to click. Render nothing then, divider included,
-// so the form doesn't open with an empty box and an "or" that leads nowhere. While the
-// script is still loading, the space stays reserved but the divider is hidden, so a
-// working button appears without pushing the form down.
 export default function GoogleAuthButton({ text, divider, onSuccess, onError }) {
   const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
   const slot = useRef(null);

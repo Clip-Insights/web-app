@@ -1,6 +1,5 @@
 import { useEffect } from 'react';
 
-/** Ctrl+K (⌘K on a Mac) opens or closes the palette from anywhere in the workspace. */
 export default function useCommandPaletteHotkey(setOpen, enabled = true) {
   useEffect(() => {
     if (!enabled) return undefined;

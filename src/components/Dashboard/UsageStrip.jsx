@@ -11,7 +11,6 @@ import { formatClock, formatMegabytes, leftLabel, nextPlanUp } from '@/lib/allow
 import { formatStorage } from '../../services/planService';
 import { cn } from '@/lib/utils';
 
-/** The words for an allowance that is running low or used up, with when it comes back. */
 function warning(label, allowance, nowMs) {
   if (!allowance || allowance.status === 'ok') return null;
   const out = allowance.status === 'out';
@@ -20,7 +19,6 @@ function warning(label, allowance, nowMs) {
   return { label, out, text: `${label} ${out ? 'used up' : 'running low'}${clock ? ` · ${out ? 'back' : 'next back'} ${clock}` : ''}` };
 }
 
-// "86 of 100 MB" when both amounts share a unit, so it fits a third of a phone screen.
 function storageLabel({ used, limit }) {
   const usedText = formatMegabytes(used);
   const limitText = formatStorage(limit);
@@ -62,11 +60,6 @@ function Failed({ what, onRetry, className }) {
 }
 Failed.propTypes = { what: PropTypes.string.isRequired, onRetry: PropTypes.func.isRequired, className: PropTypes.string };
 
-/**
- * The plan and its allowances in one line, so quotas stay in view without taking the
- * page over. Anything running low or used up is named while collapsed; "Details"
- * opens the full ledger.
- */
 export default function UsageStrip({ account, plans, nowMs }) {
   const [open, setOpen] = useState(false);
   const { plan, usage, storage } = account;

@@ -7,7 +7,6 @@ import { parseUserProfile } from './httpContracts';
  */
 
 /**
- * Fetches the signed-in user's profile (`id` is always a UUID string).
  * @param {AuthRequest} authRequest
  * @returns {Promise<UserProfile>}
  */
@@ -17,7 +16,6 @@ export async function fetchProfile(authRequest) {
 }
 
 /**
- * Saves a new display name and returns the updated profile.
  * @param {AuthRequest} authRequest
  * @param {string} name
  * @returns {Promise<UserProfile>}

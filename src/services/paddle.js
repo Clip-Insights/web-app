@@ -1,14 +1,10 @@
-// Loads Paddle.js v2 once and initializes it for the given environment.
-// The client token is public by design; it can only open checkouts.
 let paddlePromise = null;
 const eventHandlers = new Set();
 
-// The script is usually blocked by an ad blocker or a school or work network. The
-// message stays technical for logs; screens check `code` and word it for learners.
-export const PADDLE_LOAD_FAILED = 'PADDLE_LOAD_FAILED';
+const PADDLE_LOAD_FAILED = 'PADDLE_LOAD_FAILED';
 export const isPaddleLoadError = (error) => error?.code === PADDLE_LOAD_FAILED;
 
-export const onPaddleEvent = (handler) => {
+const onPaddleEvent = (handler) => {
   eventHandlers.add(handler);
   return () => eventHandlers.delete(handler);
 };
@@ -45,13 +41,8 @@ export const loadPaddle = (environment, clientToken) => {
   return paddlePromise;
 };
 
-// The only transaction statuses that prove a closed checkout was not paid. A missing or
-// unfamiliar status proves nothing, so the payment stays unknown.
 const UNPAID_STATUSES = new Set(['draft', 'ready']);
 
-// True for this checkout, false for another, null for missing or conflicting evidence.
-// Paddle repeats our customData as `custom_data`, and the first event that matches it also
-// tells us Paddle's own checkout id.
 const checkoutMatcher = (checkoutId) => {
   let paddleId = null;
   return (data) => {
@@ -65,9 +56,6 @@ const checkoutMatcher = (checkoutId) => {
   };
 };
 
-// onClose and onError receive `paymentUnknown`. It is false on close only when Paddle says
-// this checkout was not paid. A completion can still follow an uncertain close, so
-// onSuccess may run after either of them.
 export const openCheckout = async (config, { onSuccess, onError, onClose } = {}) => {
   const paddle = await loadPaddle(config.environment, config.client_token);
   const belongs = checkoutMatcher(config.checkout_id);
@@ -76,10 +64,7 @@ export const openCheckout = async (config, { onSuccess, onError, onClose } = {})
   let ended = false;
   const unsubscribe = onPaddleEvent(event => {
     const match = belongs(event?.data);
-    // Once this checkout has ended, an event has to name it to count.
     if (match === false || (ended && (match !== true || event.name !== 'checkout.completed'))) return;
-    // Anything that unlocks a leased checkout has to be certainly about this one.
-    // Without a checkout_id there is no reservation to match or release.
     const certain = !config.checkout_id || match === true;
     const status = event?.data?.status;
     switch (event?.name) {
@@ -92,7 +77,6 @@ export const openCheckout = async (config, { onSuccess, onError, onClose } = {})
         break;
       case 'checkout.completed':
         if (!certain) {
-          // A later failure can describe another attempt. Keep the lease until confirmed.
           ambiguousCompletion = true;
           break;
         }

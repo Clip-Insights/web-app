@@ -3,7 +3,6 @@ import LibraryDialog from '../Cards/LibraryDialog';
 import { Kbd } from '@/components/ui/kbd';
 import { LIBRARY_SHORTCUTS, searchKeys, sidebarKeys } from '@/lib/shortcuts';
 
-/** Shortcuts work while focus is inside the library, so typing elsewhere never triggers them. */
 export default function ShortcutsDialog({ onClose }) {
   return (
     <LibraryDialog title="Keyboard shortcuts" description="These work while you’re in the file list, unless they say otherwise." onClose={onClose}>

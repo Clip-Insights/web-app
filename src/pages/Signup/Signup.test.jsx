@@ -115,7 +115,7 @@ describe('sign-up form', () => {
     await user.type(screen.getByLabelText('Password'), 'short');
     await user.click(screen.getByRole('button', { name: 'Create free account' }));
     const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toBe('Use at least 8 characters, including a letter and a number.');
+    expect(alert.textContent).toBe('Use at least 8 characters, including a letter and a number. Avoid common passwords or your email/name.');
     const password = screen.getByLabelText('Password');
     expect(password.getAttribute('aria-invalid')).toBe('true');
     expect(password.getAttribute('aria-describedby')).toContain(alert.id);

@@ -50,7 +50,6 @@ describe('checkout event lifecycle',()=>{
   }));
  });
  describe('for a leased checkout', () => {
-  // Paddle repeats our customData as `custom_data` and gives each checkout its own `che_` id.
   const mine = (extra = {}) => ({ id: 'che_mine', custom_data: { user_id: 'u1', checkout_id: 'chk_mine' }, ...extra });
   const other = (extra = {}) => ({ id: 'che_other', custom_data: { user_id: 'u1', checkout_id: 'chk_other' }, ...extra });
   const open = async (checkoutId = 'chk_mine') => {

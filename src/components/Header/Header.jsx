@@ -13,7 +13,6 @@ import { useSidebar } from '@/components/ui/sidebar';
 import { useAccountUsage } from '../../context/useAccountUsage';
 import { ariaKeys, searchKeys, sidebarKeys } from '@/lib/shortcuts';
 
-// Must render inside <SidebarProvider>; the menu button opens the sidebar on phones.
 export default function Header({ onSearch }) {
   const { state, toggleSidebar } = useSidebar();
   const expanded = state === 'expanded';
@@ -23,7 +22,6 @@ export default function Header({ onSearch }) {
     <div className="flex min-h-16 items-center justify-between gap-1.5 px-2 sm:gap-4 sm:px-6 md:px-8">
       <div className="flex min-w-0 items-center gap-0.5 sm:gap-3">
         <Button variant="ghost" size="icon" aria-label="Open navigation" onClick={toggleSidebar} className="md:hidden"><Menu className="size-[21px]" /></Button>
-        {/* Phones only: from md up the sidebar carries the brand. */}
         <Link to="/" className="flex min-h-11 items-center rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:hidden"><BrandMark label="Clip Insights dashboard" compact /></Link>
         <TooltipProvider delayDuration={300}>
           <Tooltip>
@@ -48,7 +46,6 @@ export default function Header({ onSearch }) {
         </>}
       </div>
       <div className="flex items-center gap-1 sm:gap-4">
-        {/* Phones only: from md up the sidebar already shows the plan and its usage. */}
         {plan?.status === 'loading'
           ? <div role="status" aria-label="Loading current plan" className="md:hidden"><Skeleton aria-hidden="true" className="h-8 w-20" /></div>
           : plan?.data && <Badge asChild variant="outline" className="h-8 px-2 text-muted-foreground hover:border-primary hover:text-primary sm:px-3 md:hidden"><Link to="/pricing">{plan.data.name} plan</Link></Badge>}

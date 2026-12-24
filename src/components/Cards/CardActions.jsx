@@ -3,7 +3,6 @@ import { MoreHorizontal } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 
-// Per-item "…" menu. Non-modal so a dialog opened from an item can take focus cleanly.
 export default function CardActions({ name, disabled = false, actions }) {
   return (
     <div className="absolute right-2 top-2 z-10 [@media(pointer:coarse)]:top-1.5 [@media(pointer:coarse)]:right-0.5">

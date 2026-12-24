@@ -1,6 +1,5 @@
 import { cn } from "cn"
 
-// Customized for Clip Insights: stops pulsing for people who ask for reduced motion.
 function Skeleton({
   className,
   ...props

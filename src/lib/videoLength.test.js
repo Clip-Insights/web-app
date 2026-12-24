@@ -13,7 +13,6 @@ describe('formatVideoLength', () => {
     [0, 'No AI summaries'],
     [null, 'No AI summaries'],
   ])('%s tokens reads "%s"', (tokens, expected) => {
-    // The length uses non-breaking spaces so it never wraps mid-value.
     expect(formatVideoLength(tokens).replace(/\u00a0/g, ' ')).toBe(expected);
     expect(formatVideoLength(tokens)).not.toMatch(/\d (h|min)/);
   });

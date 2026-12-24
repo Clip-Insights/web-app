@@ -1,6 +1,5 @@
 import { Camera } from 'lucide-react';
 
-// Match the slide and captured moment in the homepage's interactive player.
 export function SaturnSlide() {
   return (
     <div className="saturn-slide relative aspect-video overflow-hidden bg-foreground text-primary-foreground dark:bg-background dark:text-foreground">

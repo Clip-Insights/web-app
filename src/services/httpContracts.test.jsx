@@ -56,6 +56,7 @@ const tokenRefreshOp = operationById(accountContract, 'token_refresh');
 const storageInfoOp = operationById(libraryToolsContract, 'storage_info');
 const plansListOp = operationById(publicCatalogContract, 'plans_list');
 const billingCatalogOp = operationById(publicCatalogContract, 'billing_catalog');
+const passwordChangeOp = operationById(accountContract, 'password_change');
 
 beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn());
@@ -298,7 +299,6 @@ describe('plans_me HTTP contract (GET /api/plans/me/) and UTC timestamps / allow
     expect(formatClock(plusOffset, nowMs)).toBe(formatClock(zulu, nowMs));
     expect(formatClock(plusOffset, nowMs)).not.toBeNull();
 
-    // Reject numeric timestamps, missing timezone, non-UTC offsets, and impossible calendar dates.
     for (const bad of [1768557600, '', '2026-01-16', '2026-01-16T10:00:00', '2026-01-16T10:00:00+02:00', '2026-02-30T10:00:00Z', 'nonsense']) {
       expect(parseUtcIsoTimestamp(bad)).toBeNull();
       expect(formatResetTime(bad, nowMs)).toBeNull();
@@ -467,7 +467,6 @@ describe('public_catalog HTTP contracts (GET /api/plans/ and GET /api/billing/ca
         </AuthContext.Provider>,
       );
 
-    // 1) Normal success fixtures with extra fields: Pro annual selectable at $50/year (Save 16%).
     fetch.mockImplementation(async (url) => {
       if (String(url).endsWith('/api/plans/')) return jsonResponse(plansListOp.extra_field.body);
       if (String(url).endsWith('/api/billing/catalog/')) return jsonResponse(billingCatalogOp.extra_field.body);
@@ -478,7 +477,6 @@ describe('public_catalog HTTP contracts (GET /api/plans/ and GET /api/billing/ca
     expect(screen.getByText(/Billed \$50 per year · Save 16%/)).toBeTruthy();
     view.unmount();
 
-    // 2) Unsynced price IDs (empty strings): paid plan shows disabled Coming soon.
     fetch.mockImplementation(async (url) => {
       if (String(url).endsWith('/api/plans/')) return jsonResponse(plansListOp.success.body);
       if (String(url).endsWith('/api/billing/catalog/')) {
@@ -491,7 +489,6 @@ describe('public_catalog HTTP contracts (GET /api/plans/ and GET /api/billing/ca
     expect(comingSoon.disabled).toBe(true);
     view.unmount();
 
-    // 3) Empty plans_list.null ({ plans: [] }): shows unavailable message instead of an empty table.
     fetch.mockImplementation(async (url) => {
       if (String(url).endsWith('/api/plans/')) return jsonResponse(plansListOp.null.body);
       if (String(url).endsWith('/api/billing/catalog/')) return jsonResponse(billingCatalogOp.null.body);
@@ -523,16 +520,29 @@ describe('account HTTP contract (/api/account/*)', () => {
     await expect(signInWithGoogle('google-token')).rejects.toMatchObject({ status: sample.status, message: sample.body.error });
   });
 
-  it('reads the refreshed access token and rejects a reply without one', async () => {
+  it('reads the refreshed access token (and optional rotated refresh) and rejects invalid payloads', async () => {
     const post = vi.spyOn(axios, 'post');
     for (const sample of [tokenRefreshOp.success, tokenRefreshOp.extra_field]) {
       post.mockResolvedValueOnce({ data: sample.body });
-      expect(await refreshSession('<jwt>')).toBe('<jwt>');
+      expect(await refreshSession('<jwt>')).toEqual({ access: '<jwt>' });
     }
+    post.mockResolvedValueOnce({ data: tokenRefreshOp.variants.rotated.body });
+    expect(await refreshSession('<jwt>')).toEqual({
+      access: tokenRefreshOp.variants.rotated.body.access,
+      refresh: tokenRefreshOp.variants.rotated.body.refresh,
+    });
     for (const sample of Object.values(tokenRefreshOp.invalid_type)) {
       post.mockResolvedValueOnce({ data: sample.body });
       await expect(refreshSession('<jwt>')).rejects.toThrow('The session could not be refreshed');
     }
+  });
+
+  it('pins the structured 429 rate-limit response on password_change', () => {
+    const rateLimited = passwordChangeOp.error.rate_limited;
+    expect(rateLimited.status).toBe(429);
+    expect(rateLimited.body.code).toBe('limit_exceeded');
+    expect(rateLimited.body.reason).toBe('rate_limited');
+    expect(rateLimited.response_headers['Retry-After']).toBe('3600');
   });
 
   const recovery = {

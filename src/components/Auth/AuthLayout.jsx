@@ -4,11 +4,6 @@ import BrandMark from '@/components/Brand/BrandMark';
 import '@fontsource/inter/600.css';
 import { ArrowUpRight } from 'lucide-react';
 
-/**
- * The "study shelf" frame for sign-in, sign-up and recovery: the form on paper,
- * and on wide screens a lesson preview showing what people keep with Clip Insights.
- * Every screen in these flows uses it, so they read as one place.
- */
 export default function AuthLayout({ children, headline }) {
   return (
     <div className="min-h-screen bg-background text-foreground lg:grid lg:grid-cols-[1fr_1.05fr]">

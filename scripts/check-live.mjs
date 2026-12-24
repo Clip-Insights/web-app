@@ -1,7 +1,4 @@
 #!/usr/bin/env node
-// Bounded, safe, read-only availability and SPA-routing probe for Clip-Insights/web-app.
-// Scheduled / advisory ONLY — never part of required offline PR checks.
-// Performs read-only GET requests only: zero credentials, zero auth, zero payments, zero writes.
 
 import { writeFileSync } from "node:fs";
 import path from "node:path";

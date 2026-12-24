@@ -7,8 +7,6 @@ import { Input } from '@/components/ui/input';
 import { FolderOptionsSkeleton } from '../Loading/Skeletons';
 import LibraryDialog from './LibraryDialog';
 
-// Names a new folder and moves the file straight into it, so an empty library
-// never leaves the move half done.
 function NewFolderForm({ onCreate, onSelect, disabled, startOpen }) {
   const [open, setOpen] = useState(startOpen);
   const [name, setName] = useState('');

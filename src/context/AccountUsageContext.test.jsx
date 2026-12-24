@@ -47,7 +47,6 @@ describe('account usage provider', () => {
     auth.authRequest.mockResolvedValue(storage(40));
     render(<AccountUsageProvider><Probe /></AccountUsageProvider>);
     await screen.findByText('ready:60');
-    // Start inside act so the refetch can run; the promise settles afterwards.
     let result;
     await act(async () => { result = latest.refresh(); });
     expect(await result).toBe(true);

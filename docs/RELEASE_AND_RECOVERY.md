@@ -73,6 +73,20 @@ Then complete a manual operator smoke test with a designated test account (never
 2. Open `/signup?plan=pro&billing=annual` (or follow the link from `https://clipinsights.org/pricing?billing=annual`), sign in, and confirm Pro annual survives sign-in and shows explicit plan review before checkout opens.
 3. Verify library list, storage usage, and allowance display load cleanly against the intended production backend.
 
+### Security headers, CSP, HSTS, contract pins, and real preview checks
+
+- **Backend-first publish order & contract re-pin:** Merge and deploy the `Clip-Insights/backend` contract commit on `main` **before** merging client contract updates here. If the backend PR is squashed or rebased on merge, re-run `node scripts/http-contract.mjs /path/to/backend <final-backend-main-sha> && ./scripts/verify` so `contracts/http/lock.json` pins the real merged backend commit SHA (never fabricate a SHA).
+- **Staged JWT rotation and lost-response re-authentication:** `AuthContext` serializes cross-tab refreshes with Web Locks and persists optional rotated refresh tokens. Before the backend enables `JWT_BLACKLIST_AFTER_ROTATION=True` (stage 3), confirm operators accept that a lost refresh response (network drop or tab close after the server rotated and blacklisted the old token) intentionally forces a clean re-authentication on the next refresh to preserve single-use replay protection.
+- **GitHub repository security automation (external admin action):** Read-only GitHub API inspection confirmed that repository-level **Dependabot security updates**, **Secret scanning**, and **Secret scanning push protection** are currently disabled on `Clip-Insights/web-app` and require a repository administrator to enable in GitHub Settings -> Code security and analysis.
+- **HSTS (keep the live value):** `vercel.json` sets `Strict-Transport-Security: max-age=63072000`, the value `app.clipinsights.org` already serves. Do not lower it: browsers replace their stored HSTS lifetime with the latest header, so a shorter `max-age` weakens protection for returning users. Add `includeSubDomains` / `preload` only after verifying every subdomain under the host permanently serves HTTPS.
+- **CSP compatibility (least privilege):** `script-src` avoids `'unsafe-inline'` and `'unsafe-eval'`, hashes the inline theme script in `index.html`, and includes `'wasm-unsafe-eval'` strictly for PDF.js WebAssembly decoders (`jbig2.wasm`, `openjpeg.wasm`, `qcms_bg.wasm`) on scanned PDFs. `sandbox-cdn.paddle.com` is included alongside `cdn.paddle.com` for Paddle sandbox previews.
+- **Preview CORS configuration:** The production backend intentionally does not allow wildcard `*.vercel.app` origins in `CORS_ALLOWED_ORIGINS`. When verifying a Vercel Preview deployment against a non-production backend, add that exact preview origin to the staging backend's `CORS_ALLOWED_ORIGINS` (and confirm the preview `VITE_API_URL` origin is permitted by CSP `connect-src`). For PDF canvas rendering (`PdfReader`), the Backblaze B2 / S3 storage bucket's CORS policy must allow `https://app.clipinsights.org`; otherwise the UI falls back to the basic `<iframe>` viewer (`frame-src`).
+- **Remaining real preview/production checks (beyond offline Playwright CSP mocks):**
+  1. Real Google Identity Services sign-in button, One Tap / popup flow, and callback on `https://app.clipinsights.org` (confirm zero console CSP violations).
+  2. Real Paddle checkout overlay (sandbox in preview, live in production — without completing a real charge), including any payment-provider/3DS subframes and checkout styling.
+  3. Real scanned PDFs from production Backblaze B2 / S3 (including JBIG2/JPEG2000 streams that instantiate PDF.js WASM, plus both `PdfReader` canvas mode and basic `<iframe>` fallback).
+  4. Vercel Analytics (`va.vercel-scripts.com` / `vitals.vercel-insights.com`) script and beacon delivery on a real Vercel deployment.
+
 ## 4. Rollback and Recovery Drill
 
 If a release breaks sign-in, SPA routing, billing review, or library access on `app.clipinsights.org`:
