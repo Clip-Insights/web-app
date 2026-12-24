@@ -120,6 +120,59 @@ export function parseStorageInfo(value) {
 }
 
 /**
+ * Whether a file or folder record has what the library needs to show and act on
+ * it. Ids are compared as text and sizes are optional, so neither is stricter here.
+ * @param {unknown} value
+ * @returns {value is { id: string | number, name: string }}
+ */
+function isLibraryRecord(value) {
+  return isRecord(value) && (isNonEmptyString(value.id) || typeof value.id === 'number') && typeof value.name === 'string';
+}
+
+/**
+ * Validates GET /api/userspace/files/ payloads. No files is an empty list, so a
+ * missing one is an error and must never look like an empty library.
+ * @param {unknown} value
+ * @returns {import('./fileService').LibraryFile[]}
+ */
+export function parseFileListResponse(value) {
+  if (!isRecord(value) || !Array.isArray(value.files) || !value.files.every(isLibraryRecord)) {
+    throw new Error('Unexpected files response');
+  }
+  return /** @type {import('./fileService').LibraryFile[]} */ (value.files);
+}
+
+/**
+ * Validates POST /api/userspace/files/ success payloads.
+ * @param {unknown} value
+ * @returns {import('./fileService').LibraryFile}
+ */
+export function parseUploadedFile(value) {
+  if (!isRecord(value) || !isLibraryRecord(value.file)) throw new Error('Unexpected upload response');
+  return /** @type {import('./fileService').LibraryFile} */ (value.file);
+}
+
+/**
+ * Validates GET /api/userspace/folders/ payloads.
+ * @param {unknown} value
+ * @returns {import('./folderService').Folder[]}
+ */
+export function parseFolderListResponse(value) {
+  if (!Array.isArray(value)) throw new Error('Unexpected folders response');
+  return value.map(parseFolder);
+}
+
+/**
+ * Validates one folder, as listed or as created by POST /api/userspace/folders/.
+ * @param {unknown} value
+ * @returns {import('./folderService').Folder}
+ */
+export function parseFolder(value) {
+  if (!isLibraryRecord(value)) throw new Error('Unexpected folders response');
+  return value;
+}
+
+/**
  * Extracts user-facing guidance and per-field errors from backend account error
  * envelopes (`NonFieldErrors`, `FieldErrors`, `WrappedDetailError`, and legacy
  * `{detail|message|error|msg}` bodies).

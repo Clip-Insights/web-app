@@ -9,10 +9,13 @@ import publicCatalogContract from '../../contracts/http/public_catalog.json';
 import billingContract from '../../contracts/http/billing.json';
 import accountContract from '../../contracts/http/account.json';
 import libraryToolsContract from '../../contracts/http/library_tools.json';
+import libraryContract from '../../contracts/http/files_and_sync.json';
 import { signIn, signInWithGoogle, signUp, signUpWithGoogle } from './authService';
 import { fetchProfile, requestPasswordReset, resendVerification, updatePassword, updateProfileName, verifyEmail } from './accountService';
 import { refreshSession } from './apiService';
 import { fetchStorage } from './storageService';
+import { fetchFiles, uploadFile } from './fileService';
+import { createFolderRequest, deleteFolderRequest, fetchFolders } from './folderService';
 import { fetchMyPlan, fetchPlans, formatResetTime } from './planService';
 import { fetchBillingCatalog } from './billingService';
 import { aiAllowance, formatClock, leftLabel } from '@/lib/allowance';
@@ -579,5 +582,46 @@ describe('storage_info HTTP contract (GET /api/userspace/storage-info/)', () => 
     const { null_remaining_space: unread, ...unreadable } = storageInfoOp.invalid_type;
     for (const sample of Object.values(unreadable)) await expect(read(sample)).rejects.toThrow('Storage unavailable');
     expect(await read(unread)).toEqual(await read(storageInfoOp.success));
+  });
+});
+
+describe('library HTTP contract (/api/userspace/files/, /api/userspace/folders/)', () => {
+  const op = (id) => operationById(libraryContract, id);
+  const answer = (body) => vi.fn(async () => ({ data: body }));
+
+  it('reads the recorded files and folders, with empty lists for an empty library', async () => {
+    const files = op('files_list');
+    for (const sample of [files.success, files.null, files.extra_field, files.variants.empty_library]) {
+      expect(await fetchFiles(answer(sample.body))).toEqual(sample.body.files);
+    }
+    const folders = op('folders_list');
+    for (const sample of [folders.success, folders.null, folders.extra_field]) {
+      expect(await fetchFolders(answer(sample.body))).toEqual(sample.body);
+    }
+    const upload = op('files_upload').success.body;
+    expect(await uploadFile(answer(upload), new File(['pdf'], 'upload.pdf'))).toEqual(upload.file);
+    const created = op('folders_create').success.body;
+    expect(await createFolderRequest(answer(created), created.name)).toEqual(created);
+  });
+
+  it('never shows an unreadable reply as an empty library', async () => {
+    for (const body of [op('files_list').invalid_type.files_not_array.body, {}, null, { files: [{ name: 'no-id.pdf' }] }]) {
+      await expect(fetchFiles(answer(body))).rejects.toThrow('Unexpected files response');
+    }
+    for (const body of [op('folders_list').invalid_type.wrapped_object.body, null, [{ id: 'f1' }]]) {
+      await expect(fetchFolders(answer(body))).rejects.toThrow('Unexpected folders response');
+    }
+    const missingFile = op('files_upload').invalid_type.missing_file_object.body;
+    await expect(uploadFile(answer(missingFile), new File(['pdf'], 'upload.pdf'))).rejects.toThrow('Unexpected upload response');
+    await expect(createFolderRequest(answer({ name: 'No id' }), 'No id')).rejects.toThrow('Unexpected folders response');
+  });
+
+  it('rejects a folder deletion that left files behind, and only that one', async () => {
+    await expect(deleteFolderRequest(answer(op('folders_delete').success.body), 'f1')).resolves.toBeUndefined();
+    // 207 bodies from the backend's folder deletion view; the samples do not record them.
+    const processed = { success: true, message: 'All files were processed, but some had errors', s3_errors: ['x'] };
+    await expect(deleteFolderRequest(answer(processed), 'f1')).resolves.toBeUndefined();
+    const partial = { success: false, message: 'Partial deletion completed', files_deleted: 1, files_remaining: 2, s3_errors: ['x'] };
+    await expect(deleteFolderRequest(answer(partial), 'f1')).rejects.toThrow('Folder only partly deleted');
   });
 });

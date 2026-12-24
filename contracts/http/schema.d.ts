@@ -469,6 +469,157 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sync/status/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Sync mode (enabled / read_only / unavailable), quota and per-video caps. */
+        get: operations["sync_status_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sync/changes/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Incremental pull: every change (including tombstones) after `since`. */
+        get: operations["sync_changes_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sync/content/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description All live items for one piece of content, for re-hydrating an evicted cache. */
+        get: operations["sync_content_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sync/push/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Batch upsert/delete. Each item succeeds or fails on its own. */
+        post: operations["sync_push_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sync/screenshots/upload-url/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Step 1 of an upload: reserve quota and get a presigned PUT URL. */
+        post: operations["sync_screenshots_upload_url_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sync/screenshots/commit/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Step 3 of an upload: verify the object in the bucket and publish the row. */
+        post: operations["sync_screenshots_commit_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sync/screenshots/{client_id}/image-url/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Fresh presigned GET for a screenshot whose earlier URL expired. */
+        get: operations["sync_screenshots_image_url_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/files/files/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["files_files_retrieve"];
+        put?: never;
+        post: operations["files_files_create"];
+        delete: operations["files_files_destroy"];
+        options?: never;
+        head?: never;
+        patch: operations["files_files_partial_update"];
+        trace?: never;
+    };
+    "/api/files/folders/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["files_folders_list"];
+        put?: never;
+        post: operations["files_folders_create"];
+        delete: operations["files_folders_destroy"];
+        options?: never;
+        head?: never;
+        patch: operations["files_folders_partial_update"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -845,6 +996,284 @@ export interface components {
             remaining_space: number;
             /** Format: double */
             used_space: number;
+        };
+        SyncStatusResponse: {
+            /** Format: date-time */
+            delete_after: string | null;
+            limits: components["schemas"]["SyncLimits"];
+            mode: components["schemas"]["ModeEnum"];
+            plan: string;
+            /** Format: date-time */
+            read_only_since: string | null;
+            storage: components["schemas"]["SyncStorage"];
+        };
+        SyncLimits: {
+            max_note_chars: number;
+            max_notes_per_video: number;
+            max_screenshot_bytes: number;
+            max_screenshots_per_video: number;
+        };
+        /**
+         * @description * `enabled` - enabled
+         *     * `read_only` - read_only
+         *     * `unavailable` - unavailable
+         * @enum {string}
+         */
+        ModeEnum: "enabled" | "read_only" | "unavailable";
+        SyncStorage: {
+            allowed_space: number;
+            /** Format: double */
+            remaining_space: number;
+            screenshot_space: number;
+            /** Format: double */
+            used_space: number;
+        };
+        SyncChangesResponse: {
+            has_more: boolean;
+            items: components["schemas"]["SyncedItem"][];
+            next_cursor: string;
+        };
+        SyncedItem: components["schemas"]["SyncedNote"] | components["schemas"]["SyncedScreenshot"] | components["schemas"]["SyncedInsight"];
+        SyncedNote: {
+            /** Format: uuid */
+            client_id: string;
+            content_id: string;
+            created_at: number;
+            deleted: boolean;
+            platform: components["schemas"]["PlatformEnum"];
+            text: string;
+            type: components["schemas"]["SyncedNoteTypeEnum"];
+            updated_at: number;
+            /** Format: double */
+            video_timestamp: number;
+        };
+        /**
+         * @description * `youtube` - YouTube
+         * @enum {string}
+         */
+        PlatformEnum: "youtube";
+        /**
+         * @description * `note` - note
+         * @enum {string}
+         */
+        SyncedNoteTypeEnum: "note";
+        SyncedScreenshot: {
+            /** Format: uuid */
+            client_id: string;
+            content_id: string;
+            content_type: string;
+            created_at: number;
+            deleted: boolean;
+            height: number;
+            image_url: string | null;
+            platform: components["schemas"]["PlatformEnum"];
+            size_bytes: number;
+            status: components["schemas"]["SyncedScreenshotStatusEnum"];
+            type: components["schemas"]["SyncedScreenshotTypeEnum"];
+            updated_at: number;
+            /** Format: double */
+            video_timestamp: number;
+            width: number;
+        };
+        /**
+         * @description * `pending` - pending
+         *     * `committed` - committed
+         * @enum {string}
+         */
+        SyncedScreenshotStatusEnum: "pending" | "committed";
+        /**
+         * @description * `screenshot` - screenshot
+         * @enum {string}
+         */
+        SyncedScreenshotTypeEnum: "screenshot";
+        SyncedInsight: {
+            /** Format: uuid */
+            client_id: string | null;
+            content_id: string;
+            deleted: boolean;
+            platform: components["schemas"]["PlatformEnum"];
+            text: string;
+            type: components["schemas"]["SyncedInsightTypeEnum"];
+            updated_at: number;
+        };
+        /**
+         * @description * `summary` - summary
+         *     * `keypoints` - keypoints
+         * @enum {string}
+         */
+        SyncedInsightTypeEnum: "summary" | "keypoints";
+        SyncBadRequest: components["schemas"]["SyncError"] | components["schemas"]["PlainFieldErrors"];
+        /** @description Structured non-quota sync error from sync.services.SyncError. */
+        SyncError: {
+            code: components["schemas"]["SyncErrorCodeEnum"];
+            message: string;
+            reason: string;
+        };
+        /**
+         * @description * `sync_error` - sync_error
+         * @enum {string}
+         */
+        SyncErrorCodeEnum: "sync_error";
+        SyncContentResponse: {
+            items: components["schemas"]["SyncedItem"][];
+        };
+        PushResponse: {
+            results: components["schemas"]["PushResult"][];
+        };
+        PushResult: components["schemas"]["PushAcceptedResult"] | components["schemas"]["PushRejectedResult"];
+        PushAcceptedResult: {
+            /** Format: uuid */
+            client_id: string | null;
+            content_id: string;
+            item: components["schemas"]["SyncedItem"];
+            status: components["schemas"]["PushAcceptedResultStatusEnum"];
+            type: components["schemas"]["PushAcceptedResultTypeEnum"];
+        };
+        /**
+         * @description * `applied` - applied
+         *     * `unchanged` - unchanged
+         *     * `stale` - stale
+         * @enum {string}
+         */
+        PushAcceptedResultStatusEnum: "applied" | "unchanged" | "stale";
+        /**
+         * @description * `note` - note
+         *     * `screenshot` - screenshot
+         *     * `summary` - summary
+         *     * `keypoints` - keypoints
+         * @enum {string}
+         */
+        PushAcceptedResultTypeEnum: "note" | "screenshot" | "summary" | "keypoints";
+        PushRejectedResult: {
+            client_id: string | null;
+            content_id: string | null;
+            errors?: {
+                [key: string]: unknown;
+            };
+            message: string;
+            reason: string;
+            status: components["schemas"]["PushRejectedResultStatusEnum"];
+            type: string | null;
+        };
+        /**
+         * @description * `rejected` - rejected
+         * @enum {string}
+         */
+        PushRejectedResultStatusEnum: "rejected";
+        ScreenshotUploadURLResponse: {
+            screenshot: components["schemas"]["SyncedScreenshot"];
+            status: components["schemas"]["ScreenshotUploadURLResponseStatusEnum"];
+            upload: components["schemas"]["ScreenshotUploadInstruction"] | null;
+        };
+        /**
+         * @description * `upload_required` - upload_required
+         *     * `already_committed` - already_committed
+         * @enum {string}
+         */
+        ScreenshotUploadURLResponseStatusEnum: "upload_required" | "already_committed";
+        ScreenshotUploadInstruction: {
+            expires_in: number;
+            headers: components["schemas"]["ScreenshotUploadHeaders"];
+            method: components["schemas"]["MethodEnum"];
+            url: string;
+        } | null;
+        ScreenshotUploadHeaders: {
+            "Content-Type": string;
+        };
+        /**
+         * @description * `PUT` - PUT
+         * @enum {string}
+         */
+        MethodEnum: "PUT";
+        ScreenshotCommitResponse: {
+            screenshot: components["schemas"]["SyncedScreenshot"];
+            status: components["schemas"]["ScreenshotCommitResponseStatusEnum"];
+        };
+        /**
+         * @description * `committed` - committed
+         *     * `already_committed` - already_committed
+         * @enum {string}
+         */
+        ScreenshotCommitResponseStatusEnum: "committed" | "already_committed";
+        ScreenshotImageURLResponse: {
+            expires_in: number;
+            image_url: string;
+        };
+        FileListResponse: {
+            files: components["schemas"]["FileResponse"][];
+        };
+        FileResponse: {
+            /** Format: date-time */
+            created_date: string;
+            /** Format: uuid */
+            folder_id: string;
+            /** Format: uuid */
+            id: string;
+            name: string;
+            path: string;
+            /** Format: double */
+            size: number;
+        };
+        FileUploadResponse: {
+            file: components["schemas"]["UploadedFileResponse"];
+            status: string;
+        };
+        /**
+         * @description POST /api/files/files/ serializes the unrefreshed File(folder_id=0), rendering '0'
+         *     instead of the nil UUID until read back via GET.
+         */
+        UploadedFileResponse: {
+            /** Format: date-time */
+            created_date: string;
+            folder_id: string;
+            /** Format: uuid */
+            id: string;
+            name: string;
+            path: string;
+            /** Format: double */
+            size: number;
+        };
+        FileUpdateResponse: {
+            /** Format: uuid */
+            folder_id: string;
+            message: string;
+            new_name: string;
+        };
+        FileDeleteResponse: {
+            message: string;
+        };
+        FolderResponse: {
+            /** Format: date-time */
+            created_date: string;
+            /** Format: uuid */
+            id: string;
+            items: number;
+            name: string;
+            /** Format: double */
+            size: number;
+        };
+        FolderCreateBadRequest: components["schemas"]["ErrorMessage"] | components["schemas"]["PlainFieldErrors"];
+        FolderUpdateResponse: {
+            message: string;
+            new_folder_name: string;
+            success: boolean;
+        };
+        FolderDeleteResponse: {
+            message: string;
+            success: boolean;
+        };
+        /**
+         * @description 207 body when deleting a folder encounters S3 errors.
+         *
+         *     `files_deleted` and `files_remaining` are present on partial deletion (`success: false`)
+         *     and omitted when all files were processed with errors (`success: true`).
+         */
+        FolderDeleteMultiStatusResponse: {
+            files_deleted?: number;
+            files_remaining?: number;
+            message: string;
+            s3_errors: string[];
+            success: boolean;
         };
     };
     responses: never;
@@ -1972,6 +2401,669 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DetailError"];
+                };
+            };
+        };
+    };
+    sync_status_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyncStatusResponse"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LimitExceeded"];
+                };
+            };
+        };
+    };
+    sync_changes_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyncChangesResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyncBadRequest"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailError"];
+                };
+            };
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyncError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LimitExceeded"];
+                };
+            };
+        };
+    };
+    sync_content_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyncContentResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlainFieldErrors"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LimitExceeded"];
+                };
+            };
+        };
+    };
+    sync_push_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PushResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlainFieldErrors"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LimitExceeded"];
+                };
+            };
+        };
+    };
+    sync_screenshots_upload_url_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreenshotUploadURLResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlainFieldErrors"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyncError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LimitExceeded"];
+                };
+            };
+        };
+    };
+    sync_screenshots_commit_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreenshotCommitResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlainFieldErrors"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyncError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyncError"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyncError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LimitExceeded"];
+                };
+            };
+        };
+    };
+    sync_screenshots_image_url_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                client_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreenshotImageURLResponse"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyncError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LimitExceeded"];
+                };
+            };
+        };
+    };
+    files_files_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileListResponse"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailError"];
+                };
+            };
+        };
+    };
+    files_files_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileUploadResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorMessage"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LimitExceeded"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorMessage"];
+                };
+            };
+        };
+    };
+    files_files_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileDeleteResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorMessage"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorMessage"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorMessage"];
+                };
+            };
+        };
+    };
+    files_files_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileUpdateResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorMessage"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorMessage"];
+                };
+            };
+        };
+    };
+    files_folders_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FolderResponse"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailError"];
+                };
+            };
+        };
+    };
+    files_folders_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FolderResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FolderCreateBadRequest"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailError"];
+                };
+            };
+        };
+    };
+    files_folders_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FolderDeleteResponse"];
+                };
+            };
+            207: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FolderDeleteMultiStatusResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorMessage"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorMessage"];
+                };
+            };
+        };
+    };
+    files_folders_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FolderUpdateResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorMessage"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorMessage"];
                 };
             };
         };
