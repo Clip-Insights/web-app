@@ -1,6 +1,5 @@
 import { useCallback, useSyncExternalStore } from 'react';
 
-/** Whether a CSS media query matches, kept up to date as the window changes. */
 export default function useMediaQuery(query) {
   const subscribe = useCallback((onChange) => {
     const list = window.matchMedia(query);

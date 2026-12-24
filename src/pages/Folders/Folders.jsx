@@ -24,17 +24,13 @@ function Share({ size, total, tone }) {
 }
 Share.propTypes = { size: PropTypes.number.isRequired, total: PropTypes.number.isRequired, tone: PropTypes.string };
 
-/** Folders as a table: what's in each, and how much of the library's space it takes. */
 export default function Folders() {
   const library = useLibrary();
   const [dialog, setDialog] = useState(null);
   const table = useRef(null);
-  // Newest first, as folders were listed before.
   const folders = useMemo(() => [...library.folders].sort((a, b) => new Date(b.created_date) - new Date(a.created_date)), [library.folders]);
   const { unfiled, total } = storageBreakdown(folders, library.files);
 
-  // The dialog opens from a menu item that is gone by the time it closes, so send
-  // keyboard users back to that row's "…" button.
   const close = () => {
     const id = dialog?.folder.id;
     setDialog(null);

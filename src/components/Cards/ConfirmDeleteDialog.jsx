@@ -3,17 +3,12 @@ import PropTypes from 'prop-types';
 import { Button } from '@/components/ui/button';
 import LibraryDialog from './LibraryDialog';
 
-// Confirmation step for destructive actions (deletes, cancelling a subscription).
-// `onConfirm` should reject on failure so the dialog can stay open and offer a retry
-// instead of silently closing. `errorMessage` may be a function of the thrown error.
 export default function ConfirmDeleteDialog({
   title, description, confirmLabel, onConfirm, onCancel,
   cancelLabel = 'Cancel', busyLabel = 'Deleting…', errorMessage = 'This couldn’t be deleted. Please try again.',
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  // A ref, not just `busy`, because two fast clicks can land before React re-renders
-  // the disabled button, which would send a second DELETE.
   const inFlight = useRef(false);
   const confirm = async () => {
     if (inFlight.current) return;

@@ -31,7 +31,6 @@ function FreePlanSummary() {
 
 const Signup = () => {
   const selection = readPlanSelection(useLocation().search);
-  // Only a known paid plan changes the copy; anything else reads as ordinary Free sign-up.
   const paid = paidPlanSelection(selection);
   useDocumentTitle(paid ? `Sign up for ${paid.name}` : '');
   const [email, setEmail] = useState("");
@@ -44,8 +43,6 @@ const Signup = () => {
   const { login, isAuthenticated } = useAuth();
   const navigate = useNavigate();
 
-  // Move focus to the field with an error once the form is enabled again, so screen
-  // reader users hear the message (linked with aria-describedby) and can fix it.
   useEffect(() => {
     if (loading) return;
     if (errors.email) emailInput.current?.focus();

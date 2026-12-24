@@ -1,8 +1,6 @@
 import PropTypes from 'prop-types';
 import { cn } from '@/lib/utils';
 
-// Same look as shadcn's ui/skeleton, but a <span> so it can sit inside text
-// (headings, table cells, labels) where a <div> isn't valid HTML.
 export function Skeleton({ className = '' }) {
   return <span aria-hidden="true" data-slot="skeleton" className={cn('block animate-pulse rounded-md bg-muted motion-reduce:animate-none', className)} />;
 }
@@ -20,7 +18,6 @@ export function FileListSkeleton({ compact = false }) {
 }
 FileListSkeleton.propTypes = { compact: PropTypes.bool };
 
-
 export function FolderOptionsSkeleton() {
   return <div role="status" aria-label="Loading folder destinations" aria-busy="true" className="space-y-1">{[0,1,2].map(row => <div key={row} aria-hidden="true" className="flex h-12 items-center gap-3 px-3"><Skeleton className="h-5 w-5" /><Skeleton className="h-3 w-2/3" /></div>)}</div>;
 }
@@ -33,4 +30,3 @@ export function PricingSkeleton() {
     {[0,1,2,3,4].map(row => <div key={row} aria-hidden="true" className="grid grid-cols-[1.4fr_repeat(3,1fr)] gap-4 border-b border-border p-4 last:border-0"><Skeleton className="h-3 w-32" />{[0,1,2].map(column => <Skeleton key={column} className="h-3 w-14" />)}</div>)}
   </div>;
 }
-

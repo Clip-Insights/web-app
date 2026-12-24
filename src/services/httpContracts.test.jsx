@@ -285,7 +285,6 @@ describe('plans_me HTTP contract (GET /api/plans/me/) and UTC timestamps / allow
     expect(formatClock(plusOffset, nowMs)).toBe(formatClock(zulu, nowMs));
     expect(formatClock(plusOffset, nowMs)).not.toBeNull();
 
-    // Reject numeric timestamps, missing timezone, non-UTC offsets, and impossible calendar dates.
     for (const bad of [1768557600, '', '2026-01-16', '2026-01-16T10:00:00', '2026-01-16T10:00:00+02:00', '2026-02-30T10:00:00Z', 'nonsense']) {
       expect(parseUtcIsoTimestamp(bad)).toBeNull();
       expect(formatResetTime(bad, nowMs)).toBeNull();
@@ -454,7 +453,6 @@ describe('public_catalog HTTP contracts (GET /api/plans/ and GET /api/billing/ca
         </AuthContext.Provider>,
       );
 
-    // 1) Normal success fixtures with extra fields: Pro annual selectable at $50/year (Save 16%).
     fetch.mockImplementation(async (url) => {
       if (String(url).endsWith('/api/plans/')) return jsonResponse(plansListOp.extra_field.body);
       if (String(url).endsWith('/api/billing/catalog/')) return jsonResponse(billingCatalogOp.extra_field.body);
@@ -465,7 +463,6 @@ describe('public_catalog HTTP contracts (GET /api/plans/ and GET /api/billing/ca
     expect(screen.getByText(/Billed \$50 per year · Save 16%/)).toBeTruthy();
     view.unmount();
 
-    // 2) Unsynced price IDs (empty strings): paid plan shows disabled Coming soon.
     fetch.mockImplementation(async (url) => {
       if (String(url).endsWith('/api/plans/')) return jsonResponse(plansListOp.success.body);
       if (String(url).endsWith('/api/billing/catalog/')) {
@@ -478,7 +475,6 @@ describe('public_catalog HTTP contracts (GET /api/plans/ and GET /api/billing/ca
     expect(comingSoon.disabled).toBe(true);
     view.unmount();
 
-    // 3) Empty plans_list.null ({ plans: [] }): shows unavailable message instead of an empty table.
     fetch.mockImplementation(async (url) => {
       if (String(url).endsWith('/api/plans/')) return jsonResponse(plansListOp.null.body);
       if (String(url).endsWith('/api/billing/catalog/')) return jsonResponse(billingCatalogOp.null.body);

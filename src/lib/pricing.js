@@ -1,13 +1,10 @@
-/** Whole-percent annual discount for one plan, rounded down so savings are never overstated. */
 export function planSavingsPercent(monthlyPrice, annualPrice) {
   const monthly = Number(monthlyPrice);
   const annual = Number(annualPrice);
   if (!(monthly > 0) || !(annual > 0)) return 0;
-  // The small epsilon keeps an exact 25% from landing on 24 through float error.
   return Math.max(0, Math.floor(((12 * monthly - annual) / (12 * monthly)) * 100 + 1e-9));
 }
 
-/** Label the best saving, qualifying it when eligible plans differ. */
 export function annualSaveLabel(plans, catalog) {
   const savings = [];
   for (const plan of plans ?? []) {

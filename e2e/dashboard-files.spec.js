@@ -7,10 +7,7 @@ import {
   installDashboardHarness,
 } from './mockApi.js';
 
-// `harness` is a fixture so its teardown always runs, even when a test exits early or
-// leaks a request, console error or page error after its last assertion.
 const test = base.extend({
-  // auto: installed and checked for every test, including ones that never reference it.
   harness: [
     async ({ context, page, baseURL }, use) => {
       const harness = await installDashboardHarness(context, page, { baseURL });
@@ -21,9 +18,6 @@ const test = base.extend({
   ],
 });
 
-// #root has overflow-x: clip, so content wider than the viewport is cut off without
-// growing the document's scroll width. Measure rendered boxes instead. Content inside
-// a horizontal scroller or truncation box is skipped; that box is measured itself.
 async function assertNoHorizontalOverflow(page) {
   const metrics = await page.evaluate(() => {
     const viewport = document.documentElement.clientWidth;
@@ -74,7 +68,6 @@ test.describe('E2 dashboard file and error journeys', () => {
     page,
     harness,
   }) => {
-    // 1. Authenticated Dashboard load: files, sidebar counts, and storage/usage meters agree.
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Ada');
 
@@ -92,7 +85,6 @@ test.describe('E2 dashboard file and error journeys', () => {
     await expect(page.getByRole('region', { name: 'Allowances' })).toContainText('Free · All allowances OK');
     await assertNoHorizontalOverflow(page);
 
-    // Navigate to /files via the real sidebar link.
     await nav.getByRole('link', { name: /All files/ }).click();
     await expect(page).toHaveURL(/\/files$/);
     await expect(page.getByRole('heading', { level: 1 })).toContainText('All files· 2');
@@ -101,7 +93,6 @@ test.describe('E2 dashboard file and error journeys', () => {
     await expect(table.getByRole('link', { name: 'lecture-notes', exact: true })).toBeVisible();
     await expect(table.getByRole('link', { name: 'unfiled-summary', exact: true })).toBeVisible();
 
-    // 2. Upload a 2 MB synthetic PDF through the real file upload UI.
     const storageBeforeUpload = harness.countRequests('GET', /storage-info\/$/);
     await uploadPdfThroughButton(page, 'Upload PDF', 'quantum-mechanics.pdf', 2 * MB);
 
@@ -113,16 +104,13 @@ test.describe('E2 dashboard file and error journeys', () => {
       .poll(() => harness.countRequests('GET', /storage-info\/$/))
       .toBeGreaterThan(storageBeforeUpload);
 
-    // Verify refreshed storage/usage on the Dashboard agrees with the new 17 MB total.
     await nav.getByRole('link', { name: 'Dashboard' }).click();
     await expect(page.getByRole('region', { name: /Free plan/ })).toContainText('17 of 100 MB');
     await expect(page.getByRole('region', { name: 'Where your storage goes' })).toContainText('17.0 MB saved');
 
-    // Return to /files for rename & move.
     await nav.getByRole('link', { name: /All files/ }).click();
     await expect(page.getByRole('heading', { level: 1 })).toContainText('All files· 3');
 
-    // 3. Rename the uploaded file via the row action menu (exercises real browser focus handoff).
     await page.getByRole('button', { name: 'Actions for quantum-mechanics.pdf' }).click();
     await page.getByRole('menuitem', { name: 'Rename' }).click();
     const renameInput = page.getByLabel('New name for quantum-mechanics.pdf');
@@ -134,7 +122,6 @@ test.describe('E2 dashboard file and error journeys', () => {
     await expect(table.getByRole('link', { name: 'Quantum Mechanics Notes', exact: true })).toBeVisible();
     await expect(table.getByRole('link', { name: 'quantum-mechanics', exact: true })).toHaveCount(0);
 
-    // Open Move dialog, verify dialog focus + Escape closes cleanly and restores focus, then move into Research.
     const movedFileActionsBtn = page.getByRole('button', { name: 'Actions for Quantum Mechanics Notes.pdf' });
     await movedFileActionsBtn.click();
     await page.getByRole('menuitem', { name: 'Move to folder' }).click();
@@ -146,7 +133,6 @@ test.describe('E2 dashboard file and error journeys', () => {
     await expect(moveDialog).toHaveCount(0);
     await expect(movedFileActionsBtn).toBeFocused();
 
-    // Re-open Move dialog and move into Research.
     await movedFileActionsBtn.click();
     await page.getByRole('menuitem', { name: 'Move to folder' }).click();
     moveDialog = page.getByRole('dialog', { name: 'Move to folder' });
@@ -155,23 +141,19 @@ test.describe('E2 dashboard file and error journeys', () => {
     await moveDialog.getByRole('button', { name: 'Research' }).click();
     await expect(moveDialog).toHaveCount(0);
 
-    // Verify library table and sidebar folder counts agree after moving.
     await expect(nav.getByRole('link', { name: /All files/ })).toHaveText('All files3');
     await expect(nav.getByRole('link', { name: /Lectures/ })).toHaveText('Lectures1');
     await expect(nav.getByRole('link', { name: /Research/ })).toHaveText('Research1');
     await expect(nav.getByRole('link', { name: /Not in a folder/ })).toHaveText('Not in a folder1');
 
-    // Open the Research folder from the sidebar and verify only the moved file is listed.
     await nav.getByRole('link', { name: /Research/ }).click();
     await expect(page).toHaveURL(new RegExp(`/files/${RESEARCH_FOLDER_ID}$`));
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Research· 1');
     await expect(page.getByRole('link', { name: 'Quantum Mechanics Notes', exact: true })).toBeVisible();
 
-    // Go back to All files for quota rejection.
     await nav.getByRole('link', { name: /All files/ }).click();
     await expect(page.getByRole('heading', { level: 1 })).toContainText('All files· 3');
 
-    // 4. Reject a second upload with the real K1 429 storage_limit payload.
     harness.rejectNextUploadWithQuota(K1_STORAGE_LIMIT_429);
     await uploadPdfThroughButton(page, 'Upload PDF', 'overflow-slides.pdf', 1 * MB);
 
@@ -179,18 +161,15 @@ test.describe('E2 dashboard file and error journeys', () => {
     await expect(quotaAlert).toBeVisible();
     await expect(quotaAlert).toContainText(K1_STORAGE_LIMIT_429.message);
 
-    // Rejected file must not appear and counts must stay intact.
     await expect(table.getByRole('link', { name: 'overflow-slides', exact: true })).toHaveCount(0);
     await expect(page.getByRole('heading', { level: 1 })).toContainText('All files· 3');
     await expect(nav.getByRole('link', { name: /All files/ })).toHaveText('All files3');
 
-    // Verify dialog focus management and Escape dismissal on New folder dialog & Delete dialog.
     const newFolderBtn = page.getByRole('main').getByRole('button', { name: 'New folder' });
     await newFolderBtn.click();
     const newFolderDialog = page.getByRole('dialog', { name: 'New folder' });
     await expect(newFolderDialog).toBeVisible();
     await expect(newFolderDialog.getByLabel('Folder name')).toBeFocused();
-    // Tab cycling stays trapped inside the open dialog.
     await page.keyboard.press('Tab');
     await assertFocusInsideDialog(page, newFolderDialog);
     await page.keyboard.press('Tab');
@@ -199,7 +178,6 @@ test.describe('E2 dashboard file and error journeys', () => {
     await expect(newFolderDialog).toHaveCount(0);
     await expect(newFolderBtn).toBeFocused();
 
-    // Open PreviewPane -> Rename modal (RenamePopup) to verify modal focus + Escape.
     await table.getByRole('link', { name: 'Quantum Mechanics Notes', exact: true }).click();
     const previewPane = page.getByRole('complementary', { name: 'Quantum Mechanics Notes' });
     await expect(previewPane).toBeVisible();
@@ -214,8 +192,6 @@ test.describe('E2 dashboard file and error journeys', () => {
     await previewPane.getByRole('button', { name: 'Close preview' }).click();
     await expect(previewPane).toHaveCount(0);
 
-    // Remaining files stay completely usable after quota rejection: open Delete dialog,
-    // verify Cancel receives initial focus + Escape cancels without deleting, then confirm delete.
     await page.getByRole('button', { name: 'Actions for unfiled-summary.pdf' }).click();
     await page.getByRole('menuitem', { name: 'Delete' }).click();
     let deleteDialog = page.getByRole('dialog', { name: 'Delete file?' });
@@ -241,7 +217,6 @@ test.describe('E2 dashboard file and error journeys', () => {
       .poll(() => harness.countRequests('GET', /storage-info\/$/))
       .toBeGreaterThan(storageBeforeDelete);
 
-    // Verify Dashboard usage dropped from 17 MB to 12 MB after deleting the 5 MB file.
     await nav.getByRole('link', { name: 'Dashboard' }).click();
     await expect(page.getByRole('region', { name: /Free plan/ })).toContainText('12 of 100 MB');
     await expect(page.getByRole('region', { name: 'Where your storage goes' })).toContainText('12.0 MB saved');
@@ -253,7 +228,6 @@ test.describe('E2 dashboard file and error journeys', () => {
   }) => {
     harness.setFoldersStatus(500);
 
-    // Initial load with GET /folders/ returning 500 while GET /files/ returns 200.
     await page.goto('/files');
     await expect(page.getByRole('heading', { level: 1 })).toContainText('All files· 2');
 
@@ -264,12 +238,10 @@ test.describe('E2 dashboard file and error journeys', () => {
     const nav = page.getByRole('navigation', { name: 'Workspace navigation' });
     await expect(nav).toContainText('Folders couldn’t load.');
 
-    // Files remain fully visible and interactive while folders are degraded.
     const table = page.getByRole('table', { name: 'All files' });
     await expect(table.getByRole('link', { name: 'lecture-notes', exact: true })).toBeVisible();
     await expect(table.getByRole('link', { name: 'unfiled-summary', exact: true })).toBeVisible();
 
-    // Retrying from the page-level alert hits GET /folders/ again and keeps files usable on failure.
     const foldersCallsBeforeAlertRetry = harness.countRequests('GET', /folders\/$/);
     await folderAlert.getByRole('button', { name: 'Try again' }).click();
     await expect
@@ -278,8 +250,6 @@ test.describe('E2 dashboard file and error journeys', () => {
     await expect(folderAlert).toBeVisible();
     await expect(table.getByRole('link', { name: 'unfiled-summary', exact: true })).toBeVisible();
 
-    // Opening Move dialog while folders failed shows an accessible alert inside the dialog
-    // and exits cleanly on Escape, returning focus to the row's actions button.
     const unfiledActionsBtn = page.getByRole('button', { name: 'Actions for unfiled-summary.pdf' });
     await unfiledActionsBtn.click();
     await page.getByRole('menuitem', { name: 'Move to folder' }).click();
@@ -291,7 +261,6 @@ test.describe('E2 dashboard file and error journeys', () => {
     await expect(moveDialog).toHaveCount(0);
     await expect(unfiledActionsBtn).toBeFocused();
 
-    // Recover folders via Move dialog's "Retry folders" control without flashing an empty-folders form.
     await unfiledActionsBtn.click();
     await page.getByRole('menuitem', { name: 'Move to folder' }).click();
     await expect(moveDialog).toBeVisible();
@@ -306,7 +275,6 @@ test.describe('E2 dashboard file and error journeys', () => {
     await expect(moveDialog.getByRole('button', { name: 'Research' })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(moveDialog).toHaveCount(0);
-    // Because retry remounted the table, focus lands on the current table row (never body).
     await expect(page.locator('tbody tr[tabindex="0"]')).toBeFocused();
 
     await expect(page.getByRole('alert')).toHaveCount(0);
@@ -314,7 +282,6 @@ test.describe('E2 dashboard file and error journeys', () => {
     await expect(nav.getByRole('link', { name: /Research/ })).toHaveText('Research0');
     await expect(nav.getByRole('link', { name: /Not in a folder/ })).toHaveText('Not in a folder1');
 
-    // Simulate a 500 failure on quiet refresh (visibilitychange): existing files and folders stay intact.
     const foldersCallsBeforeFailure = harness.countRequests('GET', /folders\/$/);
     harness.setFoldersStatus(500);
     await page.evaluate(() => {
@@ -325,12 +292,10 @@ test.describe('E2 dashboard file and error journeys', () => {
       .poll(() => harness.countRequests('GET', /folders\/$/))
       .toBeGreaterThan(foldersCallsBeforeFailure);
 
-    // Existing folders and files remain visible and usable despite the quiet refresh 500.
     await expect(nav.getByRole('link', { name: /Lectures/ })).toHaveText('Lectures1');
     await expect(nav.getByRole('link', { name: /Research/ })).toHaveText('Research0');
     await expect(table.getByRole('link', { name: 'lecture-notes', exact: true })).toBeVisible();
 
-    // Recover on the next quiet refresh and verify a newly created server folder appears.
     harness.addServerFolder('Seminars');
     harness.setFoldersStatus(200);
     await page.evaluate(() => {
@@ -343,19 +308,16 @@ test.describe('E2 dashboard file and error journeys', () => {
   test('maintains clean layout, dark mode toggle, and keyboard-accessible controls across desktop and narrow viewports', async ({
     page,
   }) => {
-    // Desktop light mode checks
     await page.goto('/files');
     await expect(page.getByRole('heading', { level: 1 })).toContainText('All files· 2');
     await expect(page.locator('html')).not.toHaveClass(/\bdark\b/);
     await assertNoHorizontalOverflow(page);
 
-    // Switch to dark mode via the real Account menu and verify no overflow + dialog Escape
     await page.getByRole('button', { name: 'Your account' }).click();
     await page.getByRole('menuitemradio', { name: 'Dark' }).click();
     await expect(page.locator('html')).toHaveClass(/\bdark\b/);
     await assertNoHorizontalOverflow(page);
 
-    // Open shortcuts dialog with keyboard shortcut from the table row, check focus + Escape.
     const firstRow = page.locator('tbody tr').first();
     await firstRow.focus();
     await page.keyboard.press('?');
@@ -365,12 +327,10 @@ test.describe('E2 dashboard file and error journeys', () => {
     await page.keyboard.press('Escape');
     await expect(shortcutsDialog).toHaveCount(0);
 
-    // Narrow mobile viewport checks (dark mode)
     await page.setViewportSize({ width: 375, height: 812 });
     await expect(page.getByRole('button', { name: 'Folder: All files' })).toBeVisible();
     await assertNoHorizontalOverflow(page);
 
-    // Open mobile folder switcher sheet, verify counts agree, and close with Escape.
     await page.getByRole('button', { name: 'Folder: All files' }).click();
     const folderSheet = page.getByRole('dialog', { name: 'Choose a folder' });
     await expect(folderSheet).toBeVisible();
@@ -380,7 +340,6 @@ test.describe('E2 dashboard file and error journeys', () => {
     await page.keyboard.press('Escape');
     await expect(folderSheet).toHaveCount(0);
 
-    // Also verify Dashboard layout has zero horizontal overflow at narrow viewport.
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Ada');
     await assertNoHorizontalOverflow(page);
@@ -419,7 +378,6 @@ test.describe('E2 dashboard file and error journeys', () => {
       .poll(() => harness.unexpectedRequests)
       .toEqual(['GET https://unexpected.invalid/probe', 'WEBSOCKET wss://unexpected.invalid/socket']);
 
-    // Acknowledge the intentional probes; the fixture teardown then verifies nothing else leaked.
     harness.acknowledgeBlockedRequests();
   });
 });

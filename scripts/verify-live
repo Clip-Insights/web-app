@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Scheduled / pre-release bounded read-only availability check for app.clipinsights.org.
-# Never run by ./scripts/verify or required PR jobs.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

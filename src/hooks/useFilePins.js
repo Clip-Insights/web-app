@@ -19,11 +19,11 @@ function read(key) {
 function parse(raw) {
   try {
     const ids = JSON.parse(raw);
-    if (Array.isArray(ids)) return [...new Set(ids.filter(id => typeof id === 'string'))].slice(0, MAX_PINS);
+    if (!Array.isArray(ids)) return [];
+    return [...new Set(ids.filter(id => typeof id === 'string'))].slice(0, MAX_PINS);
   } catch {
-    // An invalid saved value can be replaced the next time a file is pinned.
+    return [];
   }
-  return [];
 }
 
 function subscribe(onChange) {

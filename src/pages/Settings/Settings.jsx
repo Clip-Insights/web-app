@@ -32,7 +32,6 @@ function Section({ id, title, children, action }) {
 }
 Section.propTypes = { id: PropTypes.string.isRequired, title: PropTypes.string.isRequired, children: PropTypes.node, action: PropTypes.node };
 
-// A label/value row. While loading, the value is a skeleton bar.
 function Row({ label, children, loading = false }) {
   return (
     <div className="grid gap-1 border-b border-border px-4 py-3 last:border-0 sm:grid-cols-[160px_1fr] sm:items-center sm:gap-4">
@@ -55,7 +54,6 @@ function Unavailable({ what, onRetry }) {
 }
 Unavailable.propTypes = { what: PropTypes.string.isRequired, onRetry: PropTypes.func };
 
-/** Saved in this browser and shared with clipinsights.org, so there is nothing to submit. */
 function ThemeChoice() {
   const theme = useThemePreference();
   return (
@@ -76,7 +74,6 @@ function ThemeChoice() {
 
 const NAME_LIMIT = 200;
 
-/** The name row: shows the name with an Edit button, or a small form while editing. */
 function NameRow({ name, loading, onSave }) {
   const [draft, setDraft] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -128,7 +125,6 @@ function NameRow({ name, loading, onSave }) {
 }
 NameRow.propTypes = { name: PropTypes.string, loading: PropTypes.bool, onSave: PropTypes.func.isRequired };
 
-/** One click emails a reset link to the address the account already has. */
 function PasswordReset({ email, loading }) {
   const [state, setState] = useState('idle');
   const send = async () => {

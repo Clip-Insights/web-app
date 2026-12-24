@@ -2,14 +2,10 @@
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
 
-/* Brand theme tokens, shared with the marketing site. The only place colors are defined. */
 @import './styles/theme.css';
 
-/* Scope `dark:` utilities to the .dark class on <html>, so the theme switch can override the OS preference. */
 @custom-variant dark (&:is(.dark *));
 
-/* Map the brand tokens to Tailwind utilities used by shadcn/ui components:
- * bg-primary, text-muted-foreground, border-border, rounded-lg, ... */
 @theme inline {
   --font-sans: Inter, ui-sans-serif, system-ui, sans-serif;
   --font-heading: var(--font-sans);
@@ -51,7 +47,6 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
-  /* Proportional to --radius; at 0.5rem this equals Tailwind's default scale. */
   --radius-xs: calc(var(--radius) * 0.25);
   --radius-sm: calc(var(--radius) * 0.5);
   --radius-md: calc(var(--radius) * 0.75);
@@ -63,14 +58,12 @@
 }
 
 @layer base {
-  /* shadcn/ui base styles: borders and focus outlines use the theme by default. */
   * {
     @apply border-border outline-ring/50;
   }
   body {
     @apply bg-background text-foreground;
   }
-  /* clip, not hidden: hidden would make #root a scroll container and break sticky headers. */
   #root {
     @apply w-full overflow-x-clip;
   }
@@ -127,16 +120,13 @@
 }
 .segments > span { border-radius: 2px; }
 .workspace h2.text-sm { @apply text-base tracking-tight; }
-/* Unlayered, so these would otherwise override the button's focus ring utilities. */
 .primary-action:not(:focus-visible) {
   border-color: var(--primary-hover);
   box-shadow:
     0 4px 10px color-mix(in srgb, var(--primary-hover) 10%, transparent),
     inset 0 -2px 2px color-mix(in srgb, color-mix(in srgb, var(--primary-hover), var(--foreground) 35%) 16%, transparent);
 }
-/* In dark mode a light glow would read as a halo, so primary buttons sit flat. */
 .dark .primary-action:not(:focus-visible) { box-shadow: none; }
-/* The drawings and the Saturn frame keep their colours, turned down so they don't glare. */
 .dark [data-sketch] { filter: brightness(.88); }
 .dark .saturn-slide img { filter: brightness(.88); }
 [data-slot="sidebar-menu-button"] .lucide-folder { fill: currentColor; fill-opacity: .15; }
@@ -145,7 +135,6 @@
   outline-offset: -2px;
 }
 
-/* Expand compact controls to >= 44x44 CSS px on phones and touch screens without inflating desktop density. */
 @media (width < 48rem), (pointer: coarse) {
   .sidebar-folders-link {
     height: 2.75rem;
@@ -168,7 +157,6 @@
   }
 }
 
-/* Keep content usable from the first frame, including when motion is disabled. */
 @media (prefers-reduced-motion: no-preference) {
   .workspace > :first-child, .enter, [data-slot="alert"], [data-selecting="true"] > * {
     animation: arrive .27s cubic-bezier(.2,.75,.3,1);

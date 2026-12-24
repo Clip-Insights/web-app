@@ -1,9 +1,4 @@
 #!/usr/bin/env node
-// Executable release evidence and qualification for Clip-Insights/web-app (Vercel).
-// Ties the checked-out SHA to the check runs GitHub recorded for it, runtime/contract pins,
-// distinct Vercel target checks, and optional built dist/ artifact inspection.
-// Check results are read from GitHub; nobody can type them in.
-// Never invents Vercel project IDs, provider status, or deployment evidence.
 
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -26,14 +21,12 @@ export const REPOSITORY = "Clip-Insights/web-app";
 export const CANONICAL_ORIGIN = "https://app.clipinsights.org";
 export const MIRROR_REPOSITORY = "zubayr-ahmad/clip-insights-fe";
 export const REQUIRED_CHECKS = ["web-app-verify", "web-app-e2e"];
-// Runs on main only, after the required checks. Nothing is promoted without it.
 export const RELEASE_EVIDENCE_CHECK = "Release evidence (main)";
 export const PROMOTION_CHECKS = [...REQUIRED_CHECKS, RELEASE_EVIDENCE_CHECK];
 export const RELEASE_APPROVERS = ["anaswaleedtahir", "zubayr-ahmad"];
 export const LIVE_QUALIFICATION_POLICY =
   "existing_approved_test_accounts_where_configured_no_paid_calls";
 
-// Known distinct-target values belonging to Clip-Insights/main-site (must never be targeted by web-app).
 export const FORBIDDEN_CROSS_TARGET_ORIGINS = [
   "https://clipinsights.org",
   "https://www.clipinsights.org",
@@ -56,7 +49,6 @@ const FORBIDDEN_BUNDLE_MARKERS = [
   "e2e.apps.googleusercontent.com",
 ];
 
-// Names Vite gives the files it builds: <name>-<8 character hash>.<extension>.
 const BUILT_FILE_REFERENCE = /["'`](?:\.\/|\/?assets\/)([\w.-]+-[\w-]{8}\.[a-z0-9]+)["'`]/g;
 const SCRIPT_FILE = /\.m?js$/;
 
@@ -72,7 +64,6 @@ function sha256Buffer(buffer) {
   return createHash("sha256").update(buffer).digest("hex");
 }
 
-// Mirrors the exact check-runs promotion gate enforced in .github/workflows/sync-vercel.yml.
 export function evaluateCheckRunsGate(checkRunsPayload, expectedSha, required = PROMOTION_CHECKS) {
   const pages = Array.isArray(checkRunsPayload) ? checkRunsPayload : [checkRunsPayload];
   const allRuns = [];
@@ -122,8 +113,6 @@ export function evaluateCheckRunsGate(checkRunsPayload, expectedSha, required = 
   };
 }
 
-// Asks GitHub which checks ran on a revision. GitHub answers with an error for a SHA it
-// does not have, so this also proves that the revision was pushed.
 export function fetchCheckRuns(sha) {
   if (!SHA_RE.test(sha ?? "")) return { payload: null, error: null };
   try {
@@ -142,8 +131,6 @@ export function fetchCheckRuns(sha) {
   }
 }
 
-// The pins, configuration and build all come from the checkout, so it has to be the revision
-// being qualified. A strict release also allows no local edits or local dotenv files.
 export function inspectCheckout(repoRoot, sourceSha, { strict = false } = {}) {
   if (!SHA_RE.test(sourceSha ?? "")) {
     return [`Invalid merged source SHA "${sourceSha ?? ""}" (expected 40 lowercase hex characters).`];
@@ -318,7 +305,6 @@ function walkFiles(rootDir, currentDir = rootDir, list = []) {
   return list;
 }
 
-// Follows the imports that start at index.html, the way a browser would.
 function walkModules(scripts, entries) {
   const reached = new Set();
   const queue = [...entries];
@@ -521,7 +507,6 @@ export function qualifyWebAppRelease({
   const pins = readRepoPins(repoRoot);
   errors.push(...pins.errors);
 
-  // Release evidence runs this script in CI, so only a later, strict run can require it.
   const requiredChecks = evaluateCheckRunsGate(
     checkRuns,
     sourceSha,

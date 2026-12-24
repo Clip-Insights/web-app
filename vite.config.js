@@ -6,7 +6,6 @@ import { validateBuildEnv } from './src/config/buildEnv.js'
 
 const root = path.dirname(fileURLToPath(import.meta.url))
 
-// https://vitejs.dev/config/
 const config = {
   plugins: [react()],
   resolve: {
@@ -28,8 +27,6 @@ const config = {
   build: {
     rollupOptions: {
       output: {
-        // React and the router change far less often than app code, so keeping
-        // them in their own file lets browsers reuse it across deploys.
         manualChunks(id) {
           if (/node_modules\/(react|react-dom|scheduler|react-router|cookie|set-cookie-parser)\//.test(id)) return 'react';
         },

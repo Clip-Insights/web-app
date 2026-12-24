@@ -8,12 +8,6 @@ import { cn } from '@/lib/utils';
 
 const storeLink = campaign => `${STORE_URL}?utm_source=app.clipinsights.org&utm_medium=app&utm_campaign=${campaign}`;
 
-/**
- * "Get the extension" for both kinds of device. Chrome extensions can't be installed on
- * phones, so touch-only devices get a link to send to their computer instead of the store.
- * The two variants are swapped with a CSS media query rather than user-agent sniffing; the
- * hidden one leaves the accessibility tree. Class names stay literal so Tailwind can see them.
- */
 export default function ExtensionCta({ campaign, label, variant = 'outline', size = 'default', explain = true, className }) {
   const [status, setStatus] = useState('');
   const share = async () => {

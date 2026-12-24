@@ -5,8 +5,6 @@ import { Button } from '@/components/ui/button';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 
-// `error` renders under the input as an alert, so screen readers announce it when it
-// appears, and is linked to the input through aria-describedby.
 export default function AuthField({ label, hint, error, type = 'text', id, required = true, ref, ...inputProps }) {
   const [visible, setVisible] = useState(false);
   const isPassword = type === 'password';

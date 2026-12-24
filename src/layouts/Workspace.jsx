@@ -9,17 +9,12 @@ import { LibraryProvider } from '../context/LibraryContext';
 import CommandPalette from '../components/CommandPalette/CommandPalette';
 import useCommandPaletteHotkey from '../components/CommandPalette/useCommandPaletteHotkey';
 
-// shadcn's SidebarProvider saves the choice in this cookie but leaves reading it to the app.
 const sidebarStartsOpen = () => !/(?:^|;\s*)sidebar_state=false(?:;|$)/.test(document.cookie);
 
-// The signed-in shell: sidebar, header and search. MainLayout loads it on its own,
-// so sign-in, sign-up and the other public pages do not download it.
 export default function Workspace() {
   const [searchOpen, setSearchOpen] = useState(false);
   useCommandPaletteHotkey(setSearchOpen, true);
 
-  // On desktop the sidebar collapses from the header button or Ctrl/Cmd+B. On
-  // phones SidebarProvider manages the slide-in sheet by itself.
   return (
     <AccountProfileProvider>
       <AccountUsageProvider>

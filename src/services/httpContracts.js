@@ -1,12 +1,7 @@
 import { isUtcIsoTimestamp } from '../lib/timestamp';
 
 /**
- * Generated OpenAPI types for the HTTP surfaces this dashboard consumes.
- * Runtime parsers below enforce the same contract on untrusted payloads while
- * remaining tolerant of additive unknown fields.
- *
  * @typedef {import('../../contracts/http/schema').components} HttpContractComponents
- * The dashboard accepts older login replies without the informational message.
  * @typedef {HttpContractComponents['schemas']['LoginResponse']} BackendLogin
  * @typedef {Pick<BackendLogin, 'token'> & Partial<Pick<BackendLogin, 'msg'>>} LoginResponse
  * @typedef {HttpContractComponents['schemas']['UserProfile']} UserProfile
@@ -68,8 +63,6 @@ function isNonNegativeSafeInteger(value) {
 }
 
 /**
- * Validates POST /api/account/login/ success payloads.
- * Accepts additive top-level and `token` fields; rejects missing or non-string tokens.
  * @param {unknown} value
  * @returns {LoginResponse}
  */
@@ -88,9 +81,6 @@ export function parseLoginResponse(value) {
 }
 
 /**
- * Extracts user-facing guidance and per-field errors from backend account error
- * envelopes (`NonFieldErrors`, `FieldErrors`, `WrappedDetailError`, and legacy
- * `{detail|message|error|msg}` bodies).
  * @param {unknown} value
  * @returns {{ message: string | undefined, fieldErrors: Record<string, string[]> }}
  */
@@ -132,9 +122,6 @@ export function parseAuthErrorPayload(value) {
 }
 
 /**
- * Validates GET/PATCH /api/account/profile/ payloads.
- * Enforces that `id` is a non-empty string (UUID), never a number, `email` is a
- * non-empty string, and `name` is a string (empty string allowed, never null).
  * @param {unknown} value
  * @returns {UserProfile}
  */
@@ -151,11 +138,10 @@ export function parseUserProfile(value) {
 }
 
 /**
- * Validates one plan record from /api/plans/ or /api/plans/me/.
  * @param {unknown} value
  * @returns {Plan}
  */
-export function parsePlan(value) {
+function parsePlan(value) {
   if (
     !isRecord(value) ||
     typeof value.slug !== 'string' ||
@@ -172,9 +158,6 @@ export function parsePlan(value) {
 }
 
 /**
- * Validates GET /api/plans/ payloads.
- * Allows an empty `plans` array (pricing unavailable state) and unknown fields;
- * rejects duplicate slugs or invalid plan entries.
  * @param {unknown} value
  * @returns {Plan[]}
  */
@@ -190,12 +173,10 @@ export function parsePlanListResponse(value) {
 }
 
 /**
- * Validates one usage counter (`usage.summary` or `usage.chat`) from /api/plans/me/.
- * Accepts `resets_at: null` or a UTC ISO-8601 string (`+00:00` or `Z`).
  * @param {unknown} value
  * @returns {UsageCounter}
  */
-export function parseUsageCounter(value) {
+function parseUsageCounter(value) {
   if (
     !isRecord(value) ||
     !isNonNegativeSafeInteger(value.used) ||
@@ -209,7 +190,6 @@ export function parseUsageCounter(value) {
 }
 
 /**
- * Validates GET /api/plans/me/ payloads.
  * @param {unknown} value
  * @returns {MyPlanResponse}
  */
@@ -224,12 +204,10 @@ export function parseMyPlanResponse(value) {
 }
 
 /**
- * Validates one billing catalog entry from GET /api/billing/catalog/.
- * Empty Paddle price IDs are valid (plan not yet synced); missing or non-string IDs fail.
  * @param {unknown} value
  * @returns {CatalogEntry}
  */
-export function parseCatalogEntry(value) {
+function parseCatalogEntry(value) {
   if (
     !isRecord(value) ||
     typeof value.plan_slug !== 'string' ||
@@ -245,8 +223,6 @@ export function parseCatalogEntry(value) {
 }
 
 /**
- * Validates GET /api/billing/catalog/ payloads.
- * Allows an empty `catalog` array (checkout unavailable state) and unknown fields.
  * @param {unknown} value
  * @returns {CatalogEntry[]}
  */
@@ -262,8 +238,6 @@ export function parseBillingCatalogResponse(value) {
 }
 
 /**
- * Validates GET /api/billing/subscription/ payloads.
- * `subscription` is null, never missing, for a user who never subscribed.
  * @param {unknown} value
  * @returns {SubscriptionResponse}
  */
@@ -287,8 +261,6 @@ export function parseSubscriptionResponse(value) {
 }
 
 /**
- * Validates POST /api/billing/checkout/ success payloads. Paddle needs every field:
- * without `user_id` the webhook cannot match the payment to the account.
  * @param {unknown} value
  * @returns {CheckoutConfig}
  */

@@ -9,11 +9,6 @@ import { UNFILED, sameId } from '@/lib/library';
 const row = 'flex min-h-12 items-center gap-3 rounded-lg px-3 text-sm outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 aria-[current=page]:bg-secondary aria-[current=page]:font-medium';
 const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' });
 
-/**
- * Folder switcher for phones, where the sidebar (the folder list everywhere else) is
- * hidden. One full-width button naming the current view opens the list in a sheet,
- * which returns focus to the button when it closes.
- */
 export default function FolderBar({ view, total, folders, unfiledCount }) {
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);

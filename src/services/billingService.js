@@ -11,14 +11,6 @@ import { parseBillingCatalogResponse, parseCheckoutConfig, parseSubscriptionResp
  */
 
 /**
- * Billing (Paddle) API. Complements planService: plans/limits come from the
- * plans app; this service covers purchase metadata, checkout and the user's
- * Paddle subscription. Authenticated calls take AuthContext's `authRequest`
- * (which refreshes expired tokens), matching the planService pattern.
- */
-
-/**
- * Purchase metadata per plan: monthly/annual prices and Paddle price ids.
  * @returns {Promise<CatalogEntry[]>}
  */
 export async function fetchBillingCatalog() {
@@ -29,7 +21,6 @@ export async function fetchBillingCatalog() {
 }
 
 /**
- * The user's Paddle subscription state, or null when they never subscribed.
  * @param {AuthRequest} authRequest
  * @param {(pending: boolean) => void} [onCheckoutStatus]
  * @returns {Promise<Subscription | null>}
@@ -42,7 +33,6 @@ export async function fetchSubscription(authRequest, onCheckoutStatus) {
 }
 
 /**
- * Everything Paddle.js needs to open the overlay checkout for a plan.
  * @param {AuthRequest} authRequest
  * @param {string} planSlug
  * @param {BillingCycle} billingCycle
@@ -57,8 +47,6 @@ export async function createCheckout(authRequest, planSlug, billingCycle) {
   try {
     return parseCheckoutConfig(response.data);
   } catch (error) {
-    // The backend has already reserved the checkout. Nothing opened, so release it, or
-    // the user cannot try again until it expires.
     const checkoutId = response.data?.checkout_id;
     if (typeof checkoutId === 'string' && checkoutId) {
       await releaseCheckout(authRequest, checkoutId).catch(() => {});
@@ -68,9 +56,6 @@ export async function createCheckout(authRequest, planSlug, billingCycle) {
 }
 
 /**
- * Release a pending checkout attempt when it fails before opening or is
- * confirmed closed without payment. Never call for unknown or completed
- * payments.
  * @param {AuthRequest} authRequest
  * @param {string} checkoutId
  * @returns {Promise<void>}
@@ -84,8 +69,6 @@ export async function releaseCheckout(authRequest, checkoutId) {
 }
 
 /**
- * Schedule cancellation at the end of the current billing period. A 2xx means it is
- * scheduled, so an unusable message is dropped instead of reported as a failure.
  * @param {AuthRequest} authRequest
  * @returns {Promise<CancelSubscriptionResponse>}
  */

@@ -2,8 +2,6 @@ import { useEffect, useRef } from 'react';
 import { Check, Minus } from 'lucide-react';
 import PropTypes from 'prop-types';
 
-// A native checkbox (needed for shift-click range selection and `indeterminate`)
-// styled like shadcn/ui's Checkbox, inside a 44px hit area.
 export default function SelectionCheckbox({ label, checked, mixed = false, disabled = false, onClick, onChange }) {
   const input = useRef(null);
   useEffect(() => { input.current.indeterminate = mixed; }, [mixed]);

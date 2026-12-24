@@ -39,7 +39,6 @@ export async function renameFolderRequest(authRequest, folderId, name) {
 }
 
 /**
- * The server deletes the folder's files with it.
  * @param {AuthRequest} authRequest
  * @param {Folder['id']} folderId
  * @returns {Promise<void>}

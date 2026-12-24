@@ -21,7 +21,6 @@ import { THEME_OPTIONS } from '@/lib/themeOptions';
 
 const itemClass = 'min-h-11 gap-3 px-3';
 
-// Radix handles keyboard navigation, Escape, outside clicks and focus return.
 export default function AccountMenu() {
   const { logout, isAuthenticated } = useAuth();
   const navigate = useNavigate();

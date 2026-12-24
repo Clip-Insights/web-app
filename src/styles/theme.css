@@ -1,82 +1,40 @@
-/*
- * Clip Insights brand theme: design tokens for shadcn/ui.
- *
- * ONE SOURCE OF TRUTH, TWO COPIES. Keep this file identical in:
- *   - clip-insights/main-site  app/theme.css
- *   - clip-insights/web-app    src/styles/theme.css
- * Change both copies in the same pass.
- *
- * This file only defines CSS variables, so it works in any setup. Each
- * project maps them to Tailwind utilities (bg-primary, text-muted-foreground,
- * border-border, ...) with its own `@theme inline` block.
- *
- * Token names follow shadcn/ui (https://ui.shadcn.com/docs/theming): each
- * color has a background value and a `-foreground` value for text/icons on it.
- * Light values live in :root; dark values in .dark (a class on <html>, set
- * before first paint from the `ci-theme` cookie or the OS preference).
- *
- * Contrast (WCAG 2.1), checked:
- *   LIGHT foreground on background .... 17.2:1   muted-foreground on background . 6.8:1
- *   primary-foreground on primary ..... 5.7:1    muted-foreground on muted ...... 6.1:1
- *   secondary-foreground on secondary . 6.3:1    destructive-foreground on it ... 5.7:1
- *   success / warning / destructive as text on card .. 5.9 / 6.0 / 5.7:1, and on
- *   their own 10% tint (bg-success/10 ...) 5.1 / 5.2 / 4.9:1; white text on each >= 5.7:1
- *   input border matches `border` on purpose, so fields, buttons and cards share one line
- *   colour. Fields are identified by their label and the card fill; focus adds a 3px ring.
- *   sidebar-primary on sidebar-accent .. 6.3:1    (active link in the app sidebar)
- *   DARK  foreground on background .... 15.7:1   muted-foreground on card ....... 6.9:1
- *   primary on background (links) ..... 7.2:1    primary-foreground on primary .. 7.4:1
- *   secondary-foreground on secondary . 9.2:1    destructive / success / warning on card 6.7 / 8.3 / 9.5:1
- *   sidebar-primary on sidebar-accent .. 7.4:1
- *   `border` is decorative (dividers, card edges) and is not meant to carry meaning.
- */
-
 :root {
-  --radius: 0.625rem; /* the radius scale is derived from this: sm 5px, md 7.5px, lg 10px (buttons, inputs), xl 15px (cards), 2xl 20px */
+  --radius: 0.625rem;
 
-  /* Surfaces and text */
-  --background: #ffffff;            /* white canvas (page background) */
-  --foreground: #191b24;            /* ink (default text) */
-  --card: #ffffff;                  /* cards, panels: set apart by `border`, not by tint */
+  --background: #ffffff;
+  --foreground: #191b24;
+  --card: #ffffff;
   --card-foreground: #191b24;
-  --popover: #ffffff;               /* menus, dropdowns, tooltips */
+  --popover: #ffffff;
   --popover-foreground: #191b24;
 
-  /* Brand */
-  --primary: #4054ed;               /* brand blue: main buttons, links, active states */
+  --primary: #4054ed;
   --primary-foreground: #ffffff;
-  --primary-hover: #3042d1;         /* brand extension, not part of stock shadcn */
-  --secondary: #e9ecff;             /* soft blue: secondary buttons, highlights */
+  --primary-hover: #3042d1;
+  --secondary: #e9ecff;
   --secondary-foreground: #3042d1;
 
-  /* Supporting */
-  --muted: #f3f4f8;                 /* subdued surfaces (insets, skeletons) */
-  --muted-foreground: #585b68;      /* secondary text, descriptions, placeholders */
-  --accent: #f1f3fb;                /* hover/selected background (menus, ghost buttons) */
+  --muted: #f3f4f8;
+  --muted-foreground: #585b68;
+  --accent: #f1f3fb;
   --accent-foreground: #191b24;
-  --destructive: #c42a2a;           /* errors, delete actions */
+  --destructive: #c42a2a;
   --destructive-foreground: #ffffff;
-  --success: #1a7348;               /* saved, synced, plan active */
+  --success: #1a7348;
   --success-foreground: #ffffff;
-  --warning: #8f5600;               /* nearing a limit, needs attention */
+  --warning: #8f5600;
   --warning-foreground: #ffffff;
 
-  /* Lines and focus */
-  --border: #e3e5ec;                /* dividers, card edges */
-  --input: #e3e5ec;                 /* form control borders: the same line as buttons and cards (as in stock shadcn) */
-  --ring: #4054ed;                  /* focus outline */
+  --border: #e3e5ec;
+  --input: #e3e5ec;
+  --ring: #4054ed;
 
-  /* Charts: categorical order, assign in this order and never cycle.
-   * Validated for color-blind separation on the card surface. Slots 2-5 are
-   * below 3:1 contrast, so charts that use them need visible labels or a
-   * table view. */
-  --chart-1: #4054ed;               /* brand blue */
-  --chart-2: #f47230;               /* orange */
-  --chart-3: #00b894;               /* aqua */
-  --chart-4: #f2a600;               /* yellow */
-  --chart-5: #ee7fac;               /* magenta */
+  --chart-1: #4054ed;
+  --chart-2: #f47230;
+  --chart-3: #00b894;
+  --chart-4: #f2a600;
+  --chart-5: #ee7fac;
 
-  /* App sidebar: a near-white panel; hover and active items use the accent colour */
   --sidebar: #fafbfd;
   --sidebar-foreground: #191b24;
   --sidebar-primary: #3042d1;
@@ -86,17 +44,15 @@
   --sidebar-border: #e3e5ec;
   --sidebar-ring: #4054ed;
 
-  /* Brand extensions (not stock shadcn): the Saturn-lesson look shared by both sites */
-  --starlight: #ffdc86;             /* star sketches */
-  --highlight: #ffeb96;             /* marker highlight behind words */
-  --lesson-glow: #dbe3ff;           /* lesson backdrop centre */
-  --lesson-glow-soft: #edf1ff;      /* lesson backdrop edge */
+  --starlight: #ffdc86;
+  --highlight: #ffeb96;
+  --lesson-glow: #dbe3ff;
+  --lesson-glow-soft: #edf1ff;
   --dots: radial-gradient(#929ec945 1px, transparent 1.2px) center / 20px 20px;
   color-scheme: light;
 }
 
 .dark {
-  /* Surfaces and text */
   --background: #0f1117;
   --foreground: #e8eaf2;
   --card: #161922;
@@ -104,14 +60,12 @@
   --popover: #1b1e28;
   --popover-foreground: #e8eaf2;
 
-  /* Brand: lighter blue so links and outlines read on dark; text on it is dark */
   --primary: #8c97ff;
   --primary-foreground: #0b0d14;
   --primary-hover: #a8b0ff;
   --secondary: #232846;
   --secondary-foreground: #c6cbff;
 
-  /* Supporting */
   --muted: #1b1e28;
   --muted-foreground: #9ea2b3;
   --accent: #222634;
@@ -123,19 +77,16 @@
   --warning: #f0b453;
   --warning-foreground: #1a1000;
 
-  /* Lines and focus */
   --border: #2b2f3d;
   --input: #3a3f50;
   --ring: #8c97ff;
 
-  /* Charts */
   --chart-1: #8c97ff;
   --chart-2: #f68a4f;
   --chart-3: #2fd1ab;
   --chart-4: #f5b82e;
   --chart-5: #f291bb;
 
-  /* App sidebar */
   --sidebar: #12141c;
   --sidebar-foreground: #e8eaf2;
   --sidebar-primary: #a8b0ff;
@@ -145,9 +96,8 @@
   --sidebar-border: #2b2f3d;
   --sidebar-ring: #8c97ff;
 
-  /* Brand extensions */
   --starlight: #e8c46a;
-  --highlight: #5a4a12;             /* marker highlight: dark amber so light text stays readable */
+  --highlight: #5a4a12;
   --lesson-glow: #1e2550;
   --lesson-glow-soft: #161b33;
   --dots: radial-gradient(#8f9bd033 1px, transparent 1.2px) center / 20px 20px;

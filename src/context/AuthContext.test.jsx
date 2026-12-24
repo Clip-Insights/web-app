@@ -35,7 +35,6 @@ describe('session recovery', () => {
     axios.post.mockRejectedValueOnce(networkError).mockRejectedValueOnce(networkError).mockResolvedValueOnce({data:{access:token(300)}});
     axios.mockResolvedValue({data:{ok:true}});
     renderApp();
-    // The startup refresh failed too, but a network error is no reason to sign out.
     expect(await screen.findByText('Signed in')).toBeTruthy();
     fireEvent.click(screen.getByRole('button',{name:'Load'}));
     await screen.findByText('Retry available');
@@ -89,7 +88,6 @@ describe('token storage', () => {
     axios.post.mockReturnValue(new Promise(resolve => { finish = resolve; }));
     axios.mockResolvedValue({data:{ok:true}});
     renderApp();
-    // Nothing (in particular no guarded page or sign-in redirect) renders mid-refresh.
     expect(screen.getByRole('status',{name:'Opening your workspace'})).toBeTruthy();
     expect(screen.queryByText('Signed out')).toBeNull();
     await act(async () => finish({data:{access:fresh}}));
@@ -109,7 +107,6 @@ describe('token storage', () => {
     fireEvent.click(await screen.findByRole('button',{name:'Load three'}));
     await screen.findByText('Loaded');
     expect(axios).toHaveBeenCalledTimes(3);
-    // One failed startup attempt, then a single refresh for all three requests.
     expect(axios.post).toHaveBeenCalledTimes(2);
   });
   it('signs out locally, clears storage and logs no token when the server call fails', async () => {
@@ -149,7 +146,6 @@ describe('migration from encrypted storage', () => {
     expect(await screen.findByText('Signed in')).toBeTruthy();
     expect(localStorage.getItem('refresh')).toBe(refresh);
     expect(localStorage.getItem('access')).toBeNull();
-    // The still-valid migrated access token is used from memory; no refresh needed.
     expect(axios.post).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button',{name:'Load'}));
     await screen.findByText('Loaded');
@@ -279,13 +275,12 @@ describe('401 recovery', () => {
     renderApp();
     await screen.findByText('Signed in');
     axios.post.mockReset();
-    axios.post.mockResolvedValue({ data: {} }); // logout endpoint
+    axios.post.mockResolvedValue({ data: {} });
     axios.mockReset();
 
     const inflightA = deferred();
     axios.mockImplementationOnce(() => inflightA.promise);
 
-    // User A starts a write, waits until it is in flight, then signs out and User B signs in before A's 401 arrives.
     const requestA = api({ method: 'post', url: '/save-as-a', data: { owner: 'A' } });
     await waitFor(() => expect(axios).toHaveBeenCalledTimes(1));
     fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
@@ -299,7 +294,6 @@ describe('401 recovery', () => {
       await expect(requestA).rejects.toMatchObject({ response: { status: 401 } });
     });
 
-    // Must never retry User A's write with User B's token, refresh, or expire User B's session.
     expect(axios).toHaveBeenCalledTimes(1);
     expect(bearerOf(axios.mock.calls[0])).toBe(`Bearer ${userAAccess}`);
     expect(axios.post).not.toHaveBeenCalled();

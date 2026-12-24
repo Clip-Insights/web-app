@@ -45,7 +45,6 @@ const checks: {
   checkout: true,
 };
 
-// Negative compile-time guards: numeric profile IDs and string prices must not typecheck.
 // @ts-expect-error UserProfile.id is a UUID string, never a number
 const invalidNumericProfileId: ProfileReturn['id'] = 17;
 // @ts-expect-error Plan.monthly_price_usd is a JSON number, never a string

@@ -1,7 +1,6 @@
 import { useAuth } from '../../context/useAuth';
 import RecoveryScreen from '../../components/Feedback/RecoveryScreen';
 
-// Two clear exits: back to the dashboard and to the library, or to sign in.
 export default function PageNotFound() {
   const { isAuthenticated } = useAuth();
   return (

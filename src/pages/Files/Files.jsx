@@ -30,7 +30,7 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { UNFILED, fileTitle, isUnfiled, namedFiles, sameId, visibleFiles, withExtension } from '@/lib/library';
 import { cn } from '@/lib/utils';
 
-const SPLIT = '(min-width: 1024px)'; // wide enough for the table and a preview side by side
+const SPLIT = '(min-width: 1024px)';
 const withoutFile = (params) => {
   const next = new URLSearchParams(params);
   next.delete('file');
@@ -38,12 +38,6 @@ const withoutFile = (params) => {
 };
 const plural = (count, noun) => `${count} ${noun}${count === 1 ? '' : 's'}`;
 
-/**
- * The library: every PDF in one table, filtered by folder (/files/:folderId) or to
- * files not in a folder (/files/unfiled). The open file is ?file=<id>, so a reload
- * or Back keeps or closes it. Single-key shortcuts only act while focus is inside
- * the list, so they can't fire while typing anywhere else.
- */
 export default function Files() {
   const { folder_id: param } = useParams();
   const view = param ?? null;
@@ -88,9 +82,6 @@ export default function Files() {
     setSearchParams(next, { replace: true });
   }, [launcherAction, location.key, searchParams, setSearchParams, view]);
 
-  // A dialog opened by a shortcut has no button to return to, so focus would fall
-  // to the page body and the shortcuts would stop working. Send it back to the
-  // current row instead. Runs after the dialog's own focus restore.
   useEffect(() => {
     if (dialog) { hadDialog.current = true; return undefined; }
     if (!hadDialog.current) return undefined;
@@ -116,17 +107,13 @@ export default function Files() {
   const nextFile = openedIndex >= 0 ? rows[openedIndex + 1] : null;
   const paneOpen = split && Boolean(openedFile) && rows.length > 0;
   const { clear: clearSelection, setIds: setSelectedIds } = selection;
-  // Files that moved are done with, wherever the move started; failed ones stay selected.
   useEffect(() => {
     if (library.lastMoved) setSelectedIds(ids => ids.filter(id => !library.lastMoved.some(moved => sameId(moved, id))));
   }, [library.lastMoved, setSelectedIds]);
 
-  // A different view starts fresh: no selection or filter. The open file leaves with the URL.
   useEffect(() => { clearSelection(); setQuery(''); setCursor(0); }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (cursor > 0 && cursor >= rows.length) setCursor(Math.max(0, rows.length - 1)); }, [rows.length, cursor]);
 
-  // The open file is also the current row, wherever it was opened from: a click,
-  // the dashboard, a reload or Forward.
   useEffect(() => {
     if (openId == null) return;
     const index = rows.findIndex(file => sameId(file.id, openId));
@@ -135,13 +122,10 @@ export default function Files() {
     section.current?.querySelectorAll('tbody tr')[index]?.scrollIntoView?.({ block: 'nearest' });
   }, [openId, rows]);
 
-  // A link to a file that has been deleted (or never existed) just shows the list.
   useEffect(() => {
     if (library.status === 'ready' && openId != null && !openedFile) setSearchParams(withoutFile, { replace: true });
   }, [library.status, openId, openedFile, setSearchParams]);
 
-  // Opening adds one history entry and switching files replaces it, so Back closes
-  // the preview however many files were looked at.
   const openFile = (file) => {
     if (sameId(file.id, openId)) return;
     const params = new URLSearchParams(searchParams);
@@ -155,7 +139,6 @@ export default function Files() {
     else setSearchParams(withoutFile, { replace: true });
   }, [openId, location.state, navigate, setSearchParams]);
 
-  // After closing, focus returns to the file's row. Back doesn't take focus from anything else.
   useEffect(() => {
     const was = lastOpenId.current;
     lastOpenId.current = openId;
@@ -171,8 +154,6 @@ export default function Files() {
     return () => clearTimeout(timer);
   }, [openId]);
 
-  // Esc closes the pane from anywhere outside a field, menu or dialog, including
-  // straight after a reload, when nothing is focused yet.
   useEffect(() => {
     if (!paneOpen || dialog || editingId != null) return undefined;
     const onEscape = (event) => {

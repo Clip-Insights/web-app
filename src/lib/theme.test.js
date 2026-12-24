@@ -50,6 +50,23 @@ describe('theme preference', () => {
     expect(readTheme()).toBe('dark');
   });
 
+  it('applies the session theme when browser storage is blocked', () => {
+    system(false);
+    const blocked = () => { throw new DOMException('Storage blocked', 'SecurityError'); };
+    const cookie = vi.spyOn(document, 'cookie', 'get').mockImplementation(blocked);
+    vi.stubGlobal('localStorage', { getItem: blocked, setItem: blocked });
+    try {
+      expect(readTheme()).toBe('system');
+      setTheme('dark');
+      expect(readTheme()).toBe('dark');
+      expect(dark()).toBe(true);
+    } finally {
+      cookie.mockRestore();
+      vi.unstubAllGlobals();
+      setTheme('system');
+    }
+  });
+
   it('saves to both stores and applies the class', () => {
     system(false);
     setTheme('dark');

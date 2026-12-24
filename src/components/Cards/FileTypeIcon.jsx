@@ -1,7 +1,6 @@
 import PropTypes from 'prop-types';
 import { File, FileText, FileSpreadsheet, FileImage, FileVideo, FileAudio, FileArchive, FileCode, Presentation } from 'lucide-react';
 
-// File types borrow the theme's hue families so the badges sit in the palette.
 const types = [
   { extensions: ['pdf'], icon: FileText, label: 'PDF', color: 'text-destructive bg-destructive/10' },
   { extensions: ['doc', 'docx', 'odt', 'rtf'], icon: FileText, label: 'DOC', color: 'text-secondary-foreground bg-secondary' },

@@ -73,7 +73,6 @@ describe('library loading', () => {
     expect(result.current.folders).toHaveLength(1);
     expect(result.current.folders[0].id).toBe(7);
 
-    // Also verify initial malformed non-array marks foldersError instead of silently showing empty.
     const second = renderHook(() => useLibraryState());
     await waitFor(() => expect(second.result.current.status).toBe('ready'));
     expect(second.result.current.foldersError).toBe(true);

@@ -2,7 +2,6 @@ import routeMeta from './routeMeta';
 
 const SITE = 'Clip Insights';
 
-// Routes outside the workspace header have no routeMeta entry, so they are named here.
 const AUTH_TITLES = {
   '/signup': 'Sign up free',
   '/login': 'Log in',
@@ -12,8 +11,6 @@ const AUTH_TITLES = {
   '/files/unfiled': 'Not in a folder',
 };
 
-// `/` names only the dashboard; every other key also covers its sub-paths
-// (`/files/123`), and longer keys win.
 const matches = (pathname, key) => (key === '/' ? pathname === '/' : pathname === key || pathname.startsWith(`${key}/`));
 
 export function pageTitle(pathname, customTitle) {

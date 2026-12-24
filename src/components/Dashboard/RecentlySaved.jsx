@@ -41,7 +41,6 @@ function FileTitleLink({ file, className, children }) {
 }
 FileTitleLink.propTypes = { file: PropTypes.object.isRequired, className: PropTypes.string, children: PropTypes.node };
 
-/** A sheet of paper with a captured frame and a few lines of notes. Decorative. */
 function Paper() {
   return (
     <span className="flex size-full items-center justify-center">
@@ -115,7 +114,6 @@ export default function RecentlySaved({ library }) {
   const featured = pinned[0] ?? recent[0];
   const next = (pinned.length ? recent : recent.slice(1)).slice(0, NEXT);
   const file = dialog && library.files.find(entry => sameId(entry.id, dialog.id));
-  // Pinning can move the action menu to a different list, and deleting removes it.
   const focusAction = (id) => {
     setTimeout(() => {
       const row = [...document.querySelectorAll('[data-recent]')].find(item => item.dataset.recent === String(id));

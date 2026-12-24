@@ -10,12 +10,6 @@ import { parseUtcIsoTimestamp } from '../lib/timestamp';
  * @typedef {import('./httpContracts').MyPlanResponse} MyPlanResponse
  */
 
-/**
- * Plans API. Limit values live on the backend (Django admin) and are fetched,
- * never hardcoded, so the pricing page and usage meters always match what the
- * server actually enforces.
- */
-
 /** @returns {Promise<Plan[]>} */
 export async function fetchPlans() {
   const response = await fetch(getApiUrl('plans/'));
@@ -25,7 +19,6 @@ export async function fetchPlans() {
 }
 
 /**
- * The logged-in user's plan and live usage. Pass AuthContext's authRequest.
  * @param {AuthRequest} authRequest
  * @returns {Promise<MyPlanResponse>}
  */
@@ -41,10 +34,6 @@ export function formatStorage(mb) {
 }
 
 /**
- * Phrase for when a plan limit next resets, in the viewer's local timezone
- * (the backend sends `resets_at` as UTC ISO-8601 with `+00:00` or `Z`).
- * Relative within 24 hours — "in about 3 hours" — otherwise the local date
- * and time. Returns null for missing/unparsable input.
  * @param {string | null | undefined} isoUtc
  * @param {number} [nowMs]
  * @returns {string | null}

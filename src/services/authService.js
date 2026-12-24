@@ -10,10 +10,6 @@ const UNKNOWN_ERROR = 'An unknown error occurred. Please try again.';
 const INVALID_CREDENTIALS_FALLBACK = 'Invalid email or password.';
 
 /**
- * POSTs to a signed-out account endpoint and returns the parsed JSON.
- * Rejects with an Error that has `status` and `fieldErrors` (the server's
- * `errors` object, e.g. {email: [...]}) when the server answers with an error.
- * A network failure or a non-JSON reply rejects without a `status`.
  * @param {string} endpoint
  * @param {Record<string, unknown>} body
  * @param {string | ((status: number) => string)} [fallback]
@@ -52,7 +48,6 @@ export async function signIn(email, password) {
   return parseLoginResponse(data);
 }
 
-// Name is optional; when it is left out the server uses the part of the email before the "@".
 /**
  * @param {string} email
  * @param {string} password

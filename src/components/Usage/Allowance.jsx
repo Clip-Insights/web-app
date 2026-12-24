@@ -5,7 +5,6 @@ import { cn } from '@/lib/utils';
 
 const FILL = { ok: 'bg-primary', low: 'bg-warning', out: 'bg-destructive' };
 
-/** "Running low" or "Used up", always with an icon and words, never colour alone. Nothing when fine. */
 export function StatusTag({ status, className }) {
   if (status !== 'low' && status !== 'out') return null;
   const out = status === 'out';
@@ -17,11 +16,6 @@ export function StatusTag({ status, className }) {
   );
 }
 
-/**
- * The allowance bar. Countable allowances (no unit, small limit) get one segment per
- * use; storage and large limits get a continuous bar. It is decorative: every place
- * that shows it also prints the numbers as text.
- */
 export function AllowanceMeter({ allowance, className }) {
   const fill = FILL[allowance.status];
   if (!allowance.unit && allowance.limit > 0 && allowance.limit <= MAX_SEGMENTS) {

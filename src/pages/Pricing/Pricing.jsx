@@ -25,17 +25,6 @@ import { isPaddleLoadError, openCheckout } from '../../services/paddle';
 import { Button } from '@/components/ui/button';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 
-/**
- * Plans & billing for a signed-in account. Visitors compare plans on the
- * marketing site (clipinsights.org/pricing), which sends a chosen plan here
- * through sign-up; this page then reviews it and opens checkout.
- *
- * Every number on this page is fetched from the backend plan catalogue —
- * the same rows the API enforces — so pricing can never drift from reality.
- * Paid plans check out through Paddle (overlay); the plan activates when the
- * subscription webhook lands.
- */
-
 const CHECKOUT_BLOCKED = 'Checkout couldn’t load. An ad blocker or a school or work network may be blocking our payment provider, Paddle. Allow paddle.com or try another network, then try again.';
 const CHECKOUT_FAILED = 'Checkout couldn’t start. Please try again.';
 const PAYMENT_UNKNOWN = 'We couldn’t confirm your payment. Check your payment status before trying again, or contact support if you were charged.';
@@ -62,8 +51,6 @@ function checkoutConflictFromError(error) {
   return { code, message };
 }
 
-// Limits grouped the way people think about them. `usage` marks rows that can
-// show remaining AI usage on the current plan.
 const GROUPS = [
   ['AI help, per rolling 24 hours', [
     { label: 'Summaries + key points', value: plan => plan.daily_summaries, usage: 'summary' },
@@ -82,8 +69,6 @@ const GROUPS = [
     { label: 'Screenshots per video', value: plan => plan.max_screenshots_per_video.toLocaleString() },
   ]],
 ];
-// A card shows every limit. Only the extension's capture limits get a subheading,
-// because "per video" and "note length" need that context once the table is gone.
 const CAPTURE_GROUP = 'Capture in the extension';
 const CARD_GROUPS = [
   [null, GROUPS.filter(([group]) => group !== CAPTURE_GROUP).flatMap(([, rows]) => rows)],
@@ -95,7 +80,6 @@ function priceFor(plan, purchase, cycle) {
   const monthly = Number(plan.monthly_price_usd);
   const annual = purchase ? Number(purchase.annual_price_usd) : null;
   const showAnnual = Boolean(cycle === 'annual' && isPaid && annual);
-  // Paid plans are purchasable only once the backend has synced them to Paddle.
   const purchasable = isPaid && Boolean(cycle === 'annual' ? purchase?.paddle_price_id_annual : purchase?.paddle_price_id_monthly);
   const savings = planSavingsPercent(monthly, annual);
   return { isPaid, annual, showAnnual, purchasable, savings, shown: showAnnual ? annual / 12 : monthly };
@@ -118,7 +102,6 @@ PriceTag.propTypes = {
   purchase: PropTypes.object, cycle: PropTypes.string.isRequired, large: PropTypes.bool,
 };
 
-/** The one action a plan offers this person: upgrade, sign up, cancel, or nothing. */
 function PlanAction({
   plan, purchase, cycle, currentSlug, subscription, hasActiveSubscription = false, busy,
   detailsLoading = false, accountError = false, cancelBusy = false, checkoutPending = false,
@@ -184,7 +167,6 @@ PlanAction.propTypes = {
 const leftNow = (usage, key) => usage?.[key] ? `${usage[key].left} of ${usage[key].limit} left now` : null;
 const shownValue = (value) => value === 0 ? <Minus className="size-4 text-muted-foreground" aria-label="Not included" /> : value;
 
-/** Desktop: plans as columns, so any one limit compares across a single row. */
 function ComparisonTable({ plans, cycle, catalog, currentSlug, usage, action }) {
   const accent = slug => slug === 'pro' ? 'shadow-[inset_0_2px_0_var(--primary)]' : '';
   const tint = slug => currentSlug === slug ? 'bg-secondary/50' : '';
@@ -227,7 +209,6 @@ ComparisonTable.propTypes = {
   currentSlug: PropTypes.string, usage: PropTypes.object, action: PropTypes.func,
 };
 
-/** Phones, and the review step: one plan per card, so nothing scrolls sideways. */
 function PlanCard({ plan, cycle, catalog, current, usage, action, large = false }) {
   return (
     <div id={`plan-${plan.slug}`} tabIndex={-1} className={`scroll-mt-20 rounded-xl p-5 ring-1 ring-foreground/10 ${current ? 'bg-secondary/50' : 'bg-card'} ${plan.slug === 'pro' ? 'shadow-[inset_0_2px_0_var(--primary)]' : ''}`}>
@@ -337,7 +318,6 @@ function PlansAndBilling() {
   const [catalogLoading, setCatalogLoading] = useState(true);
   const [subscriptionLoading, setSubscriptionLoading] = useState(true);
   const [subscriptionError, setSubscriptionError] = useState(false);
-  // True while a plan change is being re-read, and after that re-read failed.
   const [settling, setSettling] = useState(false);
   const [planStale, setPlanStale] = useState(false);
   const [planChecking, setPlanChecking] = useState(() => account?.plan?.status === 'ready');
@@ -361,14 +341,11 @@ function PlansAndBilling() {
       return next;
     } catch (e) {
       if (active()) setSubscriptionError(true);
-      // Only the message: an axios error's config holds the Bearer token.
       console.error('Failed to load subscription:', e.message);
       return undefined;
     } finally { if (active()) setSubscriptionLoading(false); }
   }, [authRequest]);
 
-  // The plan comes from the shared provider (one plans/me/ request for the whole
-  // app); the page fetches only what is its own, in parallel with it.
   const sharedPlan = account?.plan;
   const currentSlug = sharedPlan?.data?.slug ?? null;
   const activeSubscription = isActiveSubscription(subscription);
@@ -395,11 +372,6 @@ function PlansAndBilling() {
     return () => { cancelled = true; };
   }, [refreshSubscription, attempt]);
 
-  // The header, sidebar and dashboard read the shared account figures, so a plan
-  // change refetches those once and the subscription alongside. Purchases stay
-  // unavailable (`settling`) until both are re-read, so the old plan is never
-  // offered for purchase; a failed quiet refresh keeps old figures, so it is
-  // surfaced as an error instead.
   const refreshAfterChange = async () => {
     setSettling(true);
     try {
@@ -408,8 +380,6 @@ function PlansAndBilling() {
       return nextSubscription;
     } finally { setSettling(false); }
   };
-  // Refresh cached plan details before offering a purchase.
-  // A full page load already fetches the plan.
   const planOnOpen = useRef(sharedPlan);
   useEffect(() => {
     if (planOnOpen.current?.status !== 'ready') return undefined;
@@ -417,7 +387,6 @@ function PlansAndBilling() {
     planOnOpen.current.refresh().then(ok => { if (active) { setPlanStale(!ok); setPlanChecking(false); } });
     return () => { active = false; };
   }, []);
-  // Only a failed shared plan needs its own retry; otherwise it is already fresh.
   const retryBilling = () => {
     if (sharedPlan?.status === 'error' || planStale) { setPlanStale(false); sharedPlan?.retry?.(); }
     setAttempt(value => value + 1);
@@ -472,7 +441,6 @@ function PlansAndBilling() {
       await openCheckout(config, {
         onSuccess: () => {
           activation.begin(plan.slug);
-          // Paddle can confirm the payment after a close or error that left it unknown.
           if (settled) {
             setCheckoutFailure(null);
             return;
@@ -480,7 +448,6 @@ function PlansAndBilling() {
           settled = true;
           finish();
         },
-        // Releasing the reservation allows another purchase, so it needs proof of nonpayment.
         onClose: async (paymentUnknown) => {
           if (settled) return;
           settled = true;
@@ -497,11 +464,8 @@ function PlansAndBilling() {
           fail(paymentUnknown ? PAYMENT_UNKNOWN : CHECKOUT_FAILED, paymentUnknown);
         },
       });
-      // The overlay has opened. Discard the previous error while waiting for a
-      // terminal event, unless Paddle reported a failure synchronously.
       if (checkoutOpen.current && !settled) setCheckoutFailure(null);
     } catch (e) {
-      // Only the backend's own message is worded for learners.
       console.error('Checkout failed:', e?.message);
       const conflict = !checkoutId ? checkoutConflictFromError(e) : null;
       if (conflict) {
@@ -523,10 +487,7 @@ function PlansAndBilling() {
     }
   };
 
-  // Cancelling is a two-step action: the plan card's link opens a confirmation, and
-  // only the dialog's confirm button calls the API.
   const requestCancel = () => { if (!cancelBusy && !checkoutLocked) setConfirmingCancel(true); };
-  // Rejects on failure so the dialog stays open with the reason and a retry.
   const handleCancel = async () => {
     setCancelBusy(true);
     try {
@@ -587,8 +548,6 @@ function PlansAndBilling() {
         </div>
 
         {catalogLoading ? <div role="status" aria-label="Loading billing options"><Skeleton className="h-10 w-44 rounded-lg" /></div> : hasPurchases && (
-          // Single choice, so Radix exposes the options as radio buttons. Ignore the
-          // empty value it sends when the active option is clicked again.
           <ToggleGroup type="single" disabled={Boolean(busyPlan)} spacing={1} aria-label="Billing period" value={cycle} onValueChange={(value) => { if (value) setCycle(value); }} className="shrink-0 rounded-lg border bg-card p-0.5">
             {['monthly', 'annual'].map((option) => (
               <ToggleGroupItem key={option} value={option} aria-label={option === 'annual' ? `Annual billing${savings ? `, ${savings.toLowerCase()}` : ''}` : 'Monthly billing'} className="group h-9 gap-2 rounded-md px-4 text-sm font-medium text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-foreground data-[state=on]:text-background">
@@ -709,11 +668,6 @@ function PlansAndBilling() {
   );
 }
 
-/**
- * Signed-out visitors never see a second public pricing page. With a plan
- * chosen on the marketing site they go to sign-up, keeping the choice; without
- * one they sign in and come straight back (subscribers managing their plan).
- */
 export default function Pricing() {
   const { isAuthenticated } = useAuth();
   const location = useLocation();

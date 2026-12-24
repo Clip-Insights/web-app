@@ -1,7 +1,5 @@
-import * as React from "react"
 import { cn } from "cn"
 
-// Customized for Clip Insights: 44px tall (minimum touch target) on a white surface.
 function Input({
   className,
   type,

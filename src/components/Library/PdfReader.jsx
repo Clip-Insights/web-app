@@ -39,7 +39,6 @@ function PdfPage({ pdf, number, width, ratio, originalColors, onError }) {
         const base = page.getViewport({ scale: 1 });
         setPageRatio(base.width / base.height);
         const viewport = page.getViewport({ scale: width / base.width });
-        // Keep high zoom and DPR within canvas limits on memory-constrained devices.
         const pixels = Math.min(window.devicePixelRatio || 1, Math.sqrt(16_000_000 / (viewport.width * viewport.height)), 8192 / Math.max(viewport.width, viewport.height));
         surface.width = Math.max(1, Math.floor(viewport.width * pixels));
         surface.height = Math.max(1, Math.floor(viewport.height * pixels));
@@ -153,7 +152,6 @@ export default function PdfReader({ url, onError, renderMore }) {
       setPage(1);
       return;
     }
-    // Use the page crossing the top of the reader, with room for the page gap.
     const position = view.scrollTop + pages.offsetTop + 8;
     let start = 0;
     let end = total - 1;
@@ -183,7 +181,6 @@ export default function PdfReader({ url, onError, renderMore }) {
   const zoomOut = () => changeZoom(Math.max(ZOOM_MIN, zoom - 0.25));
   const zoomIn = () => changeZoom(Math.min(ZOOM_MAX, zoom + 0.25));
   const onKeyDown = (event) => {
-    // The files table has its own single-key shortcuts, including Space on rows.
     if (event.key === 'Escape') return;
     event.stopPropagation();
     if (event.ctrlKey || event.metaKey || event.altKey || event.target.tagName === 'INPUT') return;

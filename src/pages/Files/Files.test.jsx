@@ -20,7 +20,6 @@ vi.mock('pdfjs-dist',()=>({
  getDocument:()=>({promise:Promise.reject(new Error('PDF unavailable')),destroy:async()=>{}}),
 }));
 const show = path => render(<MemoryRouter initialEntries={[path]}><LibraryProvider><Routes><Route element={<TitledRoutes/>}><Route path="/files/:folder_id?" element={<Files/>}/><Route path="/folders" element={<h1>Folders destination</h1>}/></Route></Routes></LibraryProvider></MemoryRouter>);
-// jsdom matches no media query, which is the narrow layout; this is the one with the preview pane.
 const realMatchMedia=window.matchMedia;
 const wide=()=>{window.matchMedia=query=>({...realMatchMedia(query),matches:query==='(min-width: 1024px)'});};
 afterEach(()=>{window.matchMedia=realMatchMedia;});
@@ -166,7 +165,6 @@ describe('empty library',()=>{
 });
 describe('files that share a name',()=>{
  const name='Linear algebra lecture 4.pdf';
- // Newest first under the default sort, so the second row is id 2.
  const twins=[{id:1,name,path:'#',size:1000,created_date:'2026-02-02T00:00:00Z'},{id:2,name,path:'#',size:1000,created_date:'2026-01-01T00:00:00Z'}];
  const mutations=method=>request.mock.calls.map(([config])=>config).filter(config=>config.method===method);
  beforeEach(()=>{request.mockImplementation(async config=>({data:config.url.includes('folders/')?[]:{files:twins}}));});
@@ -566,7 +564,6 @@ describe('file preview',()=>{
    await ready();
    const link=screen.getByRole('link',{name:'Atoms'});
    let prevented;
-   // React's handler runs first at the root; this sees what it left, then stops jsdom from navigating.
    document.addEventListener('click',event=>{ prevented=event.defaultPrevented; event.preventDefault(); },{once:true});
    fireEvent.click(link,modifier);
    expect(prevented).toBe(false);
@@ -896,7 +893,6 @@ describe('file preview',()=>{
    const user=userEvent.setup();
    open('/files?file=2');
    const sheet=await screen.findByRole('dialog',{name:'Atoms'});
-   // The reader falls back to the basic viewer, which remounts More; open it after that.
    expect(await screen.findByText('Showing the basic viewer')).toBeTruthy();
    await user.click(within(sheet).getByRole('button',{name:'More'}));
    await user.click(screen.getByRole('menuitem',{name:'Rename'}));

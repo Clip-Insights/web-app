@@ -18,22 +18,17 @@ const Login = () => {
   const selection = readPlanSelection(location.search);
   const paid = paidPlanSelection(selection);
   const from = location.state?.from;
-  // Pricing sends a signed-out visitor here without a plan, so say why they landed on sign-in.
   const fromPricing = !paid && location.state?.reason !== 'expired' && typeof from === 'string' && /^\/pricing(?:[/?#]|$)/.test(from);
   const destination = selection ? planDestination(selection) : typeof from === 'string' && /^\/(?!\/)/.test(from) && !from.includes('\\') && !from.startsWith('/login') ? from : '/';
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
-  // Field errors sit under their field; `form` is for problems that aren't about
-  // what was typed (the server or Google being unreachable).
   const [errors, setErrors] = useState({});
   const emailInput = useRef(null);
   const passwordInput = useRef(null);
-  const { login, isAuthenticated } = useAuth(); // Access login function from context
+  const { login, isAuthenticated } = useAuth();
   const navigate = useNavigate();
 
-  // Focus the field with the error once the form is enabled again, so screen reader
-  // users hear the message (linked with aria-describedby) and can fix it.
   useEffect(() => {
     if (loading) return;
     if (errors.email) emailInput.current?.focus();
@@ -49,7 +44,6 @@ const Login = () => {
 
     try {
       const data = await signIn(email, password);
-      // AuthContext decides where each token is kept.
       login({ access: data.token.access, refresh: data.token.refresh });
       clearPendingPlanSelection();
       navigate(destination, { replace: true });
@@ -60,8 +54,6 @@ const Login = () => {
       } else if (passwordErrors?.[0]) {
         setErrors({ password: passwordErrors[0] });
       } else if (error.status) {
-        // The server's message names the problem ("Invalid Email or Password",
-        // "Please verify your email before logging in."), so it goes under the password.
         setErrors({ password: error.message });
       } else {
         console.error("Login error:", error.message);

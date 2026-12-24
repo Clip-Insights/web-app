@@ -1,12 +1,7 @@
-// Accepts UTC ISO-8601 timestamps with either `Z` or `+00:00` / `-00:00`
-// (and optional fractional seconds), matching the backend HTTP contracts.
 const UTC_ISO_TIMESTAMP_RE =
   /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(?:Z|[+-]00:00)$/;
 
 /**
- * Parses a UTC ISO-8601 timestamp string (`Z` or `+00:00`/`-00:00`) into a Date.
- * Rejects numbers, non-UTC offsets, invalid calendar dates (e.g. Feb 30), and
- * malformed strings instead of letting `new Date()` coerce them.
  * @param {unknown} value
  * @returns {Date | null}
  */

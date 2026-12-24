@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Build the production dashboard into a temp directory with synthetic origins and
-# run the Playwright browser suite against it with zero leftover artifacts.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -34,7 +32,5 @@ port="${E2E_PORT:-$(node -e "
 TZ=UTC E2E_DIST_DIR="$tmp/dist" E2E_PORT="$port" \
   npx --no-install playwright test "$@"
 
-# Keep test-results/ intact on failure (traces & screenshots); clean up Playwright's
-# empty .last-run.json marker on a clean pass so the working tree stays spotless.
 rm -f test-results/.last-run.json
 rmdir test-results 2>/dev/null || true

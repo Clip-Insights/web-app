@@ -1,16 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { fetchMyPlan } from '../services/planService';
+import { readPendingActivation, storePendingActivation } from '../lib/pendingActivation';
 
-const KEY = 'clipinsights-pending-activation';
-function readPending() {
-  try {
-    const saved = JSON.parse(sessionStorage.getItem(KEY));
-    const age = Date.now() - saved?.createdAt;
-    return saved && typeof saved.slug === 'string' && /^[a-z0-9-]{1,30}$/.test(saved.slug) && Number.isFinite(age) && age >= 0 && age < 30 * 60_000 ? saved : null;
-  } catch { return null; }
-}
 export default function usePlanActivation(authRequest, isAuthenticated, onConfirmed) {
-  const [pending, setPending] = useState(readPending);
+  const [pending, setPending] = useState(readPendingActivation);
   const [status, setStatus] = useState('idle');
   const confirmed = useRef(onConfirmed);
   confirmed.current = onConfirmed;
@@ -31,7 +24,7 @@ export default function usePlanActivation(authRequest, isAuthenticated, onConfir
         const mine = await fetchMyPlan(authRequest);
         if (!active) return;
         if (mine?.plan?.slug === pending.slug) {
-          try { sessionStorage.removeItem(KEY); } catch { /* Activation remains confirmed without browser storage. */ }
+          storePendingActivation(null);
           setStatus('confirmed');
           setPending(null);
           await confirmed.current();
@@ -48,7 +41,7 @@ export default function usePlanActivation(authRequest, isAuthenticated, onConfir
   }, [pending, authRequest, isAuthenticated]);
   const begin = slug => {
     const value = { slug, createdAt: Date.now() };
-    try { sessionStorage.setItem(KEY, JSON.stringify(value)); } catch { /* The current page can still track activation. */ }
+    storePendingActivation(value);
     setPending(value);
   };
   return { status, pending: Boolean(pending) && isAuthenticated, begin, retry: () => setPending(value => value ? { ...value } : value) };

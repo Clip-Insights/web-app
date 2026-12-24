@@ -9,7 +9,6 @@ import { cancelSubscription, createCheckout, fetchBillingCatalog, fetchSubscript
 import { openCheckout } from '../../services/paddle';
 vi.mock('../../context/useAuth', () => ({useAuth: () => auth}));
 let account = null;
-// What AccountUsageProvider exposes once plans/me/ has loaded.
 const loaded = (slug = 'free', extra = {}) => ({plan:{status:'ready',data:{slug},retry:vi.fn(),refresh:vi.fn().mockResolvedValue(true)},usage:{data:null},refresh:vi.fn().mockResolvedValue(true),...extra});
 vi.mock('../../context/useAccountUsage', () => ({useAccountUsage: () => account}));
 const render = ui => rtlRender(<>{ui}<Toaster /></>);
@@ -547,7 +546,6 @@ describe('pricing catalogue', () => {
    expect(pendingButtons).toHaveLength(2);
    pendingButtons.forEach(button => expect(button.disabled).toBe(true));
 
-   // Re-checking status never calls createCheckout; once active, cancellation is accessible.
    fireEvent.click(screen.getByRole('button', { name: 'Check plan status' }));
    await vi.waitFor(() => expect(fetchSubscription).toHaveBeenCalledTimes(3));
    expect(createCheckout).toHaveBeenCalledTimes(1);

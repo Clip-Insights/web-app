@@ -5,11 +5,6 @@ import BrandMark from '@/components/Brand/BrandMark';
 
 const SUPPORT_URL = 'https://clipinsights.org/contact';
 
-/**
- * The full-page screen for a missing page or a crash, in the sign-in pages'
- * look. Every link is a plain <a> (not the router) so recovery still works when
- * the app state is what broke.
- */
 export default function RecoveryScreen({ code, title, description, retry, home, homeLabel, secondary }) {
   const second = secondary ?? { href: SUPPORT_URL, label: 'Contact support' };
   return (
