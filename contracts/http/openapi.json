@@ -1421,6 +1421,1103 @@
           "account"
         ]
       }
+    },
+    "/api/files/folder-files/": {
+      "get": {
+        "operationId": "files_folder_files_retrieve",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "folder_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FolderFilesResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailError"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          }
+        ],
+        "tags": [
+          "files"
+        ]
+      }
+    },
+    "/api/files/move-file/": {
+      "post": {
+        "operationId": "files_move_file_create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveFileInputRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveFileInputRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveFileInputRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoveFileResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOrDetail"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailError"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          }
+        ],
+        "tags": [
+          "files"
+        ]
+      }
+    },
+    "/api/files/search-files/": {
+      "get": {
+        "operationId": "files_search_files_retrieve",
+        "parameters": [
+          {
+            "description": "`latest`: only the three newest files.",
+            "in": "query",
+            "name": "keyword",
+            "schema": {
+              "enum": [
+                "latest"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Sort by name.",
+            "in": "query",
+            "name": "order",
+            "schema": {
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Part of the file name, any case.",
+            "in": "query",
+            "name": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileSearchResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailError"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          }
+        ],
+        "tags": [
+          "files"
+        ]
+      }
+    },
+    "/api/files/storage-info/": {
+      "get": {
+        "operationId": "files_storage_info_retrieve",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageInfoResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          }
+        ],
+        "tags": [
+          "files"
+        ]
+      }
+    },
+    "/api/sync/status/": {
+      "get": {
+        "description": "Sync mode (enabled / read_only / unavailable), quota and per-video caps.",
+        "operationId": "sync_status_retrieve",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncStatusResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailError"
+                }
+              }
+            },
+            "description": ""
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LimitExceeded"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          }
+        ],
+        "tags": [
+          "sync"
+        ]
+      }
+    },
+    "/api/sync/changes/": {
+      "get": {
+        "description": "Incremental pull: every change (including tombstones) after `since`.",
+        "operationId": "sync_changes_retrieve",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncChangesResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncBadRequest"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailError"
+                }
+              }
+            },
+            "description": ""
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncError"
+                }
+              }
+            },
+            "description": ""
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LimitExceeded"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          }
+        ],
+        "tags": [
+          "sync"
+        ]
+      }
+    },
+    "/api/sync/content/": {
+      "get": {
+        "description": "All live items for one piece of content, for re-hydrating an evicted cache.",
+        "operationId": "sync_content_retrieve",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncContentResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlainFieldErrors"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailError"
+                }
+              }
+            },
+            "description": ""
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LimitExceeded"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          }
+        ],
+        "tags": [
+          "sync"
+        ]
+      }
+    },
+    "/api/sync/push/": {
+      "post": {
+        "description": "Batch upsert/delete. Each item succeeds or fails on its own.",
+        "operationId": "sync_push_create",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlainFieldErrors"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailError"
+                }
+              }
+            },
+            "description": ""
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LimitExceeded"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          }
+        ],
+        "tags": [
+          "sync"
+        ]
+      }
+    },
+    "/api/sync/screenshots/upload-url/": {
+      "post": {
+        "description": "Step 1 of an upload: reserve quota and get a presigned PUT URL.",
+        "operationId": "sync_screenshots_upload_url_create",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreenshotUploadURLResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlainFieldErrors"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailError"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncError"
+                }
+              }
+            },
+            "description": ""
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LimitExceeded"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          }
+        ],
+        "tags": [
+          "sync"
+        ]
+      }
+    },
+    "/api/sync/screenshots/commit/": {
+      "post": {
+        "description": "Step 3 of an upload: verify the object in the bucket and publish the row.",
+        "operationId": "sync_screenshots_commit_create",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreenshotCommitResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlainFieldErrors"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailError"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncError"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncError"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncError"
+                }
+              }
+            },
+            "description": ""
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LimitExceeded"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          }
+        ],
+        "tags": [
+          "sync"
+        ]
+      }
+    },
+    "/api/sync/screenshots/{client_id}/image-url/": {
+      "get": {
+        "description": "Fresh presigned GET for a screenshot whose earlier URL expired.",
+        "operationId": "sync_screenshots_image_url_retrieve",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreenshotImageURLResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailError"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncError"
+                }
+              }
+            },
+            "description": ""
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LimitExceeded"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          }
+        ],
+        "tags": [
+          "sync"
+        ]
+      }
+    },
+    "/api/files/files/": {
+      "get": {
+        "operationId": "files_files_retrieve",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileListResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          }
+        ],
+        "tags": [
+          "files"
+        ]
+      },
+      "post": {
+        "operationId": "files_files_create",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileUploadResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailError"
+                }
+              }
+            },
+            "description": ""
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LimitExceeded"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          }
+        ],
+        "tags": [
+          "files"
+        ]
+      },
+      "patch": {
+        "operationId": "files_files_partial_update",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileUpdateResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailError"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          }
+        ],
+        "tags": [
+          "files"
+        ]
+      },
+      "delete": {
+        "operationId": "files_files_destroy",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileDeleteResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailError"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          }
+        ],
+        "tags": [
+          "files"
+        ]
+      }
+    },
+    "/api/files/folders/": {
+      "get": {
+        "operationId": "files_folders_list",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/FolderResponse"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          }
+        ],
+        "tags": [
+          "files"
+        ]
+      },
+      "post": {
+        "operationId": "files_folders_create",
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FolderResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FolderCreateBadRequest"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailError"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          }
+        ],
+        "tags": [
+          "files"
+        ]
+      },
+      "patch": {
+        "operationId": "files_folders_partial_update",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FolderUpdateResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailError"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          }
+        ],
+        "tags": [
+          "files"
+        ]
+      },
+      "delete": {
+        "operationId": "files_folders_destroy",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FolderDeleteResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "207": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FolderDeleteMultiStatusResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailError"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorMessage"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "jwtAuth": []
+          }
+        ],
+        "tags": [
+          "files"
+        ]
+      }
     }
   },
   "components": {
@@ -2459,6 +3556,1018 @@
           "account_deletion_refused"
         ],
         "type": "string"
+      },
+      "FolderFilesResponse": {
+        "properties": {
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/FolderFile"
+            },
+            "type": "array"
+          },
+          "folder_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "files",
+          "folder_name"
+        ],
+        "type": "object"
+      },
+      "FolderFile": {
+        "properties": {
+          "created_date": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "folder_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "created_date",
+          "folder_id",
+          "id",
+          "name",
+          "path"
+        ],
+        "type": "object"
+      },
+      "MoveFileInputRequest": {
+        "properties": {
+          "file_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "new_folder_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file_id",
+          "new_folder_id"
+        ],
+        "type": "object"
+      },
+      "MoveFileResponse": {
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "message",
+          "success"
+        ],
+        "type": "object"
+      },
+      "FileSearchResponse": {
+        "properties": {
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/FoundFile"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "files"
+        ],
+        "type": "object"
+      },
+      "FoundFile": {
+        "properties": {
+          "created_date": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "created_date",
+          "id",
+          "name",
+          "path"
+        ],
+        "type": "object"
+      },
+      "Message": {
+        "description": "Plain confirmation used by file views: {\"message\": \"...\"}.",
+        "properties": {
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "message"
+        ],
+        "type": "object"
+      },
+      "StorageInfoResponse": {
+        "description": "Sizes in bytes.",
+        "properties": {
+          "allowed_space": {
+            "format": "double",
+            "minimum": 0,
+            "type": "number"
+          },
+          "message": {
+            "type": "string"
+          },
+          "remaining_space": {
+            "format": "double",
+            "minimum": 0,
+            "type": "number"
+          },
+          "used_space": {
+            "format": "double",
+            "minimum": 0,
+            "type": "number"
+          }
+        },
+        "required": [
+          "allowed_space",
+          "message",
+          "remaining_space",
+          "used_space"
+        ],
+        "type": "object"
+      },
+      "SyncStatusResponse": {
+        "properties": {
+          "delete_after": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/SyncLimits"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/ModeEnum"
+          },
+          "plan": {
+            "pattern": "^[-a-zA-Z0-9_]+$",
+            "type": "string"
+          },
+          "read_only_since": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "storage": {
+            "$ref": "#/components/schemas/SyncStorage"
+          }
+        },
+        "required": [
+          "delete_after",
+          "limits",
+          "mode",
+          "plan",
+          "read_only_since",
+          "storage"
+        ],
+        "type": "object"
+      },
+      "SyncLimits": {
+        "properties": {
+          "max_note_chars": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "max_notes_per_video": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "max_screenshot_bytes": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "max_screenshots_per_video": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "max_note_chars",
+          "max_notes_per_video",
+          "max_screenshot_bytes",
+          "max_screenshots_per_video"
+        ],
+        "type": "object"
+      },
+      "ModeEnum": {
+        "description": "* `enabled` - enabled\n* `read_only` - read_only\n* `unavailable` - unavailable",
+        "enum": [
+          "enabled",
+          "read_only",
+          "unavailable"
+        ],
+        "type": "string"
+      },
+      "SyncStorage": {
+        "properties": {
+          "allowed_space": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "remaining_space": {
+            "format": "double",
+            "minimum": 0,
+            "type": "number"
+          },
+          "screenshot_space": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "used_space": {
+            "format": "double",
+            "minimum": 0,
+            "type": "number"
+          }
+        },
+        "required": [
+          "allowed_space",
+          "remaining_space",
+          "screenshot_space",
+          "used_space"
+        ],
+        "type": "object"
+      },
+      "SyncChangesResponse": {
+        "properties": {
+          "has_more": {
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SyncedItem"
+            },
+            "type": "array"
+          },
+          "next_cursor": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "has_more",
+          "items",
+          "next_cursor"
+        ],
+        "type": "object"
+      },
+      "SyncedItem": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/SyncedNote"
+          },
+          {
+            "$ref": "#/components/schemas/SyncedScreenshot"
+          },
+          {
+            "$ref": "#/components/schemas/SyncedInsight"
+          }
+        ]
+      },
+      "SyncedNote": {
+        "properties": {
+          "client_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "content_id": {
+            "type": "string"
+          },
+          "created_at": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "deleted": {
+            "type": "boolean"
+          },
+          "platform": {
+            "$ref": "#/components/schemas/PlatformEnum"
+          },
+          "text": {
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/SyncedNoteTypeEnum"
+          },
+          "updated_at": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "video_timestamp": {
+            "format": "double",
+            "minimum": 0,
+            "type": "number"
+          }
+        },
+        "required": [
+          "client_id",
+          "content_id",
+          "created_at",
+          "deleted",
+          "platform",
+          "text",
+          "type",
+          "updated_at",
+          "video_timestamp"
+        ],
+        "type": "object"
+      },
+      "PlatformEnum": {
+        "description": "* `youtube` - YouTube",
+        "enum": [
+          "youtube"
+        ],
+        "type": "string"
+      },
+      "SyncedNoteTypeEnum": {
+        "description": "* `note` - note",
+        "enum": [
+          "note"
+        ],
+        "type": "string"
+      },
+      "SyncedScreenshot": {
+        "properties": {
+          "client_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "content_id": {
+            "type": "string"
+          },
+          "content_type": {
+            "type": "string"
+          },
+          "created_at": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "deleted": {
+            "type": "boolean"
+          },
+          "height": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "image_url": {
+            "nullable": true,
+            "type": "string"
+          },
+          "platform": {
+            "$ref": "#/components/schemas/PlatformEnum"
+          },
+          "size_bytes": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SyncedScreenshotStatusEnum"
+          },
+          "type": {
+            "$ref": "#/components/schemas/SyncedScreenshotTypeEnum"
+          },
+          "updated_at": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "video_timestamp": {
+            "format": "double",
+            "minimum": 0,
+            "type": "number"
+          },
+          "width": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "client_id",
+          "content_id",
+          "content_type",
+          "created_at",
+          "deleted",
+          "height",
+          "image_url",
+          "platform",
+          "size_bytes",
+          "status",
+          "type",
+          "updated_at",
+          "video_timestamp",
+          "width"
+        ],
+        "type": "object"
+      },
+      "SyncedScreenshotStatusEnum": {
+        "description": "* `pending` - pending\n* `committed` - committed",
+        "enum": [
+          "pending",
+          "committed"
+        ],
+        "type": "string"
+      },
+      "SyncedScreenshotTypeEnum": {
+        "description": "* `screenshot` - screenshot",
+        "enum": [
+          "screenshot"
+        ],
+        "type": "string"
+      },
+      "SyncedInsight": {
+        "properties": {
+          "client_id": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "content_id": {
+            "type": "string"
+          },
+          "deleted": {
+            "type": "boolean"
+          },
+          "platform": {
+            "$ref": "#/components/schemas/PlatformEnum"
+          },
+          "text": {
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/SyncedInsightTypeEnum"
+          },
+          "updated_at": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "client_id",
+          "content_id",
+          "deleted",
+          "platform",
+          "text",
+          "type",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "SyncedInsightTypeEnum": {
+        "description": "* `summary` - summary\n* `keypoints` - keypoints",
+        "enum": [
+          "summary",
+          "keypoints"
+        ],
+        "type": "string"
+      },
+      "SyncBadRequest": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/SyncError"
+          },
+          {
+            "$ref": "#/components/schemas/PlainFieldErrors"
+          }
+        ]
+      },
+      "SyncError": {
+        "description": "Structured non-quota sync error from sync.services.SyncError.",
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/SyncErrorCodeEnum"
+          },
+          "message": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "SyncErrorCodeEnum": {
+        "description": "* `sync_error` - sync_error",
+        "enum": [
+          "sync_error"
+        ],
+        "type": "string"
+      },
+      "SyncContentResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SyncedItem"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "PushResponse": {
+        "properties": {
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/PushResult"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "results"
+        ],
+        "type": "object"
+      },
+      "PushResult": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/PushAcceptedResult"
+          },
+          {
+            "$ref": "#/components/schemas/PushRejectedResult"
+          }
+        ]
+      },
+      "PushAcceptedResult": {
+        "properties": {
+          "client_id": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "content_id": {
+            "type": "string"
+          },
+          "item": {
+            "$ref": "#/components/schemas/SyncedItem"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PushAcceptedResultStatusEnum"
+          },
+          "type": {
+            "$ref": "#/components/schemas/PushAcceptedResultTypeEnum"
+          }
+        },
+        "required": [
+          "client_id",
+          "content_id",
+          "item",
+          "status",
+          "type"
+        ],
+        "type": "object"
+      },
+      "PushAcceptedResultStatusEnum": {
+        "description": "* `applied` - applied\n* `unchanged` - unchanged\n* `stale` - stale",
+        "enum": [
+          "applied",
+          "unchanged",
+          "stale"
+        ],
+        "type": "string"
+      },
+      "PushAcceptedResultTypeEnum": {
+        "description": "* `note` - note\n* `screenshot` - screenshot\n* `summary` - summary\n* `keypoints` - keypoints",
+        "enum": [
+          "note",
+          "screenshot",
+          "summary",
+          "keypoints"
+        ],
+        "type": "string"
+      },
+      "PushRejectedResult": {
+        "properties": {
+          "client_id": {
+            "nullable": true,
+            "type": "string"
+          },
+          "content_id": {
+            "nullable": true,
+            "type": "string"
+          },
+          "errors": {
+            "additionalProperties": {},
+            "type": "object"
+          },
+          "message": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PushRejectedResultStatusEnum"
+          },
+          "type": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "client_id",
+          "content_id",
+          "message",
+          "reason",
+          "status",
+          "type"
+        ],
+        "type": "object"
+      },
+      "PushRejectedResultStatusEnum": {
+        "description": "* `rejected` - rejected",
+        "enum": [
+          "rejected"
+        ],
+        "type": "string"
+      },
+      "ScreenshotUploadURLResponse": {
+        "properties": {
+          "screenshot": {
+            "$ref": "#/components/schemas/SyncedScreenshot"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ScreenshotUploadURLResponseStatusEnum"
+          },
+          "upload": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ScreenshotUploadInstruction"
+              }
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "screenshot",
+          "status",
+          "upload"
+        ],
+        "type": "object"
+      },
+      "ScreenshotUploadURLResponseStatusEnum": {
+        "description": "* `upload_required` - upload_required\n* `already_committed` - already_committed",
+        "enum": [
+          "upload_required",
+          "already_committed"
+        ],
+        "type": "string"
+      },
+      "ScreenshotUploadInstruction": {
+        "nullable": true,
+        "properties": {
+          "expires_in": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "headers": {
+            "$ref": "#/components/schemas/ScreenshotUploadHeaders"
+          },
+          "method": {
+            "$ref": "#/components/schemas/MethodEnum"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "expires_in",
+          "headers",
+          "method",
+          "url"
+        ],
+        "type": "object"
+      },
+      "ScreenshotUploadHeaders": {
+        "properties": {
+          "Content-Type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "Content-Type"
+        ],
+        "type": "object"
+      },
+      "MethodEnum": {
+        "description": "* `PUT` - PUT",
+        "enum": [
+          "PUT"
+        ],
+        "type": "string"
+      },
+      "ScreenshotCommitResponse": {
+        "properties": {
+          "screenshot": {
+            "$ref": "#/components/schemas/SyncedScreenshot"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ScreenshotCommitResponseStatusEnum"
+          }
+        },
+        "required": [
+          "screenshot",
+          "status"
+        ],
+        "type": "object"
+      },
+      "ScreenshotCommitResponseStatusEnum": {
+        "description": "* `committed` - committed\n* `already_committed` - already_committed",
+        "enum": [
+          "committed",
+          "already_committed"
+        ],
+        "type": "string"
+      },
+      "ScreenshotImageURLResponse": {
+        "properties": {
+          "expires_in": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "image_url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "expires_in",
+          "image_url"
+        ],
+        "type": "object"
+      },
+      "FileListResponse": {
+        "properties": {
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/FileResponse"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "files"
+        ],
+        "type": "object"
+      },
+      "FileResponse": {
+        "properties": {
+          "created_date": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "folder_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "size": {
+            "format": "double",
+            "minimum": 0,
+            "type": "number"
+          }
+        },
+        "required": [
+          "created_date",
+          "folder_id",
+          "id",
+          "name",
+          "path",
+          "size"
+        ],
+        "type": "object"
+      },
+      "FileUploadResponse": {
+        "properties": {
+          "file": {
+            "$ref": "#/components/schemas/UploadedFileResponse"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "file",
+          "status"
+        ],
+        "type": "object"
+      },
+      "UploadedFileResponse": {
+        "description": "POST /api/files/files/ serializes the unrefreshed File(folder_id=0), rendering '0'\ninstead of the nil UUID until read back via GET.",
+        "properties": {
+          "created_date": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "folder_id": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "size": {
+            "format": "double",
+            "minimum": 0,
+            "type": "number"
+          }
+        },
+        "required": [
+          "created_date",
+          "folder_id",
+          "id",
+          "name",
+          "path",
+          "size"
+        ],
+        "type": "object"
+      },
+      "FileUpdateResponse": {
+        "properties": {
+          "folder_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "new_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "folder_id",
+          "message",
+          "new_name"
+        ],
+        "type": "object"
+      },
+      "FileDeleteResponse": {
+        "properties": {
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "message"
+        ],
+        "type": "object"
+      },
+      "FolderResponse": {
+        "properties": {
+          "created_date": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "items": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "size": {
+            "format": "double",
+            "minimum": 0,
+            "type": "number"
+          }
+        },
+        "required": [
+          "created_date",
+          "id",
+          "items",
+          "name",
+          "size"
+        ],
+        "type": "object"
+      },
+      "FolderCreateBadRequest": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/ErrorMessage"
+          },
+          {
+            "$ref": "#/components/schemas/PlainFieldErrors"
+          }
+        ]
+      },
+      "FolderUpdateResponse": {
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "new_folder_name": {
+            "type": "string"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "message",
+          "new_folder_name",
+          "success"
+        ],
+        "type": "object"
+      },
+      "FolderDeleteResponse": {
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "message",
+          "success"
+        ],
+        "type": "object"
+      },
+      "FolderDeleteMultiStatusResponse": {
+        "description": "207 body when deleting a folder encounters S3 errors.\n\n`files_deleted` and `files_remaining` are present on partial deletion (`success: false`)\nand omitted when all files were processed with errors (`success: true`).",
+        "properties": {
+          "files_deleted": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "files_remaining": {
+            "type": "integer"
+          },
+          "message": {
+            "type": "string"
+          },
+          "s3_errors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "message",
+          "s3_errors",
+          "success"
+        ],
+        "type": "object"
       }
     },
     "securitySchemes": {

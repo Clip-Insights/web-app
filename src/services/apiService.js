@@ -1,4 +1,5 @@
 import axios from "axios";
+import { parseRefreshedToken } from "./httpContracts";
 
 /**
  * @typedef {import('axios').AxiosRequestConfig} RequestConfig
@@ -13,14 +14,24 @@ export const getApiUrl = (endpoint) => {
     : `http://localhost:8000/api/${endpoint}`;
 }
 
+// Axios calls for the session lifecycle. AuthContext uses these rather than axios
+// directly so every request goes through this file. Unless noted, they resolve to full
+// axios responses and reject with axios errors (error.response.status), as callers expect.
 /** @param {RequestConfig} config */
 export const apiRequest = (config) => axios(config);
 
 const REFRESH_TIMEOUT_MS = 15_000;
 
-/** @param {string} refreshToken */
-export const refreshSession = (refreshToken) =>
-  axios.post(getApiUrl("account/refresh-token/"), { refresh: refreshToken }, { timeout: REFRESH_TIMEOUT_MS });
+/**
+ * Resolves to the validated refreshed token payload (`{ access, refresh? }`),
+ * not to the axios response.
+ * @param {string} refreshToken
+ * @returns {Promise<import('./httpContracts').RefreshedToken>}
+ */
+export async function refreshSession(refreshToken) {
+  const response = await axios.post(getApiUrl("account/refresh-token/"), { refresh: refreshToken }, { timeout: REFRESH_TIMEOUT_MS });
+  return parseRefreshedToken(response?.data);
+}
 
 /**
  * @param {string} refreshToken

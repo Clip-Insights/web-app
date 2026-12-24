@@ -96,6 +96,25 @@ describe('folder delete confirmation', () => {
     expect(folderLinks('Chemistry')).toHaveLength(1);
   });
 
+  it('keeps the folder and reloads its files when only some of them were deleted', async () => {
+    let left = files();
+    request.mockImplementation(async config => {
+      if (config.method === 'delete') {
+        left = left.filter(file => file.id !== 10);
+        return { status: 207, data: { success: false, files_deleted: 1, files_remaining: 2 } };
+      }
+      return config.url.includes('folders/') ? reply(config) : { data: { files: left } };
+    });
+    const user = userEvent.setup();
+    await show();
+    const dialog = await openDelete(user, 0);
+    await user.click(within(dialog).getByRole('button', { name: 'Delete folder' }));
+    expect((await within(dialog).findByRole('alert')).textContent).toMatch(/couldn’t be deleted/);
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(screen.getAllByRole('link', { name: 'Chemistry' })).toHaveLength(2);
+    await waitFor(() => expect(screen.getAllByRole('link', { name: 'Chemistry' })[0].closest('tr').textContent).toMatch(/2 files/));
+  });
+
   it('keeps the dialog open with an error when the delete fails', async () => {
     request.mockImplementation(async config => {
       if (config.method === 'delete') throw new Error('Network Error');

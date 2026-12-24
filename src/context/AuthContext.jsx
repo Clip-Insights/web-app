@@ -78,6 +78,7 @@ export function AuthProvider({ children }) {
 
   const clearLocalSession = useCallback((expired = false) => {
     sessionGeneration.current += 1;
+    refreshInFlight.current = null;
     accessTokenRef.current = null;
     sessionUserIdRef.current = null;
     sessionRefreshRef.current = null;
@@ -113,6 +114,7 @@ export function AuthProvider({ children }) {
   const login = (tokens) => {
     if (tokens?.access && tokens?.refresh) {
       sessionGeneration.current += 1;
+      refreshInFlight.current = null;
       accessTokenRef.current = tokens.access;
       sessionUserIdRef.current = tokenUserId(tokens.access) ?? tokenUserId(tokens.refresh);
       sessionRefreshRef.current = tokens.refresh;
@@ -173,102 +175,112 @@ export function AuthProvider({ children }) {
   }, [clearLocalSession]);
 
   const refreshTokens = useCallback(() => {
-    if (refreshInFlight.current) return refreshInFlight.current;
-
     const generation = sessionGeneration.current;
     const expectedUserId = sessionUserIdRef.current;
 
-    refreshInFlight.current = withRefreshLock(async () => {
-      const attemptRefresh = async (tokenToUse, allowCrossTabRetry) => {
-        try {
-          const response = await refreshSession(tokenToUse);
-          const { access, refresh: rotatedRefresh } = response?.data ?? {};
-          if (typeof access !== "string" || !access.trim()) {
-            throw new Error("The session could not be refreshed. Please try again.");
-          }
-          const nextRefresh =
-            typeof rotatedRefresh === "string" && rotatedRefresh.trim() ? rotatedRefresh : null;
+    const currentInFlight = refreshInFlight.current;
+    if (
+      currentInFlight &&
+      currentInFlight.generation === generation &&
+      currentInFlight.userId === expectedUserId
+    ) {
+      return currentInFlight.promise;
+    }
 
+    const attemptRefresh = async (tokenToUse, allowCrossTabRetry) => {
+      try {
+        const { access, refresh: rotatedRefresh } = await refreshSession(tokenToUse);
+        const nextRefresh =
+          typeof rotatedRefresh === "string" && rotatedRefresh.trim() ? rotatedRefresh : null;
+
+        if (generation !== sessionGeneration.current) return null;
+
+        const currentStored = localStorage.getItem(REFRESH_KEY);
+        if (!currentStored) {
+          clearLocalSession(false);
+          return null;
+        }
+        if (isAccountMismatch(expectedUserId, currentStored)) {
+          clearLocalSession(true);
+          return null;
+        }
+        if (
+          isAccountMismatch(expectedUserId, access) ||
+          (nextRefresh && isAccountMismatch(expectedUserId, nextRefresh))
+        ) {
+          clearLocalSession(true);
+          return null;
+        }
+
+        accessTokenRef.current = access;
+        if (nextRefresh && currentStored === tokenToUse) {
+          localStorage.setItem(REFRESH_KEY, nextRefresh);
+          sessionRefreshRef.current = nextRefresh;
+        } else {
+          sessionRefreshRef.current = currentStored;
+        }
+        setUserId(
+          tokenPayload(access)?.user_id ??
+            tokenPayload(nextRefresh || tokenToUse)?.user_id ??
+            null
+        );
+        return access;
+      } catch (error) {
+        if ([400, 401, 403].includes(error.response?.status)) {
           if (generation !== sessionGeneration.current) return null;
-
-          const currentStored = localStorage.getItem(REFRESH_KEY);
-          if (!currentStored) {
+          const latestRefresh = localStorage.getItem(REFRESH_KEY);
+          if (!latestRefresh) {
             clearLocalSession(false);
             return null;
           }
-          if (isAccountMismatch(expectedUserId, currentStored)) {
+          if (isAccountMismatch(expectedUserId, latestRefresh)) {
             clearLocalSession(true);
             return null;
           }
           if (
-            isAccountMismatch(expectedUserId, access) ||
-            (nextRefresh && isAccountMismatch(expectedUserId, nextRefresh))
+            allowCrossTabRetry &&
+            latestRefresh !== tokenToUse &&
+            !isTokenExpired(latestRefresh)
           ) {
+            return attemptRefresh(latestRefresh, false);
+          }
+          clearSession(true, { expectedRefresh: tokenToUse });
+          return null;
+        }
+        throw error;
+      }
+    };
+
+    const entry = { generation, userId: expectedUserId, promise: null };
+    const run = async () => {
+      try {
+        return await withRefreshLock(async () => {
+          if (generation !== sessionGeneration.current) return null;
+          const refreshToken = localStorage.getItem(REFRESH_KEY);
+          if (!refreshToken) {
+            clearLocalSession(false);
+            return null;
+          }
+          if (isAccountMismatch(expectedUserId, refreshToken)) {
             clearLocalSession(true);
             return null;
           }
-
-          accessTokenRef.current = access;
-          if (nextRefresh && currentStored === tokenToUse) {
-            localStorage.setItem(REFRESH_KEY, nextRefresh);
-            sessionRefreshRef.current = nextRefresh;
-          } else {
-            sessionRefreshRef.current = currentStored;
-          }
-          setUserId(
-            tokenPayload(access)?.user_id ??
-              tokenPayload(nextRefresh || tokenToUse)?.user_id ??
-              null
-          );
-          return access;
-        } catch (error) {
-          if ([400, 401, 403].includes(error.response?.status)) {
-            if (generation !== sessionGeneration.current) return null;
-            const latestRefresh = localStorage.getItem(REFRESH_KEY);
-            if (!latestRefresh) {
-              clearLocalSession(false);
-              return null;
-            }
-            if (isAccountMismatch(expectedUserId, latestRefresh)) {
-              clearLocalSession(true);
-              return null;
-            }
-            if (
-              allowCrossTabRetry &&
-              latestRefresh !== tokenToUse &&
-              !isTokenExpired(latestRefresh)
-            ) {
-              return attemptRefresh(latestRefresh, false);
-            }
-            clearSession(true, { expectedRefresh: tokenToUse });
+          if (isTokenExpired(refreshToken)) {
+            clearSession(true, { expectedRefresh: refreshToken });
             return null;
           }
-          throw error;
-        }
-      };
-
-      try {
-        if (generation !== sessionGeneration.current) return null;
-        const refreshToken = localStorage.getItem(REFRESH_KEY);
-        if (!refreshToken) {
-          clearLocalSession(false);
-          return null;
-        }
-        if (isAccountMismatch(expectedUserId, refreshToken)) {
-          clearLocalSession(true);
-          return null;
-        }
-        if (isTokenExpired(refreshToken)) {
-          clearSession(true, { expectedRefresh: refreshToken });
-          return null;
-        }
-        return await attemptRefresh(refreshToken, true);
+          return await attemptRefresh(refreshToken, true);
+        });
       } finally {
-        refreshInFlight.current = null;
+        if (refreshInFlight.current === entry) {
+          refreshInFlight.current = null;
+        }
       }
-    });
+    };
 
-    return refreshInFlight.current;
+    entry.promise = run();
+    refreshInFlight.current = entry;
+    return entry.promise;
   }, [clearLocalSession, clearSession]);
 
   const ensureAccessToken = useCallback(async () => {

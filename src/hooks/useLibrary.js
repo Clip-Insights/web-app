@@ -131,12 +131,18 @@ export function useLibraryState({ enabled = true } = {}) {
   }, [authRequest]);
 
   const deleteFolder = useCallback(async (folderId) => {
-    await deleteFolderRequest(authRequest, folderId);
+    try {
+      await deleteFolderRequest(authRequest, folderId);
+    } catch (error) {
+      // Some of its files may be gone already: show what the server still has.
+      refresh();
+      throw error;
+    }
     setRawFolders(previous => previous.filter(folder => !sameId(folder.id, folderId)));
     setFiles(previous => previous.filter(file => !sameId(file.folder_id, folderId)));
     accountUsage?.refresh();
     toast.success('Folder deleted');
-  }, [authRequest, accountUsage]);
+  }, [authRequest, accountUsage, refresh]);
 
   const retry = useCallback(() => setAttempt(value => value + 1), []);
   return useMemo(() => ({

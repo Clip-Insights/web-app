@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { components } from '../../contracts/http/schema';
 import type { fetchProfile, updateProfileName } from './accountService';
-import type { signIn } from './authService';
+import type { refreshSession } from './apiService';
+import type { signIn, signInWithGoogle, signUpWithGoogle } from './authService';
 import type { createCheckout, fetchBillingCatalog, fetchSubscription } from './billingService';
 import type { fetchMyPlan, fetchPlans } from './planService';
 
@@ -24,6 +25,9 @@ const checks: {
   updateProfile: AssertEqual<UpdateProfileReturn, Schemas['UserProfile']>;
   profileIdIsString: AssertEqual<ProfileReturn['id'], string>;
   login: AssertEqual<LoginReturn['token'], Schemas['LoginResponse']['token']>;
+  googleSignIn: AssertEqual<Awaited<ReturnType<typeof signInWithGoogle>>, LoginReturn>;
+  googleSignUp: AssertEqual<Awaited<ReturnType<typeof signUpWithGoogle>>, LoginReturn>;
+  refreshedToken: AssertEqual<Awaited<ReturnType<typeof refreshSession>>, Schemas['RefreshedToken']>;
   loginMessage: AssertEqual<LoginReturn['msg'], Schemas['LoginResponse']['msg'] | undefined>;
   plans: AssertEqual<PlansReturn, Schemas['Plan'][]>;
   planPriceIsNumber: AssertEqual<PlansReturn[number]['monthly_price_usd'], number>;
@@ -36,6 +40,9 @@ const checks: {
   updateProfile: true,
   profileIdIsString: true,
   login: true,
+  googleSignIn: true,
+  googleSignUp: true,
+  refreshedToken: true,
   loginMessage: true,
   plans: true,
   planPriceIsNumber: true,

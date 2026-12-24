@@ -1,6 +1,6 @@
 {
   "repository": "Clip-Insights/backend",
-  "revision": "a30ef3e726d9a71c54288816a371c516f5e50912",
+  "revision": "a30291b63d399f0d6fa17b9442c71e2223cbeed3",
   "sha256": {
     "email_login.json": "67a067f387971c22c96ce2de6888e7a9828d8e40d3f2d2a621ecfbede84ba595",
     "profile.json": "4c67d041808f74032cdd6996d8d104fbacaabd815661bc8829905709ab6bdf13",
@@ -8,6 +8,8 @@
     "public_catalog.json": "ce4ce3cff1b5f2c6081693334c2ab58f71d79eda7dd1fef37276d47c65efe750",
     "billing.json": "5334dd7c887e587ce34633e35279f082fe41e02d7de5e6337bffe6f82821a711",
     "account.json": "ebfd50dff9f613acbc4f100c6414df459e7c0a337bb288dba1a5b0f899c47eef",
-    "openapi.json": "864b956977302540cd09dfa26faa2adf7f502e6590df206faca7fa82f19a7c6b"
+    "library_tools.json": "17d1f8c83bfdff33b64c06ad02c44b6d9a01c8661f6a210426724fd61e641b71",
+    "files_and_sync.json": "cac50935070338b3d749028c1d875033e4e83d8771ff59cdb8d242de3a9d41d2",
+    "openapi.json": "b970b40a2d29eac14f2049544cc6b3fcedfa652a298b8f2955fd4fdb056619fa"
   }
 }

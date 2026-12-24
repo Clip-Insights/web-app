@@ -32,7 +32,7 @@ beforeEach(()=>{
 });
 describe('library recovery and upload feedback',()=>{
  it('distinguishes a missing folder and offers a route back',async()=>{
-  request.mockImplementation(async config=>{ if(config.url.includes('folder-files')) throw {response:{status:404}}; return {data:[]}; });
+  request.mockImplementation(async config=>{ if(config.url.includes('folder-files')) throw {response:{status:404}}; return {data:config.url.includes('userspace/files/')?{files:[]}:[]}; });
   show('/files/missing');
   await screen.findByRole('heading',{name:'This folder isn’t available'});
   fireEvent.click(screen.getByRole('link',{name:'All folders'}));

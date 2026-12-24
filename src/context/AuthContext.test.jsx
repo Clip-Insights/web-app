@@ -695,4 +695,109 @@ describe('cross-tab serialization and account-switch isolation', () => {
     expect(screen.getByText('Session expired')).toBeTruthy();
     expect(localStorage.getItem('refresh')).toBe(bRefresh);
   });
+
+  it('clears refreshInFlight when navigator.locks.request rejects so subsequent refreshes recover', async () => {
+    const originalLocks = navigator.locks;
+    const r1 = userToken('user-a', 3600, 'r-lock-1');
+    const a1 = userToken('user-a', 300, 'a-lock-1');
+    const a2 = userToken('user-a', 600, 'a-lock-2');
+    localStorage.setItem('refresh', r1);
+
+    let failNextLock = false;
+    Object.defineProperty(navigator, 'locks', {
+      configurable: true,
+      value: {
+        request(_name, callback) {
+          if (failNextLock) {
+            failNextLock = false;
+            return Promise.reject(new DOMException('Lock request aborted', 'AbortError'));
+          }
+          return Promise.resolve().then(() => callback({ name: _name }));
+        },
+      },
+    });
+
+    try {
+      axios.post.mockResolvedValueOnce({ data: { access: a1 } });
+      renderApp();
+      await screen.findByText('Signed in');
+
+      axios.post.mockReset();
+      axios.post.mockResolvedValueOnce({ data: { access: a2 } });
+      axios.mockReset();
+      axios.mockImplementation(async (config) => {
+        if (config.headers.Authorization === `Bearer ${a2}`) return { data: { ok: true } };
+        throw unauthorized();
+      });
+
+      failNextLock = true;
+      await act(async () => {
+        await expect(api({ method: 'get', url: '/lock-rejected' })).rejects.toThrow('Lock request aborted');
+      });
+
+      // Second call must not reuse the stuck rejected promise; it acquires the lock and succeeds.
+      let recovered;
+      await act(async () => {
+        recovered = await api({ method: 'get', url: '/after-lock-reject' });
+      });
+      expect(recovered.data).toEqual({ ok: true });
+      expect(axios.post).toHaveBeenCalledTimes(1);
+    } finally {
+      Object.defineProperty(navigator, 'locks', { configurable: true, value: originalLocks });
+    }
+  });
+
+  it('never lets a newly signed-in account inherit an older session refresh promise or failure', async () => {
+    const aRefresh = userToken('user-a', 3600, 'a-ref-iso');
+    const aAccess = userToken('user-a', 300, 'a-acc-iso');
+    const bRefresh = userToken('user-b', 3600, 'b-ref-iso');
+    const bAccessExpired = userToken('user-b', -60, 'b-acc-exp');
+    const bAccessFresh = userToken('user-b', 600, 'b-acc-fresh');
+    localStorage.setItem('refresh', aRefresh);
+
+    const pendingRefreshA = deferred();
+    axios.post.mockResolvedValueOnce({ data: { access: aAccess } });
+
+    let ctx;
+    function AccountSwitchProbe() {
+      ctx = useAuth();
+      return <p>{ctx.isAuthenticated ? 'Signed in' : ctx.sessionExpired ? 'Session expired' : 'Signed out'}</p>;
+    }
+
+    render(<AuthProvider><AccountSwitchProbe /></AuthProvider>);
+    await screen.findByText('Signed in');
+
+    // Start User A's refresh (triggered by 401) and hold it pending.
+    axios.post.mockReset();
+    axios.post.mockImplementation(async (_url, body) => {
+      if (body?.refresh === aRefresh) return pendingRefreshA.promise;
+      if (body?.refresh === bRefresh) return { data: { access: bAccessFresh } };
+      return { data: {} };
+    });
+    axios.mockReset();
+    axios.mockImplementation(async (config) => {
+      if (config.headers.Authorization === `Bearer ${bAccessFresh}`) return { data: { ok: 'user-b' } };
+      throw unauthorized();
+    });
+
+    const userARequest = ctx.authRequest({ method: 'get', url: '/user-a-data' });
+    await waitFor(() => expect(axios.post).toHaveBeenCalledWith(expect.any(String), { refresh: aRefresh }, expect.any(Object)));
+
+    // Switch to User B while User A's refresh is still in flight (with an expired access token so B must refresh immediately).
+    act(() => {
+      ctx.login({ access: bAccessExpired, refresh: bRefresh });
+    });
+
+    // User B calls authRequest while User A's refresh is still unresolved, then User A's refresh fails.
+    const userBRequest = ctx.authRequest({ method: 'get', url: '/user-b-data' });
+    await act(async () => {
+      pendingRefreshA.reject(new Error('Network Error for User A'));
+      await expect(userARequest).rejects.toThrow('Network Error for User A');
+    });
+
+    const userBResult = await userBRequest;
+    expect(userBResult.data).toEqual({ ok: 'user-b' });
+    expect(localStorage.getItem('refresh')).toBe(bRefresh);
+    expect(screen.getByText('Signed in')).toBeTruthy();
+  });
 });

@@ -1,4 +1,5 @@
 import { getApiUrl } from './apiService';
+import { parseFolder, parseFolderListResponse } from './httpContracts';
 
 /**
  * @typedef {import('./apiService').AuthRequest} AuthRequest
@@ -13,8 +14,7 @@ const FOLDERS_URL = () => getApiUrl('userspace/folders/');
  */
 export async function fetchFolders(authRequest) {
   const response = await authRequest({ method: 'get', url: FOLDERS_URL() });
-  if (!Array.isArray(response?.data)) throw new Error('Unexpected folders response');
-  return response.data;
+  return parseFolderListResponse(response?.data);
 }
 
 /**
@@ -24,8 +24,7 @@ export async function fetchFolders(authRequest) {
  */
 export async function createFolderRequest(authRequest, name) {
   const response = await authRequest({ method: 'post', url: FOLDERS_URL(), data: { name } });
-  if (!response.data?.id) throw new Error('Empty create response');
-  return response.data;
+  return parseFolder(response?.data);
 }
 
 /**
@@ -39,10 +38,13 @@ export async function renameFolderRequest(authRequest, folderId, name) {
 }
 
 /**
+ * The server deletes the folder's files with it. When storage fails for some of
+ * them it answers 207 with `success: false` and keeps the folder, so that rejects.
  * @param {AuthRequest} authRequest
  * @param {Folder['id']} folderId
  * @returns {Promise<void>}
  */
 export async function deleteFolderRequest(authRequest, folderId) {
-  await authRequest({ method: 'delete', url: FOLDERS_URL(), data: { folder_id: folderId } });
+  const response = await authRequest({ method: 'delete', url: FOLDERS_URL(), data: { folder_id: folderId } });
+  if (response?.data?.success === false) throw new Error('Folder only partly deleted');
 }
