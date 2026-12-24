@@ -73,6 +73,17 @@ Then complete a manual operator smoke test with a designated test account (never
 2. Open `/signup?plan=pro&billing=annual` (or follow the link from `https://clipinsights.org/pricing?billing=annual`), sign in, and confirm Pro annual survives sign-in and shows explicit plan review before checkout opens.
 3. Verify library list, storage usage, and allowance display load cleanly against the intended production backend.
 
+### Security headers, CSP, HSTS, and real preview checks
+
+- **Conservative HSTS rollout:** `vercel.json` starts with `Strict-Transport-Security: max-age=300` (no `includeSubDomains` and no `preload`). After confirming HTTPS works cleanly across `app.clipinsights.org`, ramp `max-age` gradually (`300` -> `86400` -> `2592000` -> `31536000`) and enable `includeSubDomains` / `preload` only after verifying every subdomain under the host permanently serves HTTPS.
+- **CSP compatibility (least privilege):** `script-src` avoids `'unsafe-inline'` and `'unsafe-eval'`, hashes the inline theme script in `index.html`, and includes `'wasm-unsafe-eval'` strictly for PDF.js WebAssembly decoders (`jbig2.wasm`, `openjpeg.wasm`, `qcms_bg.wasm`) on scanned PDFs. `sandbox-cdn.paddle.com` is included alongside `cdn.paddle.com` for Paddle sandbox previews.
+- **Preview CORS configuration:** The production backend intentionally does not allow wildcard `*.vercel.app` origins in `CORS_ALLOWED_ORIGINS`. When verifying a Vercel Preview deployment against a non-production backend, add that exact preview origin to the staging backend's `CORS_ALLOWED_ORIGINS` (and confirm the preview `VITE_API_URL` origin is permitted by CSP `connect-src`). For PDF canvas rendering (`PdfReader`), the Backblaze B2 / S3 storage bucket's CORS policy must allow `https://app.clipinsights.org`; otherwise the UI falls back to the basic `<iframe>` viewer (`frame-src`).
+- **Remaining real preview/production checks (beyond offline Playwright CSP mocks):**
+  1. Real Google Identity Services sign-in button, One Tap / popup flow, and callback on `https://app.clipinsights.org` (confirm zero console CSP violations).
+  2. Real Paddle checkout overlay (sandbox in preview, live in production — without completing a real charge), including any payment-provider/3DS subframes and checkout styling.
+  3. Real scanned PDFs from production Backblaze B2 / S3 (including JBIG2/JPEG2000 streams that instantiate PDF.js WASM, plus both `PdfReader` canvas mode and basic `<iframe>` fallback).
+  4. Vercel Analytics (`va.vercel-scripts.com` / `vitals.vercel-insights.com`) script and beacon delivery on a real Vercel deployment.
+
 ## 4. Rollback and Recovery Drill
 
 If a release breaks sign-in, SPA routing, billing review, or library access on `app.clipinsights.org`:

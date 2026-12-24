@@ -6,7 +6,9 @@ import profileContract from '../../contracts/http/profile.json';
 import myPlanContract from '../../contracts/http/my_plan_and_quota.json';
 import publicCatalogContract from '../../contracts/http/public_catalog.json';
 import billingContract from '../../contracts/http/billing.json';
+import accountContract from '../../contracts/http/account.json';
 import { signIn } from './authService';
+import { parseRefreshResponse } from './httpContracts';
 import { fetchProfile, updateProfileName } from './accountService';
 import { fetchMyPlan, fetchPlans, formatResetTime } from './planService';
 import { fetchBillingCatalog } from './billingService';
@@ -43,6 +45,8 @@ const plansMeOp = operationById(myPlanContract, 'plans_me');
 const subscriptionOp = operationById(billingContract, 'billing_subscription');
 const plansListOp = operationById(publicCatalogContract, 'plans_list');
 const billingCatalogOp = operationById(publicCatalogContract, 'billing_catalog');
+const tokenRefreshOp = operationById(accountContract, 'token_refresh');
+const passwordChangeOp = operationById(accountContract, 'password_change');
 
 beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn());
@@ -483,5 +487,35 @@ describe('public_catalog HTTP contracts (GET /api/plans/ and GET /api/billing/ca
     mountPricing('/pricing');
     expect(await screen.findByText(/Plans are currently unavailable/)).toBeTruthy();
     expect(screen.queryByRole('table')).toBeNull();
+  });
+});
+
+describe('account HTTP contracts (token_refresh optional refresh & password_change 429)', () => {
+  it('accepts non-rotating success (access only), rotated variant (access + refresh), and extra_field', () => {
+    expect(parseRefreshResponse(tokenRefreshOp.success.body)).toEqual({
+      access: tokenRefreshOp.success.body.access,
+    });
+    expect(parseRefreshResponse(tokenRefreshOp.variants.rotated.body)).toEqual({
+      access: tokenRefreshOp.variants.rotated.body.access,
+      refresh: tokenRefreshOp.variants.rotated.body.refresh,
+    });
+    expect(parseRefreshResponse(tokenRefreshOp.extra_field.body)).toEqual({
+      access: tokenRefreshOp.extra_field.body.access,
+    });
+  });
+
+  it.each(Object.entries(tokenRefreshOp.invalid_type))(
+    'rejects invalid_type token_refresh payload (%s)',
+    (_caseName, sample) => {
+      expect(() => parseRefreshResponse(sample.body)).toThrow(/Invalid token refresh response/);
+    },
+  );
+
+  it('pins the structured 429 rate-limit response on password_change', () => {
+    const rateLimited = passwordChangeOp.error.rate_limited;
+    expect(rateLimited.status).toBe(429);
+    expect(rateLimited.body.code).toBe('limit_exceeded');
+    expect(rateLimited.body.reason).toBe('rate_limited');
+    expect(rateLimited.response_headers['Retry-After']).toBe('3600');
   });
 });

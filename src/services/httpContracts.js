@@ -13,6 +13,7 @@ import { isUtcIsoTimestamp } from '../lib/timestamp';
  * @typedef {HttpContractComponents['schemas']['SubscriptionResponse']} SubscriptionResponse
  * @typedef {NonNullable<HttpContractComponents['schemas']['SubscriptionState']>} Subscription
  * @typedef {HttpContractComponents['schemas']['CheckoutConfigResponse']} CheckoutConfig
+ * @typedef {HttpContractComponents['schemas']['RefreshedToken']} RefreshedToken
  */
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -60,6 +61,22 @@ function isNonNegativeFiniteNumber(value) {
  */
 function isNonNegativeSafeInteger(value) {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+}
+
+/**
+ * @param {unknown} value
+ * @returns {RefreshedToken}
+ */
+export function parseRefreshResponse(value) {
+  if (!isRecord(value) || !isNonEmptyString(value.access)) {
+    throw new Error('Invalid token refresh response');
+  }
+  if (value.refresh !== undefined && !isNonEmptyString(value.refresh)) {
+    throw new Error('Invalid token refresh response');
+  }
+  return value.refresh !== undefined
+    ? { access: value.access, refresh: value.refresh }
+    : { access: value.access };
 }
 
 /**

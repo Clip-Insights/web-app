@@ -29,7 +29,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        patch: operations["account_profile_partial_update"];
         trace?: never;
     };
     "/api/plans/me/": {
@@ -202,6 +202,203 @@ export interface paths {
         put?: never;
         /** @description Receives Paddle notifications. Signature-verified, so AllowAny is safe. */
         post: operations["billing_webhook_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/account/signup/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description 201 also when the verification email could not be sent; `msg` says so. 401: a rejected Authorization header. */
+        post: operations["account_signup_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/account/change-password/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["account_change_password_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/account/reset-password/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description 400 also when the email could not be sent (`errors.non_field_errors[0]`). 401: a rejected Authorization header. */
+        post: operations["account_reset_password_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/account/reset-password/{uid}/{token}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description `uid` and `token` come from the emailed link. 401: a rejected Authorization header. */
+        post: operations["account_reset_password_create_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/account/obtain-token/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Takes a set of user credentials and returns an access and refresh JSON web
+         *     token pair to prove the authentication of those credentials.
+         */
+        post: operations["account_obtain_token_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/account/refresh-token/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Takes a refresh type JSON web token and returns an access type JSON web
+         *     token if the refresh token is valid.
+         */
+        post: operations["account_refresh_token_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/account/logout/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["account_logout_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/account/google-login/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description 400: a missing or rejected Google token (`error`). 503: Google could not be reached. 401: a rejected Authorization header. */
+        post: operations["account_google_login_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/account/verify-email/{uid}/{token}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description `uid` and `token` come from the emailed link. 401: a rejected Authorization header. */
+        get: operations["account_verify_email_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/account/resend-verification/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description 200 has the same body whether or not an unverified account exists. 400: an unparseable body. 401: a rejected Authorization header. */
+        post: operations["account_resend_verification_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/account/delete/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Permanently delete the caller's account after re-authentication.
+         *
+         *     POST (not DELETE) because the request carries credentials in its body.
+         *     Uses the default renderer so errors keep the structured
+         *     `{code, reason, message}` shape. See account/deletion.py.
+         */
+        post: operations["account_delete_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -451,6 +648,97 @@ export interface components {
         WebhookAccepted: {
             ok: boolean;
         };
+        UserRegistrationRequest: {
+            /** Format: email */
+            email: string;
+            name?: string;
+            password: string;
+        };
+        SignupResponse: {
+            msg: string;
+            /** @description Only outside production, where accounts are verified automatically. */
+            token?: components["schemas"]["TokenPair"];
+        };
+        AccountBadRequest: components["schemas"]["FieldErrors"] | components["schemas"]["WrappedDetailError"];
+        /** @description Only the display name can be changed here; the email is the sign-in identity. */
+        PatchedUserProfileUpdateRequest: {
+            name?: string;
+        };
+        UserChangePasswordRequest: {
+            /** @description Current password, required for accounts that have a password. */
+            current_password?: string;
+            /** @description Recent Google ID token, required for Google-only accounts without a password. */
+            google_id_token?: string;
+            password: string;
+        };
+        SendPasswordResetEmailRequest: {
+            /** Format: email */
+            email: string;
+        };
+        UserPasswordResetRequest: {
+            password: string;
+        };
+        TokenObtainPairRequest: {
+            email: string;
+            password: string;
+        };
+        TokenRefreshRequest: {
+            refresh: string;
+        };
+        RefreshedToken: {
+            access: string;
+            /** @description Present when JWT_ROTATE_REFRESH_TOKENS is enabled. */
+            refresh?: string;
+        };
+        /** @description simplejwt's body for a token it rejects. */
+        TokenRefused: {
+            code: string;
+            detail: string;
+        };
+        LogoutInputRequest: {
+            refresh: string;
+        };
+        ErrorOrDetail: components["schemas"]["ErrorMessage"] | components["schemas"]["DetailError"];
+        GoogleLoginInputRequest: {
+            /** @description Google ID token */
+            token: string;
+        };
+        ErrorOrWrappedDetail: components["schemas"]["ErrorMessage"] | components["schemas"]["WrappedDetailError"];
+        EmailVerificationResponse: {
+            msg: string;
+            /** @description Omitted when the email was already verified; the user signs in as usual. */
+            token?: components["schemas"]["TokenPair"];
+        };
+        ResendVerificationInputRequest: {
+            email: string;
+        };
+        DeleteAccountInputRequest: {
+            /** @description For Google-only accounts: a token from a new Google sign-in. */
+            google_id_token?: string;
+            /** @description For accounts that have a password. */
+            password?: string;
+        };
+        AccountDeleted: {
+            msg: string;
+            status: components["schemas"]["AccountDeletedStatusEnum"];
+        };
+        /**
+         * @description * `deleted` - deleted
+         * @enum {string}
+         */
+        AccountDeletedStatusEnum: "deleted";
+        AccountDeletionBadRequest: components["schemas"]["AccountDeletionRefused"] | components["schemas"]["DetailError"];
+        /** @description Body of account.deletion.AccountDeletionRefused. */
+        AccountDeletionRefused: {
+            code: components["schemas"]["AccountDeletionRefusedCodeEnum"];
+            message: string;
+            reason: string;
+        };
+        /**
+         * @description * `account_deletion_refused` - account_deletion_refused
+         * @enum {string}
+         */
+        AccountDeletionRefusedCodeEnum: "account_deletion_refused";
     };
     responses: never;
     parameters: never;
@@ -524,6 +812,47 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserProfile"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WrappedDetailError"];
+                };
+            };
+        };
+    };
+    account_profile_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedUserProfileUpdateRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedUserProfileUpdateRequest"];
+                "multipart/form-data": components["schemas"]["PatchedUserProfileUpdateRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserProfile"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountBadRequest"];
                 };
             };
             401: {
@@ -874,6 +1203,529 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorMessage"];
+                };
+            };
+        };
+    };
+    account_signup_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserRegistrationRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["UserRegistrationRequest"];
+                "multipart/form-data": components["schemas"]["UserRegistrationRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignupResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountBadRequest"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WrappedDetailError"];
+                };
+            };
+        };
+    };
+    account_change_password_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserChangePasswordRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["UserChangePasswordRequest"];
+                "multipart/form-data": components["schemas"]["UserChangePasswordRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Msg"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountBadRequest"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WrappedDetailError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LimitExceeded"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WrappedDetailError"];
+                };
+            };
+        };
+    };
+    account_reset_password_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendPasswordResetEmailRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["SendPasswordResetEmailRequest"];
+                "multipart/form-data": components["schemas"]["SendPasswordResetEmailRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Msg"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountBadRequest"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WrappedDetailError"];
+                };
+            };
+        };
+    };
+    account_reset_password_create_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+                uid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserPasswordResetRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["UserPasswordResetRequest"];
+                "multipart/form-data": components["schemas"]["UserPasswordResetRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Msg"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountBadRequest"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WrappedDetailError"];
+                };
+            };
+        };
+    };
+    account_obtain_token_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TokenObtainPairRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["TokenObtainPairRequest"];
+                "multipart/form-data": components["schemas"]["TokenObtainPairRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenPair"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlainBadRequest"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailError"];
+                };
+            };
+        };
+    };
+    account_refresh_token_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TokenRefreshRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["TokenRefreshRequest"];
+                "multipart/form-data": components["schemas"]["TokenRefreshRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefreshedToken"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlainBadRequest"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenRefused"];
+                };
+            };
+        };
+    };
+    account_logout_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LogoutInputRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["LogoutInputRequest"];
+                "multipart/form-data": components["schemas"]["LogoutInputRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Msg"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOrDetail"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailError"];
+                };
+            };
+        };
+    };
+    account_google_login_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoogleLoginInputRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["GoogleLoginInputRequest"];
+                "multipart/form-data": components["schemas"]["GoogleLoginInputRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOrWrappedDetail"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WrappedDetailError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorMessage"];
+                };
+            };
+        };
+    };
+    account_verify_email_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+                uid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailVerificationResponse"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorMessage"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WrappedDetailError"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorMessage"];
+                };
+            };
+        };
+    };
+    account_resend_verification_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResendVerificationInputRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ResendVerificationInputRequest"];
+                "multipart/form-data": components["schemas"]["ResendVerificationInputRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Msg"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WrappedDetailError"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WrappedDetailError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NonFieldErrors"];
+                };
+            };
+        };
+    };
+    account_delete_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DeleteAccountInputRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["DeleteAccountInputRequest"];
+                "multipart/form-data": components["schemas"]["DeleteAccountInputRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountDeleted"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountDeletionBadRequest"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetailError"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountDeletionRefused"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountDeletionRefused"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LimitExceeded"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountDeletionRefused"];
                 };
             };
         };
