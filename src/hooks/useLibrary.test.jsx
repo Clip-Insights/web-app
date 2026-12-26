@@ -161,6 +161,14 @@ describe('folder names', () => {
     await act(async () => { await result.current.createFolder('Physics'); });
     expect(toast.success).toHaveBeenCalledWith('Folder “Physics (1)” created');
   });
+
+  it('shows the name the server saved after a rename', async () => {
+    const { result } = await ready();
+    request.mockImplementation(async () => ({ data: { success: true, new_folder_name: 'Physics (1)' } }));
+    await act(async () => { await result.current.renameFolder(7, 'Physics'); });
+    expect(result.current.folders[0].name).toBe('Physics (1)');
+    expect(toast.success).toHaveBeenCalledWith('Folder renamed to Physics (1)');
+  });
 });
 
 const denied = status => Object.assign(new Error(`status ${status}`), { response: { status, data: { error: 'rejected' } } });

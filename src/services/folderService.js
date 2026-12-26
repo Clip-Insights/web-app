@@ -28,13 +28,15 @@ export async function createFolderRequest(authRequest, name) {
 }
 
 /**
+ * Resolves to the saved name: the server adds a number when the name is taken.
  * @param {AuthRequest} authRequest
  * @param {Folder['id']} folderId
  * @param {string} name
- * @returns {Promise<void>}
+ * @returns {Promise<string>}
  */
 export async function renameFolderRequest(authRequest, folderId, name) {
-  await authRequest({ method: 'patch', url: FOLDERS_URL(), data: { folder_id: folderId, new_name: name } });
+  const response = await authRequest({ method: 'patch', url: FOLDERS_URL(), data: { folder_id: folderId, new_name: name } });
+  return response?.data?.new_folder_name || name;
 }
 
 /**

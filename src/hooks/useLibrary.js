@@ -127,9 +127,9 @@ export function useLibraryState({ enabled = true } = {}) {
 
   const renameFolder = useCallback(async (folderId, name) => {
     assertFolderNameFree(rawFolders, name, folderId);
-    await renameFolderRequest(authRequest, folderId, name);
-    setRawFolders(previous => previous.map(folder => (sameId(folder.id, folderId) ? { ...folder, name } : folder)));
-    toast.success(`Folder renamed to ${name}`);
+    const savedName = await renameFolderRequest(authRequest, folderId, name);
+    setRawFolders(previous => previous.map(folder => (sameId(folder.id, folderId) ? { ...folder, name: savedName } : folder)));
+    toast.success(`Folder renamed to ${savedName}`);
   }, [authRequest, rawFolders]);
 
   const deleteFolder = useCallback(async (folderId) => {
