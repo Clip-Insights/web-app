@@ -7,6 +7,9 @@ import { loadPdfEngine } from '@/services/pdfService';
 
 const ZOOM_MIN = 0.5;
 const ZOOM_MAX = 3;
+const ZOOM_STEP = 0.25;
+const MAX_CANVAS_PIXELS = 16_000_000;
+const MAX_CANVAS_DIMENSION = 8192;
 const controlSize = '[@media(pointer:coarse)]:size-11';
 
 function PdfPage({ pdf, number, width, ratio, originalColors, onError }) {
@@ -41,8 +44,8 @@ function PdfPage({ pdf, number, width, ratio, originalColors, onError }) {
         const viewport = page.getViewport({ scale: width / base.width });
         const pixels = Math.min(
           window.devicePixelRatio || 1,
-          Math.sqrt(16_000_000 / (viewport.width * viewport.height)),
-          8192 / Math.max(viewport.width, viewport.height)
+          Math.sqrt(MAX_CANVAS_PIXELS / (viewport.width * viewport.height)),
+          MAX_CANVAS_DIMENSION / Math.max(viewport.width, viewport.height)
         );
         surface.width = Math.max(1, Math.floor(viewport.width * pixels));
         surface.height = Math.max(1, Math.floor(viewport.height * pixels));
@@ -196,8 +199,8 @@ export default function PdfReader({ url, onError, renderMore }) {
     if (zoom === 1) view.scrollLeft = 0;
   }, [zoom]);
 
-  const zoomOut = () => changeZoom(Math.max(ZOOM_MIN, zoom - 0.25));
-  const zoomIn = () => changeZoom(Math.min(ZOOM_MAX, zoom + 0.25));
+  const zoomOut = () => changeZoom(Math.max(ZOOM_MIN, zoom - ZOOM_STEP));
+  const zoomIn = () => changeZoom(Math.min(ZOOM_MAX, zoom + ZOOM_STEP));
   const onKeyDown = (event) => {
     if (event.key === 'Escape') return;
     event.stopPropagation();

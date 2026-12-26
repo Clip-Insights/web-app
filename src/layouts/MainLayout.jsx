@@ -7,6 +7,7 @@ import BrandMark from '@/components/Brand/BrandMark';
 
 const loadWorkspace = () => import('./Workspace');
 const Workspace = lazy(loadWorkspace);
+const WORKSPACE_PREFETCH_DELAY_MS = 2_000;
 if (localStorage.getItem('refresh')) loadWorkspace();
 
 function MainLayout() {
@@ -20,7 +21,7 @@ function MainLayout() {
   useEffect(() => {
     if (!shouldHideSidebar) return undefined;
     const idle = window.requestIdleCallback ?? window.setTimeout;
-    const timer = window.setTimeout(() => idle(loadWorkspace), 2000);
+    const timer = window.setTimeout(() => idle(loadWorkspace), WORKSPACE_PREFETCH_DELAY_MS);
     return () => window.clearTimeout(timer);
   }, [shouldHideSidebar]);
 

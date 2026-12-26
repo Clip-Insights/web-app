@@ -9,6 +9,8 @@ import AuthField from '../../components/Auth/AuthField';
 import { AuthSubmit, BackToSignIn } from '../../components/Auth/AuthActions';
 import Notice from '../../components/Feedback/Notice';
 
+const REDIRECT_DELAY_MS = 3_000;
+
 export default function VerifyEmail() {
   const { uid, token } = useParams();
   const location = useLocation();
@@ -29,7 +31,7 @@ export default function VerifyEmail() {
       .then(() => {
         if (controller.signal.aborted) return;
         setStatus('verified');
-        timer = setTimeout(() => navigate(loginUrl, { replace: true }), 3000);
+        timer = setTimeout(() => navigate(loginUrl, { replace: true }), REDIRECT_DELAY_MS);
       })
       .catch((failure) => {
         if (controller.signal.aborted) return;

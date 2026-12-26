@@ -14,7 +14,7 @@ export default function BrandMark({ label, compact = false, className }) {
     >
       <svg aria-hidden="true" viewBox="0 0 28 28" className={cn('shrink-0', compact ? 'size-6 sm:size-7' : 'size-8')}>
         <rect width="28" height="28" rx="12" fill="currentColor" />
-        <g transform="rotate(-45 14 14) scale(0.75)" style={{ fill: 'var(--background)' }}>
+        <g transform="rotate(-45 14 14) scale(0.75)" className="fill-background">
           <rect x="11" y="10" width="20" height="3" rx="1" />
           <rect x="4" y="17" width="20" height="3" rx="1" />
           <rect x="11" y="24" width="20" height="3" rx="1" />
