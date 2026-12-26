@@ -196,13 +196,13 @@ export default function Settings() {
             <div className={panel}><PasswordReset email={profile.data?.email} loading={profile.status === 'loading'} /></div>
           </Section>
 
-          <Section id="plan" title="Plan" action={<Link to="/" className="rounded-sm text-sm text-primary outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50">See usage</Link>}>
+          <Section id="plan" title="Plan" action={<Link to="/" className="inline-flex min-h-6 items-center rounded-sm text-sm text-primary outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50">See usage</Link>}>
             <div className={panel}>
               {plan.status === 'error' ? <Unavailable what="Plan details" onRetry={plan.retry} /> : (
                 <dl aria-busy={plan.status === 'loading'}>
                   <Row label="Plan" loading={plan.status === 'loading'}>
                     <span className="font-medium">{plan.data?.name}</span>
-                    <Link to="/pricing" className="ml-3 rounded-sm text-primary outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50">Compare plans</Link>
+                    <Link to="/pricing" className="ml-3 inline-flex min-h-6 items-center rounded-sm text-primary outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50">Compare plans</Link>
                   </Row>
                   <Row label="AI per rolling 24 hours" loading={plan.status === 'loading'}>{plan.data?.daily_summaries} summaries · {plan.data?.daily_chat_messages} chat messages</Row>
                   <Row label="Storage" loading={plan.status === 'loading' || storage.status === 'loading'}>

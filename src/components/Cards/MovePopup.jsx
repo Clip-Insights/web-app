@@ -5,6 +5,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { FolderOptionsSkeleton } from '../Loading/Skeletons';
+import { FolderNameTakenError } from '@/lib/library';
 import LibraryDialog from './LibraryDialog';
 
 function NewFolderForm({ onCreate, onSelect, disabled, startOpen }) {
@@ -27,8 +28,8 @@ function NewFolderForm({ onCreate, onSelect, disabled, startOpen }) {
     try {
       const folder = await onCreate(trimmed);
       await onSelect(folder.id);
-    } catch {
-      setError('The folder couldn’t be created. Try again.');
+    } catch (error) {
+      setError(error instanceof FolderNameTakenError ? error.message : 'The folder couldn’t be created. Try again.');
     } finally { setBusy(false); }
   };
 

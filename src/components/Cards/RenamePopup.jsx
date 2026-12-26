@@ -3,6 +3,7 @@ import PropTypes from 'prop-types';
 import { Button } from '@/components/ui/button';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { FolderNameTakenError } from '@/lib/library';
 import LibraryDialog from './LibraryDialog';
 
 export default function RenamePopup({ fileName, onRename, onCancel, title = 'Rename file', label = 'File name', submitLabel = 'Save name', busyLabel = 'Saving…' }) {
@@ -15,14 +16,14 @@ export default function RenamePopup({ fileName, onRename, onCancel, title = 'Ren
     if (busy || unchanged) return;
     setBusy(true); setError('');
     try { await onRename(name.trim()); }
-    catch { setError('The name couldn’t be saved. Please try again.'); }
+    catch (error) { setError(error instanceof FolderNameTakenError ? error.message : 'The name couldn’t be saved. Please try again.'); }
     finally { setBusy(false); }
   };
   return <LibraryDialog title={title} onClose={onCancel} busy={busy}>
     <form onSubmit={submit} className="grid gap-6">
       <Field data-invalid={Boolean(error) || undefined}>
         <FieldLabel htmlFor="itemName">{label}</FieldLabel>
-        <Input disabled={busy} id="itemName" value={name} onChange={(event) => setName(event.target.value)} autoFocus aria-invalid={Boolean(error) || undefined} />
+        <Input disabled={busy} id="itemName" value={name} onChange={(event) => { setName(event.target.value); setError(''); }} autoFocus aria-invalid={Boolean(error) || undefined} />
         <FieldError>{error}</FieldError>
       </Field>
       <div className="flex justify-end gap-3">

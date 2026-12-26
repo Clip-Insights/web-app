@@ -5,7 +5,7 @@ import { useAccountUsage } from '../context/useAccountUsage';
 import { applyFileOperation, fetchFiles, renameFile, uploadFile, validateUpload } from '../services/fileService';
 import { createFolderRequest, deleteFolderRequest, fetchFolders, renameFolderRequest } from '../services/folderService';
 import { fetchMyPlan } from '../services/planService';
-import { isUnfiled, sameId, withTones } from '@/lib/library';
+import { assertFolderNameFree, isUnfiled, sameId, withTones } from '@/lib/library';
 
 const plural = (count, noun) => `${count} ${noun}${count === 1 ? '' : 's'}`;
 
@@ -118,17 +118,19 @@ export function useLibraryState({ enabled = true } = {}) {
   }, [authRequest, accountUsage]);
 
   const createFolder = useCallback(async (name) => {
+    assertFolderNameFree(rawFolders, name);
     const created = await createFolderRequest(authRequest, name);
     setRawFolders(previous => [...previous, created]);
-    toast.success(`Folder “${name}” created`);
+    toast.success(`Folder “${created.name}” created`);
     return created;
-  }, [authRequest]);
+  }, [authRequest, rawFolders]);
 
   const renameFolder = useCallback(async (folderId, name) => {
+    assertFolderNameFree(rawFolders, name, folderId);
     await renameFolderRequest(authRequest, folderId, name);
     setRawFolders(previous => previous.map(folder => (sameId(folder.id, folderId) ? { ...folder, name } : folder)));
     toast.success(`Folder renamed to ${name}`);
-  }, [authRequest]);
+  }, [authRequest, rawFolders]);
 
   const deleteFolder = useCallback(async (folderId) => {
     try {
