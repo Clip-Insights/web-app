@@ -12,3 +12,5 @@ index.html
 .github/workflows
 *.md
 scripts/factory/governance.json
+release-evidence.json
+live-check.json
