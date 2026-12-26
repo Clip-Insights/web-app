@@ -1,5 +1,5 @@
-import axios from "axios";
-import { parseRefreshedToken } from "./httpContracts";
+import axios from 'axios';
+import { parseRefreshedToken } from './httpContracts';
 
 /**
  * @typedef {import('axios').AxiosRequestConfig} RequestConfig
@@ -12,7 +12,7 @@ export const getApiUrl = (endpoint) => {
   return import.meta.env.PROD
     ? `${import.meta.env.VITE_API_URL}/api/${endpoint}`
     : `http://localhost:8000/api/${endpoint}`;
-}
+};
 
 // Axios calls for the session lifecycle. AuthContext uses these rather than axios
 // directly so every request goes through this file. Unless noted, they resolve to full
@@ -29,7 +29,11 @@ const REFRESH_TIMEOUT_MS = 15_000;
  * @returns {Promise<import('./httpContracts').RefreshedToken>}
  */
 export async function refreshSession(refreshToken) {
-  const response = await axios.post(getApiUrl("account/refresh-token/"), { refresh: refreshToken }, { timeout: REFRESH_TIMEOUT_MS });
+  const response = await axios.post(
+    getApiUrl('account/refresh-token/'),
+    { refresh: refreshToken },
+    { timeout: REFRESH_TIMEOUT_MS }
+  );
   return parseRefreshedToken(response?.data);
 }
 
@@ -39,7 +43,7 @@ export async function refreshSession(refreshToken) {
  */
 export const logoutSession = (refreshToken, accessToken) =>
   axios.post(
-    getApiUrl("account/logout/"),
+    getApiUrl('account/logout/'),
     { refresh: refreshToken },
     { headers: { Authorization: `Bearer ${accessToken}` } }
   );
@@ -66,8 +70,10 @@ export async function accountRequest(endpoint, body, signal) {
   const data = await response.json().catch(() => null);
   if (!response.ok) {
     const values = Object.values(data?.errors || {}).flat();
-    const message = [data?.message, data?.detail, data?.error, ...values].find(value => typeof value === 'string');
-    throw Object.assign(new Error(message || 'We couldn’t complete that request. Please try again.'), { status: response.status });
+    const message = [data?.message, data?.detail, data?.error, ...values].find((value) => typeof value === 'string');
+    throw Object.assign(new Error(message || 'We couldn’t complete that request. Please try again.'), {
+      status: response.status,
+    });
   }
   return data;
 }

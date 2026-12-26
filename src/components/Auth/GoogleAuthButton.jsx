@@ -20,7 +20,7 @@ export default function GoogleAuthButton({ text, divider, onSuccess, onError }) 
     if (!element) return undefined;
     const measure = () => {
       const next = Math.round(Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, element.clientWidth)));
-      setWidth(current => (current === next ? current : next));
+      setWidth((current) => (current === next ? current : next));
     };
     measure();
     if (typeof ResizeObserver === 'undefined') return undefined;
@@ -33,12 +33,26 @@ export default function GoogleAuthButton({ text, divider, onSuccess, onError }) 
     <>
       <div ref={slot} className="flex min-h-11 w-full justify-center [color-scheme:light]">
         {width && (
-          <GoogleOAuthProvider clientId={clientId} onScriptLoadSuccess={() => setReady(true)} onScriptLoadError={() => setFailed(true)}>
-            <GoogleLogin size="large" shape="rectangular" theme={theme === 'dark' ? 'filled_black' : 'outline'} text={text} width={String(width)} onSuccess={onSuccess} onError={onError} />
+          <GoogleOAuthProvider
+            clientId={clientId}
+            onScriptLoadSuccess={() => setReady(true)}
+            onScriptLoadError={() => setFailed(true)}
+          >
+            <GoogleLogin
+              size="large"
+              shape="rectangular"
+              theme={theme === 'dark' ? 'filled_black' : 'outline'}
+              text={text}
+              width={String(width)}
+              onSuccess={onSuccess}
+              onError={onError}
+            />
           </GoogleOAuthProvider>
         )}
       </div>
-      <div aria-hidden={!ready} className={ready ? undefined : 'invisible'}><AuthDivider>{divider}</AuthDivider></div>
+      <div aria-hidden={!ready} className={ready ? undefined : 'invisible'}>
+        <AuthDivider>{divider}</AuthDivider>
+      </div>
     </>
   );
 }

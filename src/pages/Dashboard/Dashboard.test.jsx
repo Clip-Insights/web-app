@@ -13,26 +13,67 @@ import { STORE_URL } from '@/lib/onboarding';
 const request = vi.fn();
 let userId;
 vi.mock('../../context/useAuth', () => ({ useAuth: () => ({ authRequest: request, isAuthenticated: true, userId }) }));
-vi.mock('../../services/planService', async (importOriginal) => ({ ...(await importOriginal()), fetchMyPlan: vi.fn(), fetchPlans: vi.fn() }));
+vi.mock('../../services/planService', async (importOriginal) => ({
+  ...(await importOriginal()),
+  fetchMyPlan: vi.fn(),
+  fetchPlans: vi.fn(),
+}));
 
 vi.mock('pdfjs-dist', () => ({ GlobalWorkerOptions: {}, getDocument: vi.fn() }));
 
 const MB = 1024 * 1024;
 const catalogue = [
-  { slug: 'premium', name: 'Premium', monthly_price_usd: 15, daily_summaries: 100, daily_chat_messages: 500, storage_limit_mb: 10240, max_file_size_mb: 50 },
-  { slug: 'free', name: 'Free', monthly_price_usd: 0, daily_summaries: 5, daily_chat_messages: 20, storage_limit_mb: 100, max_file_size_mb: 5 },
-  { slug: 'pro', name: 'Pro', monthly_price_usd: 5, daily_summaries: 25, daily_chat_messages: 100, storage_limit_mb: 2048, max_file_size_mb: 20 },
+  {
+    slug: 'premium',
+    name: 'Premium',
+    monthly_price_usd: 15,
+    daily_summaries: 100,
+    daily_chat_messages: 500,
+    storage_limit_mb: 10240,
+    max_file_size_mb: 50,
+  },
+  {
+    slug: 'free',
+    name: 'Free',
+    monthly_price_usd: 0,
+    daily_summaries: 5,
+    daily_chat_messages: 20,
+    storage_limit_mb: 100,
+    max_file_size_mb: 5,
+  },
+  {
+    slug: 'pro',
+    name: 'Pro',
+    monthly_price_usd: 5,
+    daily_summaries: 25,
+    daily_chat_messages: 100,
+    storage_limit_mb: 2048,
+    max_file_size_mb: 20,
+  },
 ];
 const RESET = '2099-01-01T15:40:00Z';
-const myPlan = ({ summary = { used: 1, limit: 5, remaining: 4, resets_at: RESET }, plan = { name: 'Free', slug: 'free' } } = {}) => ({
+const myPlan = ({
+  summary = { used: 1, limit: 5, remaining: 4, resets_at: RESET },
+  plan = { name: 'Free', slug: 'free' },
+} = {}) => ({
   plan,
   usage: { summary, chat: { used: 0, limit: 20, remaining: 20, resets_at: null } },
 });
-const folders = [{ id: 2, name: 'Physics', created_date: '2026-01-01' }, { id: 4, name: 'Biology', created_date: '2026-01-02' }];
+const folders = [
+  { id: 2, name: 'Physics', created_date: '2026-01-01' },
+  { id: 4, name: 'Biology', created_date: '2026-01-02' },
+];
 const files = [
   { id: 10, name: 'Waves.pdf', path: '/w.pdf', size: 1 * MB, folder_id: 2, created_date: '2026-03-01T10:00:00Z' },
   { id: 11, name: 'Cells.pdf', path: '/c.pdf', size: 3 * MB, folder_id: 4, created_date: '2026-03-03T10:00:00Z' },
-  { id: 12, name: 'Loose notes.pdf', path: '/l.pdf', size: 2 * MB, folder_id: null, created_date: '2026-03-02T10:00:00Z' },
+  {
+    id: 12,
+    name: 'Loose notes.pdf',
+    path: '/l.pdf',
+    size: 2 * MB,
+    folder_id: null,
+    created_date: '2026-03-02T10:00:00Z',
+  },
 ];
 let library;
 let usedMb;
@@ -41,7 +82,8 @@ const respond = async (config) => {
   if (config.url.includes('profile')) {
     return { data: { id: '00000000-0000-4000-8000-0000000000a1', email: 'sam@example.test', name: 'Sam Learner' } };
   }
-  if (config.url.includes('storage-info')) return { data: { message: 'success', allowed_space: 100 * MB, used_space: usedMb * MB } };
+  if (config.url.includes('storage-info'))
+    return { data: { message: 'success', allowed_space: 100 * MB, used_space: usedMb * MB } };
   if (config.url.includes('folders/')) return { data: library.folders };
   return { data: { files: library.files } };
 };
@@ -49,11 +91,25 @@ function CurrentRoute() {
   const { pathname, search } = useLocation();
   return <output aria-label="Current route">{pathname + search}</output>;
 }
-const show = () => render(<MemoryRouter><CurrentRoute /><AccountUsageProvider><LibraryProvider><AccountProfileProvider><Dashboard /></AccountProfileProvider></LibraryProvider></AccountUsageProvider></MemoryRouter>);
+const show = () =>
+  render(
+    <MemoryRouter>
+      <CurrentRoute />
+      <AccountUsageProvider>
+        <LibraryProvider>
+          <AccountProfileProvider>
+            <Dashboard />
+          </AccountProfileProvider>
+        </LibraryProvider>
+      </AccountUsageProvider>
+    </MemoryRouter>
+  );
 const strip = async (name = 'Free plan') => (await screen.findByRole('heading', { name })).closest('section');
 const openDetails = async (user) => user.click(within(await strip()).getByRole('button', { name: 'Details' }));
-const ledgerRow = async (name) => (await screen.findByRole('rowheader', { name: new RegExp(`^${name}`) })).closest('tr');
-const warnings = (region) => [...region.querySelectorAll('[data-slot="usage-warning"]')].map(chip => chip.textContent);
+const ledgerRow = async (name) =>
+  (await screen.findByRole('rowheader', { name: new RegExp(`^${name}`) })).closest('tr');
+const warnings = (region) =>
+  [...region.querySelectorAll('[data-slot="usage-warning"]')].map((chip) => chip.textContent);
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -101,11 +157,29 @@ describe('continue studying', () => {
   });
 
   it('lists the next files newest first, four at most and three on phones', async () => {
-    library = { folders, files: [...files, ...['13', '14', '15'].map(id => ({ id: Number(id), name: `Old ${id}.pdf`, path: '#', size: MB, folder_id: null, created_date: `2026-02-${id}T10:00:00Z` }))] };
+    library = {
+      folders,
+      files: [
+        ...files,
+        ...['13', '14', '15'].map((id) => ({
+          id: Number(id),
+          name: `Old ${id}.pdf`,
+          path: '#',
+          size: MB,
+          folder_id: null,
+          created_date: `2026-02-${id}T10:00:00Z`,
+        })),
+      ],
+    };
     show();
     const rows = within(await screen.findByRole('list', { name: 'More recent files' })).getAllByRole('listitem');
-    expect(rows.map(row => row.querySelector('a').getAttribute('aria-label'))).toEqual(['Loose notes', 'Waves', 'Old 15', 'Old 14']);
-    expect(rows.map(row => row.classList.contains('max-sm:hidden'))).toEqual([false, false, false, true]);
+    expect(rows.map((row) => row.querySelector('a').getAttribute('aria-label'))).toEqual([
+      'Loose notes',
+      'Waves',
+      'Old 15',
+      'Old 14',
+    ]);
+    expect(rows.map((row) => row.classList.contains('max-sm:hidden'))).toEqual([false, false, false, true]);
     expect(screen.getByRole('link', { name: 'See all files' }).getAttribute('href')).toBe('/files');
   });
 
@@ -125,18 +199,29 @@ describe('continue studying', () => {
     expect(within(space).queryByRole('link', { name: 'Biology' })).toBeNull();
     await user.click(details);
     expect(details.getAttribute('aria-expanded')).toBe('true');
-    expect(within(space).getAllByRole('link').map(link => link.textContent)).toEqual(['Biology', 'Not in a folder', 'Physics']);
+    expect(
+      within(space)
+        .getAllByRole('link')
+        .map((link) => link.textContent)
+    ).toEqual(['Biology', 'Not in a folder', 'Physics']);
     expect(space.textContent).toMatch(/Biology3\.0 MB · 50%/);
   });
 
   it('keeps the featured illustration when a visible PDF cover fails to load', async () => {
     userId = 101;
     const visible = [];
-    vi.stubGlobal('IntersectionObserver', class {
-      constructor(callback) { this.notify = callback; }
-      observe(target) { visible.push(() => this.notify([{ target, isIntersecting: true }])); }
-      disconnect() {}
-    });
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(callback) {
+          this.notify = callback;
+        }
+        observe(target) {
+          visible.push(() => this.notify([{ target, isIntersecting: true }]));
+        }
+        disconnect() {}
+      }
+    );
     const destroy = vi.fn().mockResolvedValue();
     getDocument.mockImplementation(() => ({ promise: Promise.reject(new Error('PDF unavailable')), destroy }));
     show();
@@ -144,7 +229,7 @@ describe('continue studying', () => {
     const illustration = featured.querySelector('[data-slot="pdf-cover-illustration"]');
     expect(illustration).toBeTruthy();
     expect(getDocument).not.toHaveBeenCalled();
-    act(() => visible.forEach(reveal => reveal()));
+    act(() => visible.forEach((reveal) => reveal()));
     await waitFor(() => expect(destroy).toHaveBeenCalled());
     expect(featured.querySelector('[data-slot="pdf-cover-illustration"]')).toBe(illustration);
     expect(featured.querySelector('img')).toBeNull();
@@ -157,7 +242,9 @@ describe('continue studying', () => {
     await user.click(await screen.findByRole('button', { name: 'Actions for Waves.pdf' }));
     await user.click(screen.getByRole('menuitem', { name: 'Pin' }));
     expect((await screen.findByRole('article', { name: 'Waves' })).textContent).toContain('Pinned');
-    expect(within(screen.getByRole('list', { name: 'More recent files' })).queryByRole('link', { name: 'Waves' })).toBeNull();
+    expect(
+      within(screen.getByRole('list', { name: 'More recent files' })).queryByRole('link', { name: 'Waves' })
+    ).toBeNull();
     dashboard.unmount();
 
     userId = 202;
@@ -179,7 +266,10 @@ describe('continue studying', () => {
     library = {
       folders,
       files: Array.from({ length: 7 }, (_, index) => ({
-        ...files[0], id: index + 1, name: `Lesson ${index + 1}.pdf`, created_date: `2026-03-0${7 - index}T10:00:00Z`,
+        ...files[0],
+        id: index + 1,
+        name: `Lesson ${index + 1}.pdf`,
+        created_date: `2026-03-0${7 - index}T10:00:00Z`,
       })),
     };
     show();
@@ -189,7 +279,9 @@ describe('continue studying', () => {
     }
     expect((await screen.findByRole('article', { name: 'Lesson 1' })).textContent).toContain('Pinned');
     expect(within(screen.getByRole('list', { name: 'More pinned files' })).getAllByRole('listitem')).toHaveLength(5);
-    expect(within(screen.getByRole('list', { name: 'More recent files' })).getByRole('link', { name: 'Lesson 7' })).toBeTruthy();
+    expect(
+      within(screen.getByRole('list', { name: 'More recent files' })).getByRole('link', { name: 'Lesson 7' })
+    ).toBeTruthy();
   });
 
   it('shows the loading skeleton, not an empty-folder form, while retrying folders in the move dialog', async () => {
@@ -200,7 +292,9 @@ describe('continue studying', () => {
       if (config.url.includes('folders/')) {
         foldersAttempt += 1;
         if (foldersAttempt === 1) throw new Error('folders down');
-        return new Promise((resolve) => { releaseFolders = () => resolve({ data: library.folders }); });
+        return new Promise((resolve) => {
+          releaseFolders = () => resolve({ data: library.folders });
+        });
       }
       return respond(config);
     });
@@ -241,7 +335,9 @@ describe('continue studying', () => {
 });
 
 describe('an empty library', () => {
-  beforeEach(() => { library = { folders: [], files: [] }; });
+  beforeEach(() => {
+    library = { folders: [], files: [] };
+  });
 
   it('shows the checklist and nothing else', async () => {
     show();
@@ -261,7 +357,9 @@ describe('an empty library', () => {
     expect(current()).toHaveLength(1);
     expect(current()[0].textContent).toMatch(/Install the extension/);
     const store = within(setup).getByRole('link', { name: /Get the extension/ });
-    expect(store.getAttribute('href')).toBe(`${STORE_URL}?utm_source=app.clipinsights.org&utm_medium=app&utm_campaign=dashboard-checklist`);
+    expect(store.getAttribute('href')).toBe(
+      `${STORE_URL}?utm_source=app.clipinsights.org&utm_medium=app&utm_campaign=dashboard-checklist`
+    );
     expect(within(setup).getByRole('button', { name: /Copy link|Share link/ })).toBeTruthy();
     expect(within(setup).queryByRole('button', { name: 'Upload a PDF' })).toBeNull();
 
@@ -321,7 +419,9 @@ describe('usage strip', () => {
 
   it('offers a quiet upgrade link on the Free plan', async () => {
     show();
-    expect((await within(await strip()).findByRole('link', { name: 'Upgrade to Pro' })).getAttribute('href')).toBe('/pricing');
+    expect((await within(await strip()).findByRole('link', { name: 'Upgrade to Pro' })).getAttribute('href')).toBe(
+      '/pricing'
+    );
   });
 
   it('has no upgrade link on a paid plan with room to spare', async () => {
@@ -333,13 +433,20 @@ describe('usage strip', () => {
   });
 
   it('offers the next plan up on a paid plan that is running low', async () => {
-    fetchMyPlan.mockResolvedValue(myPlan({ plan: { name: 'Pro', slug: 'pro' }, summary: { used: 5, limit: 5, remaining: 0, resets_at: RESET } }));
+    fetchMyPlan.mockResolvedValue(
+      myPlan({ plan: { name: 'Pro', slug: 'pro' }, summary: { used: 5, limit: 5, remaining: 0, resets_at: RESET } })
+    );
     show();
     expect(await within(await strip('Pro plan')).findByRole('link', { name: 'Upgrade to Premium' })).toBeTruthy();
   });
 
   it('has no upgrade link on the top plan', async () => {
-    fetchMyPlan.mockResolvedValue(myPlan({ plan: { name: 'Premium', slug: 'premium' }, summary: { used: 5, limit: 5, remaining: 0, resets_at: RESET } }));
+    fetchMyPlan.mockResolvedValue(
+      myPlan({
+        plan: { name: 'Premium', slug: 'premium' },
+        summary: { used: 5, limit: 5, remaining: 0, resets_at: RESET },
+      })
+    );
     show();
     const usage = await strip('Premium plan');
     await waitFor(() => expect(within(usage).queryByRole('link')).toBeNull());

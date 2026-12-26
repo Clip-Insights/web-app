@@ -11,7 +11,14 @@ import accountContract from '../../contracts/http/account.json';
 import libraryToolsContract from '../../contracts/http/library_tools.json';
 import libraryContract from '../../contracts/http/files_and_sync.json';
 import { signIn, signInWithGoogle, signUp, signUpWithGoogle } from './authService';
-import { fetchProfile, requestPasswordReset, resendVerification, updatePassword, updateProfileName, verifyEmail } from './accountService';
+import {
+  fetchProfile,
+  requestPasswordReset,
+  resendVerification,
+  updatePassword,
+  updateProfileName,
+  verifyEmail,
+} from './accountService';
 import { refreshSession } from './apiService';
 import { fetchStorage } from './storageService';
 import { fetchFiles, uploadFile } from './fileService';
@@ -130,9 +137,9 @@ describe('email_login HTTP contract (POST /api/account/login/)', () => {
     async (_caseName, sample) => {
       fetch.mockResolvedValueOnce(jsonResponse(sample.body, sample.status));
       await expect(signIn('contract.user@example.test', 'synthetic-password-1')).rejects.toSatisfy(
-        (error) => error instanceof Error && error.status === undefined,
+        (error) => error instanceof Error && error.status === undefined
       );
-    },
+    }
   );
 
   it('surfaces 403 verification guidance, 400 email error, and malformed 200 notice in Login UI', async () => {
@@ -146,7 +153,7 @@ describe('email_login HTTP contract (POST /api/account/login/)', () => {
             <Route path="/" element={<h1>Home</h1>} />
           </Routes>
         </MemoryRouter>
-      </AuthContext.Provider>,
+      </AuthContext.Provider>
     );
 
     const submit = () => {
@@ -169,7 +176,7 @@ describe('email_login HTTP contract (POST /api/account/login/)', () => {
     expect(screen.getByLabelText('Email address').getAttribute('aria-describedby')).toContain(emailAlert.id);
 
     fetch.mockResolvedValueOnce(
-      jsonResponse(emailLoginOp.invalid_type.missing_access.body, emailLoginOp.invalid_type.missing_access.status),
+      jsonResponse(emailLoginOp.invalid_type.missing_access.body, emailLoginOp.invalid_type.missing_access.status)
     );
     submit();
     expect((await screen.findByRole('alert')).textContent).toMatch(/couldn’t reach Clip Insights/);
@@ -206,7 +213,7 @@ describe('profile_get HTTP contract (GET /api/account/profile/)', () => {
       const authRequest = vi.fn().mockResolvedValue({ data: sample.body });
       await expect(fetchProfile(authRequest)).rejects.toThrow(/Invalid profile response/);
       await expect(updateProfileName(authRequest, 'Ada')).rejects.toThrow(/Invalid profile response/);
-    },
+    }
   );
 
   it('propagates 401 unauthenticated profile errors and renders retry in Settings', async () => {
@@ -231,7 +238,7 @@ describe('profile_get HTTP contract (GET /api/account/profile/)', () => {
             <Settings />
           </AccountProfileProvider>
         </MemoryRouter>
-      </AuthContext.Provider>,
+      </AuthContext.Provider>
     );
 
     expect(await screen.findByText('Your profile couldn’t load.')).toBeTruthy();
@@ -269,7 +276,13 @@ describe('plans_me HTTP contract (GET /api/plans/me/) and UTC timestamps / allow
     });
 
     const unused = await fetchMyPlan(authRequest);
-    expect(aiAllowance(unused.usage.summary)).toMatchObject({ used: 0, limit: 5, left: 5, resetsAt: null, status: 'ok' });
+    expect(aiAllowance(unused.usage.summary)).toMatchObject({
+      used: 0,
+      limit: 5,
+      left: 5,
+      resetsAt: null,
+      status: 'ok',
+    });
 
     const withExtra = await fetchMyPlan(authRequest);
     expect(withExtra.usage.chat.remaining).toBe(14);
@@ -292,14 +305,22 @@ describe('plans_me HTTP contract (GET /api/plans/me/) and UTC timestamps / allow
 
     expect(parseUtcIsoTimestamp(plusOffset)?.getTime()).toBe(parseUtcIsoTimestamp(zulu)?.getTime());
     expect(parseUtcIsoTimestamp('2026-01-16T10:00:00.250+00:00')?.getTime()).toBe(
-      parseUtcIsoTimestamp('2026-01-16T10:00:00.250Z')?.getTime(),
+      parseUtcIsoTimestamp('2026-01-16T10:00:00.250Z')?.getTime()
     );
     expect(formatResetTime(plusOffset, nowMs)).toBe(formatResetTime(zulu, nowMs));
     expect(formatResetTime(plusOffset, nowMs)).toBe('in about 22 hours');
     expect(formatClock(plusOffset, nowMs)).toBe(formatClock(zulu, nowMs));
     expect(formatClock(plusOffset, nowMs)).not.toBeNull();
 
-    for (const bad of [1768557600, '', '2026-01-16', '2026-01-16T10:00:00', '2026-01-16T10:00:00+02:00', '2026-02-30T10:00:00Z', 'nonsense']) {
+    for (const bad of [
+      1768557600,
+      '',
+      '2026-01-16',
+      '2026-01-16T10:00:00',
+      '2026-01-16T10:00:00+02:00',
+      '2026-02-30T10:00:00Z',
+      'nonsense',
+    ]) {
       expect(parseUtcIsoTimestamp(bad)).toBeNull();
       expect(formatResetTime(bad, nowMs)).toBeNull();
       expect(formatClock(bad, nowMs)).toBeNull();
@@ -318,7 +339,7 @@ describe('plans_me HTTP contract (GET /api/plans/me/) and UTC timestamps / allow
     async (_caseName, sample) => {
       const authRequest = vi.fn().mockResolvedValueOnce({ data: sample.body });
       await expect(fetchMyPlan(authRequest)).rejects.toThrow();
-    },
+    }
   );
 
   it('propagates 401 unauthenticated plans_me errors', async () => {
@@ -345,10 +366,14 @@ describe('plans_me HTTP contract (GET /api/plans/me/) and UTC timestamps / allow
               data: { summary: aiAllowance(active.usage.summary), chat: aiAllowance(active.usage.chat) },
               retry: vi.fn(),
             },
-            storage: { status: 'ready', data: { used: 20, limit: 100, left: 80, unit: 'MB', resetsAt: null, status: 'ok' }, retry: vi.fn() },
+            storage: {
+              status: 'ready',
+              data: { used: 20, limit: 100, left: 80, unit: 'MB', resetsAt: null, status: 'ok' },
+              retry: vi.fn(),
+            },
           }}
         />
-      </MemoryRouter>,
+      </MemoryRouter>
     );
 
     expect(screen.getByText('3 of 5 left')).toBeTruthy();
@@ -371,10 +396,14 @@ describe('plans_me HTTP contract (GET /api/plans/me/) and UTC timestamps / allow
               data: { summary: aiAllowance(guest.usage.summary), chat: aiAllowance(guest.usage.chat) },
               retry: vi.fn(),
             },
-            storage: { status: 'ready', data: { used: 0, limit: 0, left: 0, unit: 'MB', resetsAt: null, status: 'out' }, retry: vi.fn() },
+            storage: {
+              status: 'ready',
+              data: { used: 0, limit: 0, left: 0, unit: 'MB', resetsAt: null, status: 'out' },
+              retry: vi.fn(),
+            },
           }}
         />
-      </MemoryRouter>,
+      </MemoryRouter>
     );
     fireEvent.click(screen.getByRole('button', { name: 'Details' }));
     const guestSummaryRow = screen.getByRole('rowheader', { name: /^Summaries/ }).closest('tr');
@@ -405,7 +434,7 @@ describe('public_catalog HTTP contracts (GET /api/plans/ and GET /api/billing/ca
     async (_caseName, sample) => {
       fetch.mockResolvedValueOnce(jsonResponse(sample.body, sample.status));
       await expect(fetchPlans()).rejects.toThrow(/Invalid plan/);
-    },
+    }
   );
 
   it('rejects duplicate plan slugs in plans_list', async () => {
@@ -429,8 +458,8 @@ describe('public_catalog HTTP contracts (GET /api/plans/ and GET /api/billing/ca
     fetch.mockResolvedValueOnce(
       jsonResponse(
         billingCatalogOp.variants.unsynced_price_ids.body,
-        billingCatalogOp.variants.unsynced_price_ids.status,
-      ),
+        billingCatalogOp.variants.unsynced_price_ids.status
+      )
     );
     const unsynced = await fetchBillingCatalog();
     expect(unsynced).toEqual(billingCatalogOp.variants.unsynced_price_ids.body.catalog);
@@ -445,7 +474,7 @@ describe('public_catalog HTTP contracts (GET /api/plans/ and GET /api/billing/ca
     async (_caseName, sample) => {
       fetch.mockResolvedValueOnce(jsonResponse(sample.body, sample.status));
       await expect(fetchBillingCatalog()).rejects.toThrow(/Invalid billing catalog response/);
-    },
+    }
   );
 
   it('renders public_catalog contract fixtures in Pricing (annual selection, unsynced Coming soon, empty unavailable)', async () => {
@@ -464,7 +493,7 @@ describe('public_catalog HTTP contracts (GET /api/plans/ and GET /api/billing/ca
               <Pricing />
             </MemoryRouter>
           </AccountUsageProvider>
-        </AuthContext.Provider>,
+        </AuthContext.Provider>
       );
 
     fetch.mockImplementation(async (url) => {
@@ -501,24 +530,30 @@ describe('public_catalog HTTP contracts (GET /api/plans/ and GET /api/billing/ca
 });
 
 describe('account HTTP contract (/api/account/*)', () => {
-  it.each([['sign-in', signInWithGoogle], ['sign-up', signUpWithGoogle]])(
-    'reads the Google %s tokens and rejects a reply without them',
-    async (_name, request) => {
-      for (const sample of [googleLoginOp.success, googleLoginOp.extra_field]) {
-        fetch.mockResolvedValueOnce(jsonResponse(sample.body, sample.status));
-        expect((await request('google-token')).token).toEqual(googleLoginOp.success.body.token);
-      }
-      for (const sample of Object.values(googleLoginOp.invalid_type)) {
-        fetch.mockResolvedValueOnce(jsonResponse(sample.body, sample.status));
-        await expect(request('google-token')).rejects.toThrow('Invalid login response');
-      }
-    },
-  );
-
-  it.each(Object.entries(googleLoginOp.error))('shows the server guidance for Google error %s', async (_name, sample) => {
-    fetch.mockResolvedValueOnce(jsonResponse(sample.body, sample.status));
-    await expect(signInWithGoogle('google-token')).rejects.toMatchObject({ status: sample.status, message: sample.body.error });
+  it.each([
+    ['sign-in', signInWithGoogle],
+    ['sign-up', signUpWithGoogle],
+  ])('reads the Google %s tokens and rejects a reply without them', async (_name, request) => {
+    for (const sample of [googleLoginOp.success, googleLoginOp.extra_field]) {
+      fetch.mockResolvedValueOnce(jsonResponse(sample.body, sample.status));
+      expect((await request('google-token')).token).toEqual(googleLoginOp.success.body.token);
+    }
+    for (const sample of Object.values(googleLoginOp.invalid_type)) {
+      fetch.mockResolvedValueOnce(jsonResponse(sample.body, sample.status));
+      await expect(request('google-token')).rejects.toThrow('Invalid login response');
+    }
   });
+
+  it.each(Object.entries(googleLoginOp.error))(
+    'shows the server guidance for Google error %s',
+    async (_name, sample) => {
+      fetch.mockResolvedValueOnce(jsonResponse(sample.body, sample.status));
+      await expect(signInWithGoogle('google-token')).rejects.toMatchObject({
+        status: sample.status,
+        message: sample.body.error,
+      });
+    }
+  );
 
   it('reads the refreshed access token (and optional rotated refresh) and rejects invalid payloads', async () => {
     const post = vi.spyOn(axios, 'post');
@@ -551,9 +586,15 @@ describe('account HTTP contract (/api/account/*)', () => {
     email_verify: () => verifyEmail('uid', 'token'),
     verification_resend: () => resendVerification('contract.user@example.test'),
   };
-  it.each(Object.entries(recovery).flatMap(([id, request]) =>
-    Object.entries(operationById(accountContract, id).error).map(([name, sample]) => [`${id}.${name}`, request, sample]),
-  ))('passes on the status and guidance of %s', async (_name, request, sample) => {
+  it.each(
+    Object.entries(recovery).flatMap(([id, request]) =>
+      Object.entries(operationById(accountContract, id).error).map(([name, sample]) => [
+        `${id}.${name}`,
+        request,
+        sample,
+      ])
+    )
+  )('passes on the status and guidance of %s', async (_name, request, sample) => {
     const guidance = sample.body.error ?? Object.values(sample.body.errors)[0][0];
     fetch.mockResolvedValueOnce(jsonResponse(sample.body, sample.status));
     await expect(request()).rejects.toMatchObject({ status: sample.status, message: guidance });
@@ -562,15 +603,20 @@ describe('account HTTP contract (/api/account/*)', () => {
   it('tells a returning visitor to sign in, which depends on the wording of the server error', async () => {
     const taken = signupOp.error.email_taken;
     fetch.mockImplementation(async (url) =>
-      String(url).endsWith('/account/signup/') ? jsonResponse(taken.body, taken.status) : jsonResponse(plansListOp.success.body));
+      String(url).endsWith('/account/signup/')
+        ? jsonResponse(taken.body, taken.status)
+        : jsonResponse(plansListOp.success.body)
+    );
     await expect(signUp(taken.request.email, taken.request.password)).rejects.toMatchObject({
       status: taken.status,
       fieldErrors: taken.body.errors,
     });
     render(
       <AuthContext.Provider value={{ isAuthenticated: false, login: vi.fn(), authRequest: vi.fn(), logout: vi.fn() }}>
-        <MemoryRouter initialEntries={['/signup']}><Signup /></MemoryRouter>
-      </AuthContext.Provider>,
+        <MemoryRouter initialEntries={['/signup']}>
+          <Signup />
+        </MemoryRouter>
+      </AuthContext.Provider>
     );
     fireEvent.change(screen.getByLabelText('Email address'), { target: { value: taken.request.email } });
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: taken.request.password } });
@@ -615,15 +661,24 @@ describe('library HTTP contract (/api/userspace/files/, /api/userspace/folders/)
   });
 
   it('never shows an unreadable reply as an empty library', async () => {
-    for (const body of [op('files_list').invalid_type.files_not_array.body, {}, null, { files: [{ name: 'no-id.pdf' }] }]) {
+    for (const body of [
+      op('files_list').invalid_type.files_not_array.body,
+      {},
+      null,
+      { files: [{ name: 'no-id.pdf' }] },
+    ]) {
       await expect(fetchFiles(answer(body))).rejects.toThrow('Unexpected files response');
     }
     for (const body of [op('folders_list').invalid_type.wrapped_object.body, null, [{ id: 'f1' }]]) {
       await expect(fetchFolders(answer(body))).rejects.toThrow('Unexpected folders response');
     }
     const missingFile = op('files_upload').invalid_type.missing_file_object.body;
-    await expect(uploadFile(answer(missingFile), new File(['pdf'], 'upload.pdf'))).rejects.toThrow('Unexpected upload response');
-    await expect(createFolderRequest(answer({ name: 'No id' }), 'No id')).rejects.toThrow('Unexpected folders response');
+    await expect(uploadFile(answer(missingFile), new File(['pdf'], 'upload.pdf'))).rejects.toThrow(
+      'Unexpected upload response'
+    );
+    await expect(createFolderRequest(answer({ name: 'No id' }), 'No id')).rejects.toThrow(
+      'Unexpected folders response'
+    );
   });
 
   it('rejects a folder deletion that left files behind, and only that one', async () => {
@@ -631,7 +686,13 @@ describe('library HTTP contract (/api/userspace/files/, /api/userspace/folders/)
     // 207 bodies from the backend's folder deletion view; the samples do not record them.
     const processed = { success: true, message: 'All files were processed, but some had errors', s3_errors: ['x'] };
     await expect(deleteFolderRequest(answer(processed), 'f1')).resolves.toBeUndefined();
-    const partial = { success: false, message: 'Partial deletion completed', files_deleted: 1, files_remaining: 2, s3_errors: ['x'] };
+    const partial = {
+      success: false,
+      message: 'Partial deletion completed',
+      files_deleted: 1,
+      files_remaining: 2,
+      s3_errors: ['x'],
+    };
     await expect(deleteFolderRequest(answer(partial), 'f1')).rejects.toThrow('Folder only partly deleted');
   });
 });

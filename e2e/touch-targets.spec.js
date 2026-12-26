@@ -16,7 +16,8 @@ async function expectTouchTargets(page, names) {
 test('text links on the sign-in and sign-up pages are large enough to tap', async ({ context, page, baseURL }) => {
   const appOrigin = new URL(baseURL).origin;
   await context.route('**/*', (route) =>
-    new URL(route.request().url()).origin === appOrigin ? route.continue() : route.abort('blockedbyclient'));
+    new URL(route.request().url()).origin === appOrigin ? route.continue() : route.abort('blockedbyclient')
+  );
 
   await page.goto('/login');
   await expectTouchTargets(page, ['Forgot password?', 'Create a free account']);

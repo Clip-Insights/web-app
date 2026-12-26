@@ -23,6 +23,12 @@ entry = "npx --no-install eslint --no-warn-ignored"
 files = '\.(js|jsx|ts|tsx)$'
 
 [[repos.hooks]]
+id = "prettier"
+name = "prettier"
+language = "system"
+entry = "npx --no-install prettier --check --ignore-unknown"
+
+[[repos.hooks]]
 id = "typecheck"
 name = "typecheck (services)"
 language = "system"

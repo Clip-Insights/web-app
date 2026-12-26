@@ -6,10 +6,17 @@ import SignupSuccess from './SignupSuccess';
 
 vi.mock('../../components/Auth/AuthLayout', () => ({ default: ({ children }) => <div>{children}</div> }));
 
-const show = (search = '') => render(<MemoryRouter initialEntries={[`/signup-success${search}`]}><SignupSuccess /></MemoryRouter>);
+const show = (search = '') =>
+  render(
+    <MemoryRouter initialEntries={[`/signup-success${search}`]}>
+      <SignupSuccess />
+    </MemoryRouter>
+  );
 const STORE = 'https://chromewebstore.google.com/detail/clip-insights/ccgechmifoecebnimnccgahnoklklilj';
 
-beforeEach(() => { Object.defineProperty(navigator, 'share', { value: undefined, configurable: true }); });
+beforeEach(() => {
+  Object.defineProperty(navigator, 'share', { value: undefined, configurable: true });
+});
 afterEach(() => vi.unstubAllGlobals());
 
 describe('sign-up success page', () => {
@@ -23,14 +30,18 @@ describe('sign-up success page', () => {
   it('links Add to Chrome to the store in a new tab with desktop attribution', () => {
     show();
     const link = screen.getByRole('link', { name: /Add to Chrome/ });
-    expect(link.getAttribute('href')).toBe(`${STORE}?utm_source=app.clipinsights.org&utm_medium=app&utm_campaign=signup-success`);
+    expect(link.getAttribute('href')).toBe(
+      `${STORE}?utm_source=app.clipinsights.org&utm_medium=app&utm_campaign=signup-success`
+    );
     expect(link.getAttribute('target')).toBe('_blank');
     expect(link.getAttribute('rel')).toContain('noopener');
   });
 
   it('still returns to sign in with the selected plan', () => {
     show('?plan=pro&billing=annual');
-    expect(screen.getByRole('link', { name: /Back to sign in/ }).getAttribute('href')).toBe('/login?plan=pro&billing=annual');
+    expect(screen.getByRole('link', { name: /Back to sign in/ }).getAttribute('href')).toBe(
+      '/login?plan=pro&billing=annual'
+    );
   });
 
   it('copies the mobile link and announces it when sharing is unavailable', async () => {
@@ -39,8 +50,10 @@ describe('sign-up success page', () => {
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
     show();
     await user.click(screen.getByRole('button', { name: 'Copy link' }));
-    expect(writeText).toHaveBeenCalledWith(`${STORE}?utm_source=app.clipinsights.org&utm_medium=app&utm_campaign=signup-success-mobile`);
-    expect((await screen.findAllByRole('status')).some(node => /Link copied/.test(node.textContent))).toBe(true);
+    expect(writeText).toHaveBeenCalledWith(
+      `${STORE}?utm_source=app.clipinsights.org&utm_medium=app&utm_campaign=signup-success-mobile`
+    );
+    expect((await screen.findAllByRole('status')).some((node) => /Link copied/.test(node.textContent))).toBe(true);
   });
 
   it('uses the Web Share API when available', async () => {
@@ -49,6 +62,8 @@ describe('sign-up success page', () => {
     Object.defineProperty(navigator, 'share', { value: share, configurable: true });
     show();
     await user.click(screen.getByRole('button', { name: 'Share link' }));
-    expect(share).toHaveBeenCalledWith(expect.objectContaining({ url: expect.stringContaining('utm_campaign=signup-success-mobile') }));
+    expect(share).toHaveBeenCalledWith(
+      expect.objectContaining({ url: expect.stringContaining('utm_campaign=signup-success-mobile') })
+    );
   });
 });

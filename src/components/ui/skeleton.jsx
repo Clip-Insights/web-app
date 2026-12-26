@@ -1,16 +1,13 @@
-import { cn } from "cn"
+import { cn } from 'cn';
 
-function Skeleton({
-  className,
-  ...props
-}) {
+function Skeleton({ className, ...props }) {
   return (
     <div
       data-slot="skeleton"
-      className={cn("animate-pulse rounded-md bg-muted motion-reduce:animate-none", className)}
+      className={cn('animate-pulse rounded-md bg-muted motion-reduce:animate-none', className)}
       {...props}
     />
-  )
+  );
 }
 
-export { Skeleton }
+export { Skeleton };

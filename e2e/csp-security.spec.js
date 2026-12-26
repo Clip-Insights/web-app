@@ -131,7 +131,10 @@ test.describe('Real browser CSP and security headers verification', () => {
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Ada');
 
     // Open Backblaze B2 PDF in PdfReader (real pdfjs-dist worker + canvas).
-    await page.getByRole('navigation', { name: 'Workspace navigation' }).getByRole('link', { name: /All files/ }).click();
+    await page
+      .getByRole('navigation', { name: 'Workspace navigation' })
+      .getByRole('link', { name: /All files/ })
+      .click();
     const table = page.getByRole('table', { name: 'All files' });
     await table.getByRole('link', { name: 'lecture-notes', exact: true }).click();
     const previewPane = page.getByRole('complementary', { name: 'lecture-notes' });
@@ -167,7 +170,7 @@ test.describe('Real browser CSP and security headers verification', () => {
     expect(await csp.readViolations(page)).toEqual([]);
     // Ignore the intentional fetch failure console message caused by the S3 CORS fallback test.
     const nonFallbackConsoleErrors = harness.consoleErrors.filter(
-      (msg) => !msg.includes('CORS policy') && !msg.includes('ERR_FAILED'),
+      (msg) => !msg.includes('CORS policy') && !msg.includes('ERR_FAILED')
     );
     expect(nonFallbackConsoleErrors).toEqual([]);
     expect(harness.pageErrors).toEqual([]);
@@ -222,7 +225,11 @@ test.describe('Real browser CSP and security headers verification', () => {
           return route.fulfill({ status: 200, contentType: 'text/css', body: '.gsi-btn { display: block; }' });
         }
         if (url.pathname === '/gsi/button') {
-          return route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><button>Google</button>' });
+          return route.fulfill({
+            status: 200,
+            contentType: 'text/html',
+            body: '<!doctype html><button>Google</button>',
+          });
         }
       }
       if (url.origin === 'https://cdn.paddle.com') {
@@ -274,10 +281,24 @@ test.describe('Real browser CSP and security headers verification', () => {
         };
         if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors, body: '' });
         if (url.pathname === '/api/account/refresh-token/') {
-          return route.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify({ access: createSyntheticJwt() }) });
+          return route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            headers: cors,
+            body: JSON.stringify({ access: createSyntheticJwt() }),
+          });
         }
         if (url.pathname === '/api/account/profile/') {
-          return route.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify({ id: '00000000-0000-4000-8000-0000000000a1', email: 'e2e@example.test', name: 'Ada' }) });
+          return route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            headers: cors,
+            body: JSON.stringify({
+              id: '00000000-0000-4000-8000-0000000000a1',
+              email: 'e2e@example.test',
+              name: 'Ada',
+            }),
+          });
         }
         if (url.pathname === '/api/plans/') {
           return route.fulfill({
@@ -286,8 +307,38 @@ test.describe('Real browser CSP and security headers verification', () => {
             headers: cors,
             body: JSON.stringify({
               plans: [
-                { slug: 'free', name: 'Free', description: 'Free', monthly_price_usd: 0, daily_summaries: 5, daily_chat_messages: 15, max_chat_query_chars: 1000, transcript_token_budget: 8000, storage_limit_mb: 100, max_file_size_mb: 10, max_note_chars: 1000, max_notes_per_video: 100, max_screenshots_per_video: 40, cloud_sync: false },
-                { slug: 'pro', name: 'Pro', description: 'Pro', monthly_price_usd: 5, daily_summaries: 25, daily_chat_messages: 100, max_chat_query_chars: 2000, transcript_token_budget: 16000, storage_limit_mb: 1024, max_file_size_mb: 25, max_note_chars: 5000, max_notes_per_video: 300, max_screenshots_per_video: 100, cloud_sync: true },
+                {
+                  slug: 'free',
+                  name: 'Free',
+                  description: 'Free',
+                  monthly_price_usd: 0,
+                  daily_summaries: 5,
+                  daily_chat_messages: 15,
+                  max_chat_query_chars: 1000,
+                  transcript_token_budget: 8000,
+                  storage_limit_mb: 100,
+                  max_file_size_mb: 10,
+                  max_note_chars: 1000,
+                  max_notes_per_video: 100,
+                  max_screenshots_per_video: 40,
+                  cloud_sync: false,
+                },
+                {
+                  slug: 'pro',
+                  name: 'Pro',
+                  description: 'Pro',
+                  monthly_price_usd: 5,
+                  daily_summaries: 25,
+                  daily_chat_messages: 100,
+                  max_chat_query_chars: 2000,
+                  transcript_token_budget: 16000,
+                  storage_limit_mb: 1024,
+                  max_file_size_mb: 25,
+                  max_note_chars: 5000,
+                  max_notes_per_video: 300,
+                  max_screenshots_per_video: 100,
+                  cloud_sync: true,
+                },
               ],
             }),
           });
@@ -298,7 +349,22 @@ test.describe('Real browser CSP and security headers verification', () => {
             contentType: 'application/json',
             headers: cors,
             body: JSON.stringify({
-              plan: { slug: 'free', name: 'Free', description: 'Free', monthly_price_usd: 0, daily_summaries: 5, daily_chat_messages: 15, max_chat_query_chars: 1000, transcript_token_budget: 8000, storage_limit_mb: 100, max_file_size_mb: 10, max_note_chars: 1000, max_notes_per_video: 100, max_screenshots_per_video: 40, cloud_sync: false },
+              plan: {
+                slug: 'free',
+                name: 'Free',
+                description: 'Free',
+                monthly_price_usd: 0,
+                daily_summaries: 5,
+                daily_chat_messages: 15,
+                max_chat_query_chars: 1000,
+                transcript_token_budget: 8000,
+                storage_limit_mb: 100,
+                max_file_size_mb: 10,
+                max_note_chars: 1000,
+                max_notes_per_video: 100,
+                max_screenshots_per_video: 40,
+                cloud_sync: false,
+              },
               usage: {
                 summary: { used: 0, limit: 5, remaining: 5, resets_at: null },
                 chat: { used: 0, limit: 15, remaining: 15, resets_at: null },
@@ -307,13 +373,28 @@ test.describe('Real browser CSP and security headers verification', () => {
           });
         }
         if (url.pathname === '/api/userspace/storage-info/' || url.pathname === '/api/files/storage-info/') {
-          return route.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify({ message: 'success', allowed_space: 104857600, used_space: 0 }) });
+          return route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            headers: cors,
+            body: JSON.stringify({ message: 'success', allowed_space: 104857600, used_space: 0 }),
+          });
         }
         if (url.pathname === '/api/userspace/files/' || url.pathname === '/api/files/files/') {
-          return route.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify({ files: [] }) });
+          return route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            headers: cors,
+            body: JSON.stringify({ files: [] }),
+          });
         }
         if (url.pathname === '/api/userspace/folders/' || url.pathname === '/api/files/folders/') {
-          return route.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify([]) });
+          return route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            headers: cors,
+            body: JSON.stringify([]),
+          });
         }
         if (url.pathname === '/api/billing/catalog/') {
           return route.fulfill({
@@ -321,12 +402,25 @@ test.describe('Real browser CSP and security headers verification', () => {
             contentType: 'application/json',
             headers: cors,
             body: JSON.stringify({
-              catalog: [{ plan_slug: 'pro', monthly_price_usd: 5, annual_price_usd: 50, paddle_price_id_monthly: 'pri_m', paddle_price_id_annual: 'pri_a' }],
+              catalog: [
+                {
+                  plan_slug: 'pro',
+                  monthly_price_usd: 5,
+                  annual_price_usd: 50,
+                  paddle_price_id_monthly: 'pri_m',
+                  paddle_price_id_annual: 'pri_a',
+                },
+              ],
             }),
           });
         }
         if (url.pathname === '/api/billing/subscription/') {
-          return route.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify({ subscription: null, checkout_pending: false }) });
+          return route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            headers: cors,
+            body: JSON.stringify({ subscription: null, checkout_pending: false }),
+          });
         }
         if (url.pathname === '/api/billing/checkout/') {
           return route.fulfill({

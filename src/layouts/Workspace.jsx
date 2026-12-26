@@ -19,7 +19,11 @@ export default function Workspace() {
     <AccountProfileProvider>
       <AccountUsageProvider>
         <LibraryProvider>
-          <SidebarProvider defaultOpen={sidebarStartsOpen()} style={{ '--sidebar-width': '15rem' }} className="bg-background text-foreground">
+          <SidebarProvider
+            defaultOpen={sidebarStartsOpen()}
+            style={{ '--sidebar-width': '15rem' }}
+            className="bg-background text-foreground"
+          >
             <a
               href="#main-content"
               onClick={(event) => {
@@ -37,7 +41,11 @@ export default function Workspace() {
             <Sidebar />
             <div className="flex min-w-0 flex-1 flex-col">
               <Header onSearch={() => setSearchOpen(true)} />
-              <main id="main-content" tabIndex={-1} className="workspace scroll-mt-20 flex-1 p-4 outline-none sm:p-6 lg:px-8">
+              <main
+                id="main-content"
+                tabIndex={-1}
+                className="workspace scroll-mt-20 flex-1 p-4 outline-none sm:p-6 lg:px-8"
+              >
                 <Outlet />
               </main>
             </div>

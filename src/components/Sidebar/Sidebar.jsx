@@ -1,7 +1,17 @@
 import { useState } from 'react';
 import PropTypes from 'prop-types';
 import { NavLink, useNavigate } from 'react-router';
-import { ArrowUpRight, CircleHelp, FileText, Folder, FolderPlus, Folders, LayoutDashboard, Library, X } from 'lucide-react';
+import {
+  ArrowUpRight,
+  CircleHelp,
+  FileText,
+  Folder,
+  FolderPlus,
+  Folders,
+  LayoutDashboard,
+  Library,
+  X,
+} from 'lucide-react';
 import useLibrary from '../../hooks/useLibrary';
 import RenamePopup from '../Cards/RenamePopup';
 import BrandMark from '@/components/Brand/BrandMark';
@@ -26,8 +36,12 @@ import { UNFILED, draggedIds, isFileDrag, sameId } from '@/lib/library';
 import { cn } from '@/lib/utils';
 
 const itemClass = 'h-11 gap-3 px-3 text-sidebar-foreground/80 md:h-9 [&_svg]:size-[18px]';
-const current = 'aria-[current=page]:bg-sidebar-accent aria-[current=page]:font-medium aria-[current=page]:text-sidebar-primary';
-const count = (value) => value == null ? null : <span className="ml-auto shrink-0 pl-1 text-xs tabular-nums text-muted-foreground">{value}</span>;
+const current =
+  'aria-[current=page]:bg-sidebar-accent aria-[current=page]:font-medium aria-[current=page]:text-sidebar-primary';
+const count = (value) =>
+  value == null ? null : (
+    <span className="ml-auto shrink-0 pl-1 text-xs tabular-nums text-muted-foreground">{value}</span>
+  );
 const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' });
 
 export default function Sidebar() {
@@ -39,13 +53,26 @@ export default function Sidebar() {
   const signedIn = library && library.status !== 'idle';
 
   return (
-    <SidebarRoot label="Workspace" description="Move between the pages of your workspace." inert={!isMobile && state === 'collapsed'}>
+    <SidebarRoot
+      label="Workspace"
+      description="Move between the pages of your workspace."
+      inert={!isMobile && state === 'collapsed'}
+    >
       <SidebarHeader className="min-h-16 flex-row items-center justify-between px-6 py-0">
-        <a href="https://clipinsights.org" className="rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+        <a
+          href="https://clipinsights.org"
+          className="rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
           <BrandMark label="Clip Insights home" />
         </a>
         {isMobile && (
-          <Button variant="ghost" size="icon" aria-label="Close navigation" onClick={close} className="-mr-3 text-muted-foreground">
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Close navigation"
+            onClick={close}
+            className="-mr-3 text-muted-foreground"
+          >
             <X className="size-5" />
           </Button>
         )}
@@ -57,7 +84,14 @@ export default function Sidebar() {
             <SidebarGroupContent>
               <SidebarMenu className="gap-0.5">
                 <Item to="/" end icon={LayoutDashboard} label="Dashboard" onNavigate={close} />
-                <Item to="/files" end icon={Library} label="All files" onNavigate={close} extra={library?.status === 'ready' && count(library.files.length)} />
+                <Item
+                  to="/files"
+                  end
+                  icon={Library}
+                  label="All files"
+                  onNavigate={close}
+                  extra={library?.status === 'ready' && count(library.files.length)}
+                />
               </SidebarMenu>
             </SidebarGroupContent>
           </SidebarGroup>
@@ -65,9 +99,21 @@ export default function Sidebar() {
           {signedIn && (
             <SidebarGroup className="px-3 py-2">
               <SidebarMenu className="mb-0.5">
-                <Item to="/folders" end icon={Folders} label="Folders" onNavigate={close} className="sidebar-folders-link pr-12" />
+                <Item
+                  to="/folders"
+                  end
+                  icon={Folders}
+                  label="Folders"
+                  onNavigate={close}
+                  className="sidebar-folders-link pr-12"
+                />
               </SidebarMenu>
-              <SidebarGroupAction aria-label="New folder" title="New folder" onClick={() => setCreating(true)} className="sidebar-new-folder top-3.5 right-4 size-6">
+              <SidebarGroupAction
+                aria-label="New folder"
+                title="New folder"
+                onClick={() => setCreating(true)}
+                className="sidebar-new-folder top-3.5 right-4 size-6"
+              >
                 <FolderPlus aria-hidden="true" />
               </SidebarGroupAction>
               <SidebarGroupContent>
@@ -96,9 +142,20 @@ export default function Sidebar() {
       </SidebarFooter>
 
       {creating && (
-        <RenamePopup fileName="" title="New folder" label="Folder name" submitLabel="Create folder" busyLabel="Creating…"
+        <RenamePopup
+          fileName=""
+          title="New folder"
+          label="Folder name"
+          submitLabel="Create folder"
+          busyLabel="Creating…"
           onCancel={() => setCreating(false)}
-          onRename={async (name) => { const folder = await library.createFolder(name); setCreating(false); close(); navigate(`/files/${folder.id}`); }} />
+          onRename={async (name) => {
+            const folder = await library.createFolder(name);
+            setCreating(false);
+            close();
+            navigate(`/files/${folder.id}`);
+          }}
+        />
       )}
     </SidebarRoot>
   );
@@ -121,16 +178,41 @@ function Item({ to, end, icon: Icon, label, extra, onNavigate, className }) {
 function FolderList({ library, onNavigate }) {
   const [target, setTarget] = useState(null);
   if (library.status === 'loading') {
-    return <SidebarMenu role="status" aria-label="Loading folders">{[0, 1, 2].map(row => <SidebarMenuItem key={row}><SidebarMenuSkeleton showIcon /></SidebarMenuItem>)}</SidebarMenu>;
+    return (
+      <SidebarMenu role="status" aria-label="Loading folders">
+        {[0, 1, 2].map((row) => (
+          <SidebarMenuItem key={row}>
+            <SidebarMenuSkeleton showIcon />
+          </SidebarMenuItem>
+        ))}
+      </SidebarMenu>
+    );
   }
   if (library.foldersError) {
-    return <p className="px-3 py-1 text-xs text-muted-foreground">Folders couldn’t load. <button type="button" onClick={library.retry} className="font-medium text-foreground underline underline-offset-2">Try again</button></p>;
+    return (
+      <p className="px-3 py-1 text-xs text-muted-foreground">
+        Folders couldn’t load.{' '}
+        <button
+          type="button"
+          onClick={library.retry}
+          className="font-medium text-foreground underline underline-offset-2"
+        >
+          Try again
+        </button>
+      </p>
+    );
   }
   const drop = (folderId) => ({
-    onDragOver: (event) => { if (isFileDrag(event)) { event.preventDefault(); setTarget(folderId); } },
+    onDragOver: (event) => {
+      if (isFileDrag(event)) {
+        event.preventDefault();
+        setTarget(folderId);
+      }
+    },
     onDragLeave: () => setTarget(null),
     onDrop: (event) => {
-      event.preventDefault(); setTarget(null);
+      event.preventDefault();
+      setTarget(null);
       const ids = draggedIds(event);
       if (ids.length) library.move(ids, folderId).catch(() => {});
     },
@@ -138,22 +220,43 @@ function FolderList({ library, onNavigate }) {
   return (
     <SidebarMenu className="gap-0.5">
       {library.folders.length === 0 && <li className="px-3 py-1 text-xs text-muted-foreground">No folders yet.</li>}
-      {[...library.folders].sort(byName).map(folder => (
+      {[...library.folders].sort(byName).map((folder) => (
         <SidebarMenuItem key={folder.id} {...drop(folder.id)}>
-          <SidebarMenuButton asChild className={cn(itemClass, current, sameId(target, folder.id) && 'ring-2 ring-primary')}>
+          <SidebarMenuButton
+            asChild
+            className={cn(itemClass, current, sameId(target, folder.id) && 'ring-2 ring-primary')}
+          >
             <NavLink to={`/files/${folder.id}`} onClick={onNavigate}>
               <Folder strokeWidth={1.6} aria-hidden="true" style={{ color: folder.tone }} />
-              <span className="truncate" title={folder.name}>{folder.name}</span>
+              <span className="truncate" title={folder.name}>
+                {folder.name}
+              </span>
               {count(folder.items)}
             </NavLink>
           </SidebarMenuButton>
         </SidebarMenuItem>
       ))}
-      {library.unfiledCount > 0 && <Item to={`/files/${UNFILED}`} icon={FileText} label="Not in a folder" onNavigate={onNavigate} extra={count(library.unfiledCount)} />}
+      {library.unfiledCount > 0 && (
+        <Item
+          to={`/files/${UNFILED}`}
+          icon={FileText}
+          label="Not in a folder"
+          onNavigate={onNavigate}
+          extra={count(library.unfiledCount)}
+        />
+      )}
     </SidebarMenu>
   );
 }
 
 const iconType = PropTypes.elementType;
-Item.propTypes = { to: PropTypes.string.isRequired, end: PropTypes.bool, icon: iconType.isRequired, label: PropTypes.string.isRequired, extra: PropTypes.node, onNavigate: PropTypes.func, className: PropTypes.string };
+Item.propTypes = {
+  to: PropTypes.string.isRequired,
+  end: PropTypes.bool,
+  icon: iconType.isRequired,
+  label: PropTypes.string.isRequired,
+  extra: PropTypes.node,
+  onNavigate: PropTypes.func,
+  className: PropTypes.string,
+};
 FolderList.propTypes = { library: PropTypes.object.isRequired, onNavigate: PropTypes.func };

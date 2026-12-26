@@ -41,7 +41,7 @@ async function assertNoHorizontalOverflow(page) {
   });
   expect(
     metrics.scrollWidth,
-    `Horizontal overflow detected (${metrics.scrollWidth}px > ${metrics.clientWidth}px)`,
+    `Horizontal overflow detected (${metrics.scrollWidth}px > ${metrics.clientWidth}px)`
   ).toBeLessThanOrEqual(metrics.clientWidth);
   expect(metrics.clipped, `Content extends past the ${metrics.clientWidth}px viewport`).toEqual([]);
 }
@@ -100,9 +100,7 @@ test.describe('E2 dashboard file and error journeys', () => {
     await expect(page.getByRole('heading', { level: 1 })).toContainText('All files· 3');
     await expect(nav.getByRole('link', { name: /All files/ })).toHaveText('All files3');
     await expect(nav.getByRole('link', { name: /Not in a folder/ })).toHaveText('Not in a folder2');
-    await expect
-      .poll(() => harness.countRequests('GET', /storage-info\/$/))
-      .toBeGreaterThan(storageBeforeUpload);
+    await expect.poll(() => harness.countRequests('GET', /storage-info\/$/)).toBeGreaterThan(storageBeforeUpload);
 
     await nav.getByRole('link', { name: 'Dashboard' }).click();
     await expect(page.getByRole('region', { name: /Free plan/ })).toContainText('17 of 100 MB');
@@ -213,9 +211,7 @@ test.describe('E2 dashboard file and error journeys', () => {
     await expect(page.getByRole('heading', { level: 1 })).toContainText('All files· 2');
     await expect(nav.getByRole('link', { name: /All files/ })).toHaveText('All files2');
     await expect(nav.getByRole('link', { name: /Not in a folder/ })).toHaveCount(0);
-    await expect
-      .poll(() => harness.countRequests('GET', /storage-info\/$/))
-      .toBeGreaterThan(storageBeforeDelete);
+    await expect.poll(() => harness.countRequests('GET', /storage-info\/$/)).toBeGreaterThan(storageBeforeDelete);
 
     await nav.getByRole('link', { name: 'Dashboard' }).click();
     await expect(page.getByRole('region', { name: /Free plan/ })).toContainText('12 of 100 MB');
@@ -244,9 +240,7 @@ test.describe('E2 dashboard file and error journeys', () => {
 
     const foldersCallsBeforeAlertRetry = harness.countRequests('GET', /folders\/$/);
     await folderAlert.getByRole('button', { name: 'Try again' }).click();
-    await expect
-      .poll(() => harness.countRequests('GET', /folders\/$/))
-      .toBeGreaterThan(foldersCallsBeforeAlertRetry);
+    await expect.poll(() => harness.countRequests('GET', /folders\/$/)).toBeGreaterThan(foldersCallsBeforeAlertRetry);
     await expect(folderAlert).toBeVisible();
     await expect(table.getByRole('link', { name: 'unfiled-summary', exact: true })).toBeVisible();
 
@@ -288,9 +282,7 @@ test.describe('E2 dashboard file and error journeys', () => {
       Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
       document.dispatchEvent(new Event('visibilitychange'));
     });
-    await expect
-      .poll(() => harness.countRequests('GET', /folders\/$/))
-      .toBeGreaterThan(foldersCallsBeforeFailure);
+    await expect.poll(() => harness.countRequests('GET', /folders\/$/)).toBeGreaterThan(foldersCallsBeforeFailure);
 
     await expect(nav.getByRole('link', { name: /Lectures/ })).toHaveText('Lectures1');
     await expect(nav.getByRole('link', { name: /Research/ })).toHaveText('Research0');
@@ -345,10 +337,7 @@ test.describe('E2 dashboard file and error journeys', () => {
     await assertNoHorizontalOverflow(page);
   });
 
-  test('strict host isolation aborts and records unexpected external host requests', async ({
-    page,
-    harness,
-  }) => {
+  test('strict host isolation aborts and records unexpected external host requests', async ({ page, harness }) => {
     await page.goto('/files');
     await expect(page.getByRole('heading', { level: 1 })).toContainText('All files· 2');
 
@@ -371,7 +360,7 @@ test.describe('E2 dashboard file and error journeys', () => {
           socket.onclose = () => resolve(true);
           socket.onerror = () => {};
           setTimeout(() => resolve(false), 5000);
-        }),
+        })
     );
     expect(closed).toBe(true);
     await expect

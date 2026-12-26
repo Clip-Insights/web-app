@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import useFileSelection from './useFileSelection';
 
-const files = [1, 2, 3, 4].map(id => ({ id }));
+const files = [1, 2, 3, 4].map((id) => ({ id }));
 describe('file selection', () => {
   it('toggles individual files and selects a range from the anchor', () => {
     const { result } = renderHook(() => useFileSelection(files));

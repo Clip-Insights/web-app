@@ -51,24 +51,63 @@ const Dashboard = () => {
         <div className="relative min-w-0 max-sm:max-w-[calc(100%-4rem)] lg:max-w-[calc(100%-17rem)]">
           <h1 className="text-2xl font-semibold tracking-[-.045em] wrap-anywhere sm:text-3xl lg:text-4xl">
             {greetingForNow()}
-            {profile.status === 'loading' ? <span className="ml-2 inline-block align-middle" role="status" aria-label="Loading your name"><Skeleton className="h-7 w-24" /></span> : name ? <>, <Ink>{name.split(' ')[0]}</Ink></> : null}
+            {profile.status === 'loading' ? (
+              <span className="ml-2 inline-block align-middle" role="status" aria-label="Loading your name">
+                <Skeleton className="h-7 w-24" />
+              </span>
+            ) : name ? (
+              <>
+                , <Ink>{name.split(' ')[0]}</Ink>
+              </>
+            ) : null}
           </h1>
           <Plane className="absolute top-0 left-full ml-2 w-14 sm:hidden lg:ml-4 lg:block lg:w-20" />
           <p className="mt-2 text-sm text-muted-foreground">{today}</p>
-          {profile.status === 'error' && <Button variant="link" onClick={profile.retry} className="mt-2 px-0 text-muted-foreground underline">Your profile couldn’t load. Try again</Button>}
+          {profile.status === 'error' && (
+            <Button variant="link" onClick={profile.retry} className="mt-2 px-0 text-muted-foreground underline">
+              Your profile couldn’t load. Try again
+            </Button>
+          )}
         </div>
-        <input ref={uploadInput} type="file" accept=".pdf,application/pdf" className="hidden" onChange={(event) => { upload(event.target.files?.[0]); event.target.value = ''; }} />
-        {!emptyLibrary && <Button className="[@media(pointer:coarse)]:min-h-11" onClick={() => uploadInput.current?.click()} aria-busy={uploading} disabled={uploading || library.status !== 'ready'}>{uploading ? <Spinner aria-hidden="true" /> : <Upload aria-hidden="true" />}{uploading ? 'Uploading…' : 'Upload PDF'}</Button>}
+        <input
+          ref={uploadInput}
+          type="file"
+          accept=".pdf,application/pdf"
+          className="hidden"
+          onChange={(event) => {
+            upload(event.target.files?.[0]);
+            event.target.value = '';
+          }}
+        />
+        {!emptyLibrary && (
+          <Button
+            className="[@media(pointer:coarse)]:min-h-11"
+            onClick={() => uploadInput.current?.click()}
+            aria-busy={uploading}
+            disabled={uploading || library.status !== 'ready'}
+          >
+            {uploading ? <Spinner aria-hidden="true" /> : <Upload aria-hidden="true" />}
+            {uploading ? 'Uploading…' : 'Upload PDF'}
+          </Button>
+        )}
       </div>
 
       {noFiles ? (
         <SetupChecklist uploading={uploading} onUpload={() => uploadInput.current?.click()} />
       ) : (
-        <div className={cn('grid gap-8', library.status !== 'error' && 'lg:grid-cols-[minmax(0,1fr)_240px] xl:grid-cols-[minmax(0,1fr)_260px] xl:gap-10')}>
+        <div
+          className={cn(
+            'grid gap-8',
+            library.status !== 'error' &&
+              'lg:grid-cols-[minmax(0,1fr)_240px] xl:grid-cols-[minmax(0,1fr)_260px] xl:gap-10'
+          )}
+        >
           <div className="min-w-0 space-y-6">
-            {library.status === 'error'
-              ? <ResourceError title="Your files couldn’t load" onRetry={library.retry} />
-              : <RecentlySaved library={library} />}
+            {library.status === 'error' ? (
+              <ResourceError title="Your files couldn’t load" onRetry={library.retry} />
+            ) : (
+              <RecentlySaved library={library} />
+            )}
             <UsageStrip account={account} plans={plans.data} />
           </div>
           {library.status !== 'error' && <StorageByFolder library={library} />}

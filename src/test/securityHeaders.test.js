@@ -9,9 +9,7 @@ const ROOT = process.cwd();
 describe('vercel.json security headers', () => {
   const config = JSON.parse(readFileSync(resolve(ROOT, 'vercel.json'), 'utf8'));
   const globalRule = config.headers.find((entry) => entry.source === '/(.*)');
-  const headersByKey = Object.fromEntries(
-    (globalRule?.headers ?? []).map((h) => [h.key.toLowerCase(), h.value])
-  );
+  const headersByKey = Object.fromEntries((globalRule?.headers ?? []).map((h) => [h.key.toLowerCase(), h.value]));
 
   it('sets clickjacking, MIME sniffing, referrer, permissions, and host-only HSTS headers on all routes', () => {
     expect(globalRule).toBeTruthy();

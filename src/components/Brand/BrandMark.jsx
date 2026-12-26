@@ -3,17 +3,26 @@ import { cn } from '@/lib/utils';
 
 export default function BrandMark({ label, compact = false, className }) {
   return (
-    <span data-slot="brand-mark" className={cn('inline-flex items-center font-bold whitespace-nowrap text-foreground', compact ? 'gap-1.5 text-[17px] sm:gap-2 sm:text-xl' : 'gap-[9px] text-[23px]', 'tracking-[-0.05em]', className)}>
+    <span
+      data-slot="brand-mark"
+      className={cn(
+        'inline-flex items-center font-bold whitespace-nowrap text-foreground',
+        compact ? 'gap-1.5 text-[17px] sm:gap-2 sm:text-xl' : 'gap-[9px] text-[23px]',
+        'tracking-[-0.05em]',
+        className
+      )}
+    >
       <svg aria-hidden="true" viewBox="0 0 28 28" className={cn('shrink-0', compact ? 'size-6 sm:size-7' : 'size-8')}>
         <rect width="28" height="28" rx="12" fill="currentColor" />
-        <g transform="rotate(-45 14 14) scale(0.75)" style={{ fill: 'var(--background)' }}>
+        <g transform="rotate(-45 14 14) scale(0.75)" className="fill-background">
           <rect x="11" y="10" width="20" height="3" rx="1" />
           <rect x="4" y="17" width="20" height="3" rx="1" />
           <rect x="11" y="24" width="20" height="3" rx="1" />
         </g>
       </svg>
       <span aria-hidden="true" className={compact ? 'max-[389px]:hidden' : undefined}>
-        clip<span className="font-semibold">insights</span><span className="text-primary">.</span>
+        clip<span className="font-semibold">insights</span>
+        <span className="text-primary">.</span>
       </span>
       <span className="sr-only">{label}</span>
     </span>

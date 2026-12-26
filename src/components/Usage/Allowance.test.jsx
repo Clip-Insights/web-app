@@ -10,12 +10,19 @@ describe('allowance display', () => {
     const { container } = render(<AllowanceMeter allowance={aiAllowance({ used: 2, limit: 5 })} />);
     const parts = [...segments(container)];
     expect(parts).toHaveLength(5);
-    expect(parts.filter(part => part.className.includes('bg-primary'))).toHaveLength(2);
+    expect(parts.filter((part) => part.className.includes('bg-primary'))).toHaveLength(2);
   });
 
   it('uses a continuous bar for storage and large limits', () => {
-    const { container } = render(<><AllowanceMeter allowance={storageAllowance({ usedMb: 50, totalMb: 100 })} /><AllowanceMeter allowance={aiAllowance({ used: 10, limit: 200 })} /></>);
-    container.querySelectorAll('[data-slot=allowance-meter]').forEach(meter => expect(meter.children).toHaveLength(1));
+    const { container } = render(
+      <>
+        <AllowanceMeter allowance={storageAllowance({ usedMb: 50, totalMb: 100 })} />
+        <AllowanceMeter allowance={aiAllowance({ used: 10, limit: 200 })} />
+      </>
+    );
+    container
+      .querySelectorAll('[data-slot=allowance-meter]')
+      .forEach((meter) => expect(meter.children).toHaveLength(1));
   });
 
   it('names the status in words, and shows nothing while it is fine', () => {

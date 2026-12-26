@@ -26,19 +26,35 @@ export function planDestination(selection) {
 
 export function rememberPlanSelection(selection) {
   if (!selection) return;
-  try { localStorage.setItem(PENDING_PLAN_KEY, JSON.stringify({ ...selection, savedAt: Date.now() })); }
-  catch { return; }
+  try {
+    localStorage.setItem(PENDING_PLAN_KEY, JSON.stringify({ ...selection, savedAt: Date.now() }));
+  } catch {
+    return;
+  }
 }
 
 export function pendingPlanSelection() {
   try {
     const saved = JSON.parse(localStorage.getItem(PENDING_PLAN_KEY));
-    if (!saved || typeof saved.plan !== "string" || !["monthly", "annual"].includes(saved.billing) || !Number.isFinite(saved.savedAt) || Date.now() - saved.savedAt > PENDING_PLAN_TTL || saved.savedAt > Date.now()) return null;
+    if (
+      !saved ||
+      typeof saved.plan !== 'string' ||
+      !['monthly', 'annual'].includes(saved.billing) ||
+      !Number.isFinite(saved.savedAt) ||
+      Date.now() - saved.savedAt > PENDING_PLAN_TTL ||
+      saved.savedAt > Date.now()
+    )
+      return null;
     return readPlanSelection(new URLSearchParams({ plan: saved.plan, billing: saved.billing }).toString());
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }
 
 export function clearPendingPlanSelection() {
-  try { localStorage.removeItem(PENDING_PLAN_KEY); }
-  catch { return; }
+  try {
+    localStorage.removeItem(PENDING_PLAN_KEY);
+  } catch {
+    return;
+  }
 }

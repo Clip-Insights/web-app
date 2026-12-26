@@ -11,14 +11,17 @@ const AUTH_TITLES = {
   '/files/unfiled': 'Not in a folder',
 };
 
-const matches = (pathname, key) => (key === '/' ? pathname === '/' : pathname === key || pathname.startsWith(`${key}/`));
+const matches = (pathname, key) =>
+  key === '/' ? pathname === '/' : pathname === key || pathname.startsWith(`${key}/`);
 
 export function pageTitle(pathname, customTitle) {
   const custom = typeof customTitle === 'string' ? customTitle.trim() : '';
   if (custom) return `${custom} | ${SITE}`;
   const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
   const lookup = (table) => {
-    const key = Object.keys(table).sort((a, b) => b.length - a.length).find(candidate => matches(path, candidate));
+    const key = Object.keys(table)
+      .sort((a, b) => b.length - a.length)
+      .find((candidate) => matches(path, candidate));
     return key && (typeof table[key] === 'string' ? table[key] : table[key].title);
   };
   const name = lookup(AUTH_TITLES) || lookup(routeMeta) || 'Page not found';

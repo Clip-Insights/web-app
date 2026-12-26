@@ -10,14 +10,20 @@ function system(dark) {
     removeEventListener: (_, listener) => listeners.delete(listener),
   };
   vi.stubGlobal('matchMedia', () => media);
-  return (value) => { media.matches = value; listeners.forEach((listener) => listener()); };
+  return (value) => {
+    media.matches = value;
+    listeners.forEach((listener) => listener());
+  };
 }
 const clear = () => {
   document.cookie = 'ci-theme=; path=/; max-age=0';
   localStorage.removeItem('ci-theme');
   document.documentElement.classList.remove('dark');
 };
-afterEach(() => { clear(); vi.unstubAllGlobals(); });
+afterEach(() => {
+  clear();
+  vi.unstubAllGlobals();
+});
 const dark = () => document.documentElement.classList.contains('dark');
 
 describe('theme preference', () => {
@@ -52,7 +58,9 @@ describe('theme preference', () => {
 
   it('applies the session theme when browser storage is blocked', () => {
     system(false);
-    const blocked = () => { throw new DOMException('Storage blocked', 'SecurityError'); };
+    const blocked = () => {
+      throw new DOMException('Storage blocked', 'SecurityError');
+    };
     const cookie = vi.spyOn(document, 'cookie', 'get').mockImplementation(blocked);
     vi.stubGlobal('localStorage', { getItem: blocked, setItem: blocked });
     try {

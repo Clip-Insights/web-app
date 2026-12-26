@@ -5,14 +5,26 @@ import GoogleAuthButton from './GoogleAuthButton';
 
 let provider = null;
 vi.mock('@react-oauth/google', () => {
-  function Login() { return <button type="button">Continue with Google</button>; }
-  function Provider({ children, ...props }) { provider = props; return children; }
+  function Login() {
+    return <button type="button">Continue with Google</button>;
+  }
+  function Provider({ children, ...props }) {
+    provider = props;
+    return children;
+  }
   Provider.propTypes = { children: PropTypes.node };
   return { GoogleLogin: Login, GoogleOAuthProvider: Provider };
 });
 
-const show = () => render(<GoogleAuthButton text="continue_with" divider="or sign in with email" onSuccess={vi.fn()} onError={vi.fn()} />);
-afterEach(() => { vi.unstubAllEnvs(); vi.stubEnv('VITE_GOOGLE_CLIENT_ID', 'test-client-id'); provider = null; });
+const show = () =>
+  render(
+    <GoogleAuthButton text="continue_with" divider="or sign in with email" onSuccess={vi.fn()} onError={vi.fn()} />
+  );
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.stubEnv('VITE_GOOGLE_CLIENT_ID', 'test-client-id');
+  provider = null;
+});
 
 describe('Google sign-in button', () => {
   it('renders neither the box nor the divider without a client id', () => {

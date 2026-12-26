@@ -7,14 +7,31 @@ import PreviewPane from './PreviewPane';
 vi.mock('pdfjs-dist', () => ({ GlobalWorkerOptions: {}, getDocument: vi.fn() }));
 
 const file = { id: 1, name: 'Lecture.pdf', path: 'https://files.test/lecture.pdf' };
-const show = (props) => render(<PreviewPane file={file} onClose={vi.fn()} onDownload={vi.fn()} onRename={vi.fn()} onMove={vi.fn()} onDelete={vi.fn()} {...props} />);
+const show = (props) =>
+  render(
+    <PreviewPane
+      file={file}
+      onClose={vi.fn()}
+      onDownload={vi.fn()}
+      onRename={vi.fn()}
+      onMove={vi.fn()}
+      onDelete={vi.fn()}
+      {...props}
+    />
+  );
 const button = (name) => screen.getByRole('button', { name });
 
 afterEach(() => vi.unstubAllGlobals());
 
 it('shows the page count, navigates with buttons and keys, and accepts a typed page', async () => {
   const user = userEvent.setup();
-  vi.stubGlobal('IntersectionObserver', class { observe() {} disconnect() {} });
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    }
+  );
   getDocument.mockReturnValue({
     promise: Promise.resolve({
       numPages: 3,
@@ -55,31 +72,40 @@ it('shows the basic viewer and preserves file actions when PDF.js cannot load th
   expect(button('Download')).toBeTruthy();
 });
 
-it.each([401, 403, 404, 410])('keeps the reader error and mobile actions for HTTP %i and reloads on retry', async status => {
-  const user = userEvent.setup();
-  const unauthorized = () => ({
-    promise: Promise.reject(Object.assign(new Error('PDF unavailable'), { status })),
-    destroy: vi.fn().mockResolvedValue(),
-  });
-  getDocument.mockReset().mockImplementation(unauthorized);
-  const refresh = vi.fn().mockResolvedValue();
-  const download = vi.fn();
-  show({ mobile: true, onRefreshFile: refresh, onDownload: download });
-  const message = /This file couldn’t be opened. It may have been removed, or the link has expired./;
-  expect(await screen.findByText(message)).toBeTruthy();
-  expect(screen.queryByTitle('Preview of Lecture.pdf')).toBeNull();
-  await user.click(button('More'));
-  await user.click(screen.getByRole('menuitem', { name: 'Download' }));
-  expect(download).toHaveBeenCalledOnce();
-  await user.click(button('Try again'));
-  expect(await screen.findByText(message)).toBeTruthy();
-  expect(refresh).toHaveBeenCalledOnce();
-  expect(getDocument).toHaveBeenCalledTimes(2);
-});
+it.each([401, 403, 404, 410])(
+  'keeps the reader error and mobile actions for HTTP %i and reloads on retry',
+  async (status) => {
+    const user = userEvent.setup();
+    const unauthorized = () => ({
+      promise: Promise.reject(Object.assign(new Error('PDF unavailable'), { status })),
+      destroy: vi.fn().mockResolvedValue(),
+    });
+    getDocument.mockReset().mockImplementation(unauthorized);
+    const refresh = vi.fn().mockResolvedValue();
+    const download = vi.fn();
+    show({ mobile: true, onRefreshFile: refresh, onDownload: download });
+    const message = /This file couldn’t be opened. It may have been removed, or the link has expired./;
+    expect(await screen.findByText(message)).toBeTruthy();
+    expect(screen.queryByTitle('Preview of Lecture.pdf')).toBeNull();
+    await user.click(button('More'));
+    await user.click(screen.getByRole('menuitem', { name: 'Download' }));
+    expect(download).toHaveBeenCalledOnce();
+    await user.click(button('Try again'));
+    expect(await screen.findByText(message)).toBeTruthy();
+    expect(refresh).toHaveBeenCalledOnce();
+    expect(getDocument).toHaveBeenCalledTimes(2);
+  }
+);
 
 it('runs mobile More actions and remembers the original colours choice', async () => {
   const user = userEvent.setup();
-  vi.stubGlobal('IntersectionObserver', class { observe() {} disconnect() {} });
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    }
+  );
   getDocument.mockReturnValue({
     promise: Promise.resolve({
       numPages: 2,
@@ -94,7 +120,14 @@ it('runs mobile More actions and remembers the original colours choice', async (
     Pin: vi.fn(),
     Delete: vi.fn(),
   };
-  show({ mobile: true, onDownload: actions.Download, onRename: actions.Rename, onMove: actions['Move to folder'], onTogglePin: actions.Pin, onDelete: actions.Delete });
+  show({
+    mobile: true,
+    onDownload: actions.Download,
+    onRename: actions.Rename,
+    onMove: actions['Move to folder'],
+    onTogglePin: actions.Pin,
+    onDelete: actions.Delete,
+  });
   await screen.findByText('/ 2');
   for (const [name, action] of Object.entries(actions)) {
     await user.click(button('More'));

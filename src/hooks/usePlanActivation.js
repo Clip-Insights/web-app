@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { fetchMyPlan } from '../services/planService';
 import { readPendingActivation, storePendingActivation } from '../lib/pendingActivation';
 
+const MAX_ACTIVATION_ATTEMPTS = 10;
+const POLL_INTERVAL_MS = 2_000;
+
 export default function usePlanActivation(authRequest, isAuthenticated, onConfirmed) {
   const [pending, setPending] = useState(readPendingActivation);
   const [status, setStatus] = useState('idle');
@@ -30,19 +33,32 @@ export default function usePlanActivation(authRequest, isAuthenticated, onConfir
           await confirmed.current();
           return;
         }
-      } catch { connected = false; }
+      } catch {
+        connected = false;
+      }
       if (!active) return;
       attempts += 1;
-      if (attempts >= 10) { setStatus(connected ? 'delayed' : 'error'); return; }
-      timer = setTimeout(check, 2000);
+      if (attempts >= MAX_ACTIVATION_ATTEMPTS) {
+        setStatus(connected ? 'delayed' : 'error');
+        return;
+      }
+      timer = setTimeout(check, POLL_INTERVAL_MS);
     };
     check();
-    return () => { active = false; clearTimeout(timer); };
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
   }, [pending, authRequest, isAuthenticated]);
-  const begin = slug => {
+  const begin = (slug) => {
     const value = { slug, createdAt: Date.now() };
     storePendingActivation(value);
     setPending(value);
   };
-  return { status, pending: Boolean(pending) && isAuthenticated, begin, retry: () => setPending(value => value ? { ...value } : value) };
+  return {
+    status,
+    pending: Boolean(pending) && isAuthenticated,
+    begin,
+    retry: () => setPending((value) => (value ? { ...value } : value)),
+  };
 }

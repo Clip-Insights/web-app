@@ -28,9 +28,10 @@ export function aiAllowance(row) {
   if (!row) return null;
   const used = Math.max(0, Number(row.used) || 0);
   const limit = Math.max(0, Number(row.limit) || 0);
-  const left = typeof row.remaining === 'number' && Number.isFinite(row.remaining)
-    ? Math.max(0, row.remaining)
-    : Math.max(0, limit - used);
+  const left =
+    typeof row.remaining === 'number' && Number.isFinite(row.remaining)
+      ? Math.max(0, row.remaining)
+      : Math.max(0, limit - used);
   const allowance = { used, limit, left, resetsAt: row.resets_at ?? null };
   return { ...allowance, status: allowanceStatus(allowance) };
 }
@@ -89,7 +90,9 @@ export const planPrice = (plan) => Number(plan?.monthly_price_usd) || 0;
  */
 export function nextPlanUp(plans, slug) {
   if (!Array.isArray(plans) || !slug) return null;
-  const current = plans.find(plan => plan.slug === slug);
+  const current = plans.find((plan) => plan.slug === slug);
   if (!current) return null;
-  return [...plans].sort((a, b) => planPrice(a) - planPrice(b)).find(plan => planPrice(plan) > planPrice(current)) ?? null;
+  return (
+    [...plans].sort((a, b) => planPrice(a) - planPrice(b)).find((plan) => planPrice(plan) > planPrice(current)) ?? null
+  );
 }

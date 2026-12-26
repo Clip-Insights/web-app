@@ -35,7 +35,11 @@ export async function createFolderRequest(authRequest, name) {
  * @returns {Promise<string>}
  */
 export async function renameFolderRequest(authRequest, folderId, name) {
-  const response = await authRequest({ method: 'patch', url: FOLDERS_URL(), data: { folder_id: folderId, new_name: name } });
+  const response = await authRequest({
+    method: 'patch',
+    url: FOLDERS_URL(),
+    data: { folder_id: folderId, new_name: name },
+  });
   return response?.data?.new_folder_name || name;
 }
 

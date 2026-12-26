@@ -97,9 +97,7 @@ export function parseRefreshedToken(value) {
   if (value.refresh !== undefined && !isNonEmptyString(value.refresh)) {
     throw new Error('The session could not be refreshed. Please try again.');
   }
-  return value.refresh !== undefined
-    ? { access: value.access, refresh: value.refresh }
-    : { access: value.access };
+  return value.refresh !== undefined ? { access: value.access, refresh: value.refresh } : { access: value.access };
 }
 
 /**
@@ -126,7 +124,9 @@ export function parseStorageInfo(value) {
  * @returns {value is { id: string | number, name: string }}
  */
 function isLibraryRecord(value) {
-  return isRecord(value) && (isNonEmptyString(value.id) || typeof value.id === 'number') && typeof value.name === 'string';
+  return (
+    isRecord(value) && (isNonEmptyString(value.id) || typeof value.id === 'number') && typeof value.name === 'string'
+  );
 }
 
 /**
@@ -223,7 +223,8 @@ export function parseAuthErrorPayload(value) {
 export function parseUserProfile(value) {
   if (
     !isRecord(value) ||
-    typeof value.id !== 'string' || !UUID_RE.test(value.id) ||
+    typeof value.id !== 'string' ||
+    !UUID_RE.test(value.id) ||
     !isNonEmptyString(value.email) ||
     typeof value.name !== 'string'
   ) {
@@ -341,15 +342,16 @@ export function parseSubscriptionResponse(value) {
     throw new Error('Invalid subscription response');
   }
   const { subscription } = value;
-  if (subscription !== null && (
-    !isRecord(subscription) ||
-    typeof subscription.plan_slug !== 'string' ||
-    !SLUG_RE.test(subscription.plan_slug) ||
-    !isNonEmptyString(subscription.status) ||
-    (subscription.billing_cycle !== 'monthly' && subscription.billing_cycle !== 'annual') ||
-    (subscription.current_period_end !== null && !isUtcIsoTimestamp(subscription.current_period_end)) ||
-    typeof subscription.cancel_at_period_end !== 'boolean'
-  )) {
+  if (
+    subscription !== null &&
+    (!isRecord(subscription) ||
+      typeof subscription.plan_slug !== 'string' ||
+      !SLUG_RE.test(subscription.plan_slug) ||
+      !isNonEmptyString(subscription.status) ||
+      (subscription.billing_cycle !== 'monthly' && subscription.billing_cycle !== 'annual') ||
+      (subscription.current_period_end !== null && !isUtcIsoTimestamp(subscription.current_period_end)) ||
+      typeof subscription.cancel_at_period_end !== 'boolean')
+  ) {
     throw new Error('Invalid subscription response');
   }
   return /** @type {SubscriptionResponse} */ (value);
@@ -362,8 +364,10 @@ export function parseSubscriptionResponse(value) {
 export function parseCheckoutConfig(value) {
   if (
     !isRecord(value) ||
-    typeof value.checkout_id !== 'string' || !UUID_RE.test(value.checkout_id) ||
-    typeof value.user_id !== 'string' || !UUID_RE.test(value.user_id) ||
+    typeof value.checkout_id !== 'string' ||
+    !UUID_RE.test(value.checkout_id) ||
+    typeof value.user_id !== 'string' ||
+    !UUID_RE.test(value.user_id) ||
     !isNonEmptyString(value.environment) ||
     typeof value.client_token !== 'string' ||
     !isNonEmptyString(value.price_id) ||

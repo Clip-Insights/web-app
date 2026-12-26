@@ -10,8 +10,15 @@ export function StatusTag({ status, className }) {
   const out = status === 'out';
   const Icon = out ? AlertTriangle : Clock;
   return (
-    <span className={cn('inline-flex items-center gap-1 rounded-full px-1.5 py-px text-[11px] font-medium leading-4', out ? 'bg-destructive/10 text-destructive' : 'bg-warning/10 text-warning', className)}>
-      <Icon className="size-3" aria-hidden="true" />{out ? 'Used up' : 'Running low'}
+    <span
+      className={cn(
+        'inline-flex items-center gap-1 rounded-full px-1.5 py-px text-[11px] font-medium leading-4',
+        out ? 'bg-destructive/10 text-destructive' : 'bg-warning/10 text-warning',
+        className
+      )}
+    >
+      <Icon className="size-3" aria-hidden="true" />
+      {out ? 'Used up' : 'Running low'}
     </span>
   );
 }
@@ -22,14 +29,24 @@ export function AllowanceMeter({ allowance, className }) {
     return (
       <span aria-hidden="true" data-slot="allowance-meter" className={cn('segments flex h-2 gap-[2px]', className)}>
         {Array.from({ length: allowance.limit }, (_, index) => (
-          <span key={index} className={cn('flex-1 first:rounded-l-full last:rounded-r-full', index < allowance.used ? fill : 'bg-muted')} />
+          <span
+            key={index}
+            className={cn(
+              'flex-1 first:rounded-l-full last:rounded-r-full',
+              index < allowance.used ? fill : 'bg-muted'
+            )}
+          />
         ))}
       </span>
     );
   }
   const fraction = allowance.limit > 0 ? Math.min(1, allowance.used / allowance.limit) : 1;
   return (
-    <span aria-hidden="true" data-slot="allowance-meter" className={cn('block h-2 overflow-hidden rounded-full bg-muted', className)}>
+    <span
+      aria-hidden="true"
+      data-slot="allowance-meter"
+      className={cn('block h-2 overflow-hidden rounded-full bg-muted', className)}
+    >
       <span className={cn('measure block h-full rounded-full', fill)} style={{ width: `${fraction * 100}%` }} />
     </span>
   );

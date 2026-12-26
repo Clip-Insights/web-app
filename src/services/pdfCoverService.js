@@ -3,6 +3,7 @@ import { loadPdfEngine } from './pdfService';
 const MAX_ACTIVE = 6;
 const MAX_CACHED = 48;
 const COVER_SIZE = 240;
+const COVER_QUALITY = 0.82;
 const covers = new Map();
 const queue = [];
 let active = 0;
@@ -32,7 +33,7 @@ async function renderCover(url, signal) {
     paint = page.render({ canvas, viewport });
     await paint.promise;
     signal.throwIfAborted();
-    const cover = canvas.toDataURL('image/webp', 0.82);
+    const cover = canvas.toDataURL('image/webp', COVER_QUALITY);
     if (cover === 'data:,') throw new Error('Empty PDF cover');
     return cover;
   } finally {
@@ -56,7 +57,7 @@ export function requestPdfCover(key, url, signal) {
     queue.push(async () => {
       try {
         signal.throwIfAborted();
-        const cover = covers.get(key) ?? await renderCover(url, signal);
+        const cover = covers.get(key) ?? (await renderCover(url, signal));
         covers.delete(key);
         covers.set(key, cover);
         if (covers.size > MAX_CACHED) covers.delete(covers.keys().next().value);

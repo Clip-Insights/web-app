@@ -7,20 +7,44 @@ import Signup from './Signup';
 import { fetchPlans } from '../../services/planService';
 import { signUp, signUpWithGoogle } from '../../services/authService';
 
-vi.mock('../../services/planService', async importOriginal => ({ ...await importOriginal(), fetchPlans: vi.fn() }));
+vi.mock('../../services/planService', async (importOriginal) => ({ ...(await importOriginal()), fetchPlans: vi.fn() }));
 vi.mock('../../context/useAuth', () => ({ useAuth: () => ({ isAuthenticated: false, login: vi.fn() }) }));
 vi.mock('../../services/authService', () => ({ signUp: vi.fn(), signUpWithGoogle: vi.fn() }));
 vi.mock('../../components/Auth/AuthLayout', () => ({ default: ({ children }) => <div>{children}</div> }));
 vi.mock('@react-oauth/google', () => {
-  function GoogleButton({ text, onSuccess, onError }) { return <><button type="button" onClick={() => onSuccess({ credential: 'google-token' })}>Google: {text}</button><button type="button" onClick={onError}>Google widget fails</button></>; }
+  function GoogleButton({ text, onSuccess, onError }) {
+    return (
+      <>
+        <button type="button" onClick={() => onSuccess({ credential: 'google-token' })}>
+          Google: {text}
+        </button>
+        <button type="button" onClick={onError}>
+          Google widget fails
+        </button>
+      </>
+    );
+  }
   GoogleButton.propTypes = { text: PropTypes.string, onSuccess: PropTypes.func, onError: PropTypes.func };
   return { GoogleLogin: GoogleButton, GoogleOAuthProvider: ({ children }) => children };
 });
 
 const rejection = (message, status, fieldErrors = {}) => Object.assign(new Error(message), { status, fieldErrors });
-const show = (entry = '/signup') => render(<MemoryRouter initialEntries={[entry]}><Routes><Route path="/signup" element={<Signup />} /><Route path="/signup-success" element={<h1>Check your inbox.</h1>} /></Routes></MemoryRouter>);
+const show = (entry = '/signup') =>
+  render(
+    <MemoryRouter initialEntries={[entry]}>
+      <Routes>
+        <Route path="/signup" element={<Signup />} />
+        <Route path="/signup-success" element={<h1>Check your inbox.</h1>} />
+      </Routes>
+    </MemoryRouter>
+  );
 
-beforeEach(() => { vi.resetAllMocks(); fetchPlans.mockReturnValue(new Promise(() => {})); signUp.mockResolvedValue({ msg: 'ok' }); vi.spyOn(console, 'error').mockImplementation(() => {}); });
+beforeEach(() => {
+  vi.resetAllMocks();
+  fetchPlans.mockReturnValue(new Promise(() => {}));
+  signUp.mockResolvedValue({ msg: 'ok' });
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+});
 afterEach(() => vi.restoreAllMocks());
 
 describe('sign-up form', () => {
@@ -41,7 +65,11 @@ describe('sign-up form', () => {
   it('tailors the heading, plan copy and submit button for a valid paid plan and falls back for unknown slugs', () => {
     const { unmount } = show('/signup?plan=pro&billing=annual');
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Create your account for Pro.');
-    expect(screen.getByText(/You’ll pick up Pro with annual billing right after this step and see the total before you pay\. Nothing is charged until you confirm\./)).toBeTruthy();
+    expect(
+      screen.getByText(
+        /You’ll pick up Pro with annual billing right after this step and see the total before you pay\. Nothing is charged until you confirm\./
+      )
+    ).toBeTruthy();
     expect(screen.queryByText(/will be kept while/)).toBeNull();
     expect(screen.queryByText(/The Free plan includes/)).toBeNull();
     expect(screen.getByRole('button', { name: 'Create account and continue' })).toBeTruthy();
@@ -61,12 +89,18 @@ describe('sign-up form', () => {
     ]);
     show();
     expect(await screen.findByText(/2 GB of storage and 8 AI summaries per 24 hours/)).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'See plans' }).getAttribute('href')).toBe('https://clipinsights.org/pricing');
+    expect(screen.getByRole('link', { name: 'See plans' }).getAttribute('href')).toBe(
+      'https://clipinsights.org/pricing'
+    );
   });
 
   it('keeps sign-up available and shows the same fallback when loading the catalog fails', async () => {
     let rejectPlans;
-    fetchPlans.mockReturnValue(new Promise((_resolve, reject) => { rejectPlans = reject; }));
+    fetchPlans.mockReturnValue(
+      new Promise((_resolve, reject) => {
+        rejectPlans = reject;
+      })
+    );
     show();
     expect(screen.getByText(/Generous free allowances/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Create free account' }).disabled).toBe(false);
@@ -74,14 +108,24 @@ describe('sign-up form', () => {
     const user = userEvent.setup();
     await user.type(screen.getByLabelText('Email address'), 'learner@example.test');
     expect(screen.getByText(/Generous free allowances/)).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'See plans' }).getAttribute('href')).toBe('https://clipinsights.org/pricing');
+    expect(screen.getByRole('link', { name: 'See plans' }).getAttribute('href')).toBe(
+      'https://clipinsights.org/pricing'
+    );
     expect(screen.getByRole('button', { name: 'Create free account' }).disabled).toBe(false);
   });
 
   it('puts Google first, then the divider, then the fields in tab order', () => {
     show();
     const google = screen.getByRole('button', { name: 'Google: signup_with' });
-    const order = [google, screen.getByText('or sign up with email'), screen.getByLabelText('Email address'), screen.getByLabelText('Password'), screen.getByRole('button', { name: 'Show password' }), screen.getByLabelText('Name (optional)'), screen.getByRole('button', { name: 'Create free account' })];
+    const order = [
+      google,
+      screen.getByText('or sign up with email'),
+      screen.getByLabelText('Email address'),
+      screen.getByLabelText('Password'),
+      screen.getByRole('button', { name: 'Show password' }),
+      screen.getByLabelText('Name (optional)'),
+      screen.getByRole('button', { name: 'Create free account' }),
+    ];
     order.slice(1).forEach((element, index) => {
       expect(order[index].compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
@@ -115,7 +159,9 @@ describe('sign-up form', () => {
     await user.type(screen.getByLabelText('Password'), 'short');
     await user.click(screen.getByRole('button', { name: 'Create free account' }));
     const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toBe('Use at least 8 characters, including a letter and a number. Avoid common passwords or your email/name.');
+    expect(alert.textContent).toBe(
+      'Use at least 8 characters, including a letter and a number. Avoid common passwords or your email/name.'
+    );
     const password = screen.getByLabelText('Password');
     expect(password.getAttribute('aria-invalid')).toBe('true');
     expect(password.getAttribute('aria-describedby')).toContain(alert.id);
@@ -172,7 +218,9 @@ describe('sign-up form', () => {
     const user = userEvent.setup();
     show();
     await fill(user);
-    expect((await screen.findByRole('alert')).textContent).toBe('We couldn’t reach Clip Insights. Check your connection and try again.');
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'We couldn’t reach Clip Insights. Check your connection and try again.'
+    );
   });
 
   it('shows a failed Google sign-up in a notice', async () => {

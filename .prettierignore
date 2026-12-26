@@ -1,0 +1,16 @@
+package-lock.json
+dist
+dist-e2e
+dist-ssr
+test-results
+playwright-report
+.qa
+venv
+contracts
+public
+index.html
+.github/workflows
+*.md
+scripts/factory/governance.json
+release-evidence.json
+live-check.json

@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { annualSaveLabel } from './pricing';
 
-const plans = [{ slug: 'free', monthly_price_usd: 0 }, { slug: 'pro', monthly_price_usd: 5 }, { slug: 'premium', monthly_price_usd: 12 }];
+const plans = [
+  { slug: 'free', monthly_price_usd: 0 },
+  { slug: 'pro', monthly_price_usd: 5 },
+  { slug: 'premium', monthly_price_usd: 12 },
+];
 
 describe('annual savings badge', () => {
   it('takes the best saving across purchasable plans, rounded down', () => {
@@ -19,7 +23,9 @@ describe('annual savings badge', () => {
       premium: { annual_price_usd: 120, paddle_price_id_annual: 'pri_b' },
     };
     expect(annualSaveLabel(plans, catalog)).toBe('Save 16%');
-    expect(annualSaveLabel(plans, { ...catalog, premium: { ...catalog.premium, annual_price_usd: 144 } })).toBe('Save up to 16%');
+    expect(annualSaveLabel(plans, { ...catalog, premium: { ...catalog.premium, annual_price_usd: 144 } })).toBe(
+      'Save up to 16%'
+    );
   });
 
   it('ignores plans that cannot be bought yearly', () => {
