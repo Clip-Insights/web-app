@@ -6,7 +6,7 @@ export default function useCommandPaletteHotkey(setOpen, enabled = true) {
     const onKeyDown = (event) => {
       if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'k') {
         event.preventDefault();
-        setOpen(open => !open);
+        setOpen((open) => !open);
       }
     };
     window.addEventListener('keydown', onKeyDown);

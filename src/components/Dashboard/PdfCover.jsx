@@ -35,16 +35,33 @@ export default function PdfCover({ accountId, file, children, className }) {
   }, [accountId, key, url]);
 
   return (
-    <span ref={frame} aria-hidden="true" className={cn('relative flex shrink-0 items-center justify-center overflow-hidden rounded-md ring-1 ring-foreground/10', className)}>
-      {cover?.key === key
-        ? <img src={cover.src} alt="" onError={() => setCover(null)} className="absolute inset-0 size-full object-cover object-top dark:brightness-[.85]" />
-        : children}
+    <span
+      ref={frame}
+      aria-hidden="true"
+      className={cn(
+        'relative flex shrink-0 items-center justify-center overflow-hidden rounded-md ring-1 ring-foreground/10',
+        className
+      )}
+    >
+      {cover?.key === key ? (
+        <img
+          src={cover.src}
+          alt=""
+          onError={() => setCover(null)}
+          className="absolute inset-0 size-full object-cover object-top dark:brightness-[.85]"
+        />
+      ) : (
+        children
+      )}
     </span>
   );
 }
 PdfCover.propTypes = {
   accountId: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
-  file: PropTypes.shape({ id: PropTypes.oneOfType([PropTypes.string, PropTypes.number]).isRequired, path: PropTypes.string }).isRequired,
+  file: PropTypes.shape({
+    id: PropTypes.oneOfType([PropTypes.string, PropTypes.number]).isRequired,
+    path: PropTypes.string,
+  }).isRequired,
   children: PropTypes.node.isRequired,
   className: PropTypes.string,
 };

@@ -1,16 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { signIn, signInWithGoogle, signUp } from './authService';
 
-const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+const json = (body, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 const sent = () => JSON.parse(fetch.mock.calls[0][1].body);
 
-beforeEach(() => { vi.stubGlobal('fetch', vi.fn()); });
+beforeEach(() => {
+  vi.stubGlobal('fetch', vi.fn());
+});
 afterEach(() => vi.unstubAllGlobals());
 
 describe('auth service', () => {
   it('posts the sign-in credentials and returns the parsed reply', async () => {
     fetch.mockResolvedValue(json({ token: { access: 'a', refresh: 'r' } }));
-    await expect(signIn('learner@example.test', 'examplepass1')).resolves.toEqual({ token: { access: 'a', refresh: 'r' } });
+    await expect(signIn('learner@example.test', 'examplepass1')).resolves.toEqual({
+      token: { access: 'a', refresh: 'r' },
+    });
     expect(fetch.mock.calls[0][0]).toMatch(/account\/login\/$/);
     expect(fetch.mock.calls[0][1].method).toBe('POST');
     expect(sent()).toEqual({ email: 'learner@example.test', password: 'examplepass1' });
@@ -33,7 +38,11 @@ describe('auth service', () => {
   });
 
   it.each([
-    ['non_field_errors', { errors: { non_field_errors: ['Email or password is not valid'] } }, 'Email or password is not valid'],
+    [
+      'non_field_errors',
+      { errors: { non_field_errors: ['Email or password is not valid'] } },
+      'Email or password is not valid',
+    ],
     ['message', { message: 'Verify your email first.' }, 'Verify your email first.'],
     ['error', { error: 'Invalid Google token' }, 'Invalid Google token'],
     ['msg', { msg: 'Nope' }, 'Nope'],
@@ -45,13 +54,16 @@ describe('auth service', () => {
 
   it('exposes the per-field errors from the server', async () => {
     fetch.mockResolvedValue(json({ errors: { email: ['already exists'] } }, 400));
-    await expect(signUp('a@b.test', 'examplepass1')).rejects.toMatchObject({ status: 400, fieldErrors: { email: ['already exists'] } });
+    await expect(signUp('a@b.test', 'examplepass1')).rejects.toMatchObject({
+      status: 400,
+      fieldErrors: { email: ['already exists'] },
+    });
   });
 
   it('rejects without a status when the reply is not JSON or the network fails', async () => {
     fetch.mockResolvedValue(new Response('<html></html>', { status: 502, headers: { 'content-type': 'text/html' } }));
-    await expect(signIn('a@b.test', 'x')).rejects.toSatisfy(error => error.status === undefined);
+    await expect(signIn('a@b.test', 'x')).rejects.toSatisfy((error) => error.status === undefined);
     fetch.mockRejectedValue(new TypeError('Failed to fetch'));
-    await expect(signIn('a@b.test', 'x')).rejects.toSatisfy(error => error.status === undefined);
+    await expect(signIn('a@b.test', 'x')).rejects.toSatisfy((error) => error.status === undefined);
   });
 });

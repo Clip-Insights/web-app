@@ -3,10 +3,18 @@ import { RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 export default function ResourceError({ title, onRetry }) {
-  return <section role="alert" className="flex h-full flex-col justify-center rounded-xl bg-card p-6 ring-1 ring-foreground/10">
-    <h2 className="text-sm font-semibold">{title}</h2>
-    <p className="mt-2 text-sm leading-6 text-muted-foreground">Check your connection and try again.</p>
-    <Button variant="outline" onClick={onRetry} className="mt-4 w-fit"><RotateCcw aria-hidden="true" />Try again</Button>
-  </section>;
+  return (
+    <section
+      role="alert"
+      className="flex h-full flex-col justify-center rounded-xl bg-card p-6 ring-1 ring-foreground/10"
+    >
+      <h2 className="text-sm font-semibold">{title}</h2>
+      <p className="mt-2 text-sm leading-6 text-muted-foreground">Check your connection and try again.</p>
+      <Button variant="outline" onClick={onRetry} className="mt-4 w-fit">
+        <RotateCcw aria-hidden="true" />
+        Try again
+      </Button>
+    </section>
+  );
 }
 ResourceError.propTypes = { title: PropTypes.string.isRequired, onRetry: PropTypes.func.isRequired };

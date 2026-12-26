@@ -1,18 +1,18 @@
-import { useState, useEffect, useCallback, useRef } from "react";
-import SessionLoading from "../components/Loading/SessionLoading";
-import PropTypes from "prop-types";
-import { apiRequest, logoutSession, refreshSession } from "../services/apiService";
-import { handleError, handleSuccess } from "../services/Utils";
-import { storePendingActivation } from "../lib/pendingActivation";
-import { withRefreshLock } from "./authLock";
-import { AuthContext } from "./useAuth";
+import { useState, useEffect, useCallback, useRef } from 'react';
+import SessionLoading from '../components/Loading/SessionLoading';
+import PropTypes from 'prop-types';
+import { apiRequest, logoutSession, refreshSession } from '../services/apiService';
+import { handleError, handleSuccess } from '../services/Utils';
+import { storePendingActivation } from '../lib/pendingActivation';
+import { withRefreshLock } from './authLock';
+import { AuthContext } from './useAuth';
 
 const EXPIRY_BUFFER_MS = 30_000;
 
 function tokenPayload(token) {
   if (!token) return null;
   try {
-    return JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+    return JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
   } catch {
     return null;
   }
@@ -20,7 +20,7 @@ function tokenPayload(token) {
 
 function tokenUserId(token) {
   const id = tokenPayload(token)?.user_id;
-  return typeof id === "number" || (typeof id === "string" && id !== "") ? String(id) : null;
+  return typeof id === 'number' || (typeof id === 'string' && id !== '') ? String(id) : null;
 }
 
 function isAccountMismatch(expectedUserId, candidateToken) {
@@ -36,10 +36,10 @@ function isTokenExpired(token) {
   return !Number.isFinite(expires) || Date.now() >= expires * 1000 - EXPIRY_BUFFER_MS;
 }
 
-const REFRESH_KEY = "refresh";
-const LEGACY_ACCESS_KEY = "access";
-const LEGACY_PREFIX = "U2FsdGVkX1";
-const isLegacy = (value) => typeof value === "string" && value.startsWith(LEGACY_PREFIX);
+const REFRESH_KEY = 'refresh';
+const LEGACY_ACCESS_KEY = 'access';
+const LEGACY_PREFIX = 'U2FsdGVkX1';
+const isLegacy = (value) => typeof value === 'string' && value.startsWith(LEGACY_PREFIX);
 
 async function loadStoredTokens() {
   let refresh = localStorage.getItem(REFRESH_KEY);
@@ -47,7 +47,7 @@ async function loadStoredTokens() {
   if (isLegacy(refresh) || isLegacy(access)) {
     let decryptLegacyToken;
     try {
-      ({ decryptLegacyToken } = await import("../services/legacyTokens"));
+      ({ decryptLegacyToken } = await import('../services/legacyTokens'));
     } catch {
       return { refresh: null, access: null };
     }
@@ -142,16 +142,16 @@ export function AuthProvider({ children }) {
     }
 
     if (!refreshToRevoke) {
-      handleSuccess("Logged out successfully!");
+      handleSuccess('Logged out successfully!');
       return;
     }
 
     try {
       await logoutSession(refreshToRevoke, accessToken);
-      handleSuccess("Logged out successfully!");
+      handleSuccess('Logged out successfully!');
     } catch (error) {
-      console.error("Logout error:", error.message);
-      handleError("You have been logged out locally.");
+      console.error('Logout error:', error.message);
+      handleError('You have been logged out locally.');
     }
   }, [clearLocalSession, clearSession]);
 
@@ -170,8 +170,8 @@ export function AuthProvider({ children }) {
         sessionRefreshRef.current = currentStored;
       }
     };
-    window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
   }, [clearLocalSession]);
 
   const refreshTokens = useCallback(() => {
@@ -179,19 +179,14 @@ export function AuthProvider({ children }) {
     const expectedUserId = sessionUserIdRef.current;
 
     const currentInFlight = refreshInFlight.current;
-    if (
-      currentInFlight &&
-      currentInFlight.generation === generation &&
-      currentInFlight.userId === expectedUserId
-    ) {
+    if (currentInFlight && currentInFlight.generation === generation && currentInFlight.userId === expectedUserId) {
       return currentInFlight.promise;
     }
 
     const attemptRefresh = async (tokenToUse, allowCrossTabRetry) => {
       try {
         const { access, refresh: rotatedRefresh } = await refreshSession(tokenToUse);
-        const nextRefresh =
-          typeof rotatedRefresh === "string" && rotatedRefresh.trim() ? rotatedRefresh : null;
+        const nextRefresh = typeof rotatedRefresh === 'string' && rotatedRefresh.trim() ? rotatedRefresh : null;
 
         if (generation !== sessionGeneration.current) return null;
 
@@ -219,11 +214,7 @@ export function AuthProvider({ children }) {
         } else {
           sessionRefreshRef.current = currentStored;
         }
-        setUserId(
-          tokenPayload(access)?.user_id ??
-            tokenPayload(nextRefresh || tokenToUse)?.user_id ??
-            null
-        );
+        setUserId(tokenPayload(access)?.user_id ?? tokenPayload(nextRefresh || tokenToUse)?.user_id ?? null);
         return access;
       } catch (error) {
         if ([400, 401, 403].includes(error.response?.status)) {
@@ -237,11 +228,7 @@ export function AuthProvider({ children }) {
             clearLocalSession(true);
             return null;
           }
-          if (
-            allowCrossTabRetry &&
-            latestRefresh !== tokenToUse &&
-            !isTokenExpired(latestRefresh)
-          ) {
+          if (allowCrossTabRetry && latestRefresh !== tokenToUse && !isTokenExpired(latestRefresh)) {
             return attemptRefresh(latestRefresh, false);
           }
           clearSession(true, { expectedRefresh: tokenToUse });
@@ -316,12 +303,8 @@ export function AuthProvider({ children }) {
       const generation = sessionGeneration.current;
       const expectedUserId = sessionUserIdRef.current;
       const accessToken = await ensureAccessToken();
-      if (
-        !accessToken ||
-        generation !== sessionGeneration.current ||
-        isAccountMismatch(expectedUserId, accessToken)
-      ) {
-        const error = new Error("Your session has expired. Please log in again.");
+      if (!accessToken || generation !== sessionGeneration.current || isAccountMismatch(expectedUserId, accessToken)) {
+        const error = new Error('Your session has expired. Please log in again.');
         error.isAuthError = true;
         throw error;
       }
@@ -348,17 +331,10 @@ export function AuthProvider({ children }) {
 
         const current = accessTokenRef.current;
         const freshToken =
-          current &&
-          current !== accessToken &&
-          !isTokenExpired(current) &&
-          !isAccountMismatch(effectiveUserId, current)
+          current && current !== accessToken && !isTokenExpired(current) && !isAccountMismatch(effectiveUserId, current)
             ? current
             : await refreshTokens();
-        if (
-          !freshToken ||
-          generation !== sessionGeneration.current ||
-          isAccountMismatch(effectiveUserId, freshToken)
-        ) {
+        if (!freshToken || generation !== sessionGeneration.current || isAccountMismatch(effectiveUserId, freshToken)) {
           throw error;
         }
         try {

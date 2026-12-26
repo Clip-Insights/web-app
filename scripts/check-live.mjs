@@ -1,21 +1,17 @@
 #!/usr/bin/env node
 
-import { writeFileSync } from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-export const DEFAULT_ORIGIN = "https://app.clipinsights.org";
-export const APPROVED_HOSTS = new Set(["app.clipinsights.org"]);
-export const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
-export const OWNER = "zubayr-ahmad (hosting) / anaswaleedtahir (app)";
+export const DEFAULT_ORIGIN = 'https://app.clipinsights.org';
+export const APPROVED_HOSTS = new Set(['app.clipinsights.org']);
+export const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]']);
+export const OWNER = 'zubayr-ahmad (hosting) / anaswaleedtahir (app)';
 export const DEFAULT_TIMEOUT_MS = 10_000;
 export const MAX_REQUESTS = 6;
 
-const CHECKED_ROUTES = [
-  "/",
-  "/login",
-  "/signup?plan=pro&billing=annual",
-];
+const CHECKED_ROUTES = ['/', '/login', '/signup?plan=pro&billing=annual'];
 
 export function validateLiveOrigin(origin, { allowCustomOrigin = false } = {}) {
   let url;
@@ -25,14 +21,14 @@ export function validateLiveOrigin(origin, { allowCustomOrigin = false } = {}) {
     throw new Error(`Invalid live probe origin: "${origin}"`);
   }
   if (url.username || url.password) {
-    throw new Error("Live probe origin must not contain credentials.");
+    throw new Error('Live probe origin must not contain credentials.');
   }
   if (origin !== url.origin) {
     throw new Error(`Live probe origin must be a bare origin (received "${origin}").`);
   }
   const isLoopback = LOOPBACK_HOSTS.has(url.hostname);
   const isApproved = APPROVED_HOSTS.has(url.hostname);
-  if (!isLoopback && url.protocol !== "https:") {
+  if (!isLoopback && url.protocol !== 'https:') {
     throw new Error(`Non-loopback live probe origin must use https (received "${origin}").`);
   }
   if (!isApproved && !isLoopback && !allowCustomOrigin) {
@@ -47,9 +43,9 @@ async function boundedGet(url, timeoutMs, request) {
   const started = Date.now();
   try {
     const response = await request(url, {
-      method: "GET",
-      redirect: "manual",
-      headers: { "user-agent": "ClipInsights-Scheduled-Probe/1.0 (read-only)" },
+      method: 'GET',
+      redirect: 'manual',
+      headers: { 'user-agent': 'ClipInsights-Scheduled-Probe/1.0 (read-only)' },
       signal: AbortSignal.timeout(timeoutMs),
     });
     const body = await response.text();
@@ -91,11 +87,11 @@ export async function runWebAppLiveCheck({
     const res = await boundedGet(new URL(route, targetOrigin).href, timeoutMs, request);
     if (!res.ok) {
       results.push({ route, status: null, duration_ms: res.duration_ms, ok: false, error: res.error });
-      pushFailure("provider_or_availability", route, `Network or timeout failure: ${res.error}`);
+      pushFailure('provider_or_availability', route, `Network or timeout failure: ${res.error}`);
       continue;
     }
 
-    const contentType = res.headers["content-type"] ?? "";
+    const contentType = res.headers['content-type'] ?? '';
     const routeRecord = {
       route,
       status: res.status,
@@ -106,25 +102,21 @@ export async function runWebAppLiveCheck({
 
     if (res.status >= 500) {
       routeRecord.ok = false;
-      pushFailure("provider_or_availability", route, `Server returned HTTP ${res.status}`);
+      pushFailure('provider_or_availability', route, `Server returned HTTP ${res.status}`);
     } else if (res.status !== 200) {
       routeRecord.ok = false;
-      pushFailure(
-        "app_regression",
-        route,
-        `Expected HTTP 200 SPA shell for ${route}, received HTTP ${res.status}`
-      );
-    } else if (!contentType.toLowerCase().includes("text/html")) {
+      pushFailure('app_regression', route, `Expected HTTP 200 SPA shell for ${route}, received HTTP ${res.status}`);
+    } else if (!contentType.toLowerCase().includes('text/html')) {
       routeRecord.ok = false;
-      pushFailure("app_regression", route, `Expected text/html for ${route}, received "${contentType}"`);
+      pushFailure('app_regression', route, `Expected text/html for ${route}, received "${contentType}"`);
     } else if (!/<div\b[^>]*\bid=["']root["']/i.test(res.body)) {
       routeRecord.ok = false;
-      pushFailure("app_regression", route, `Missing <div id="root"> shell on ${route}`);
-    } else if (route === "/") {
+      pushFailure('app_regression', route, `Missing <div id="root"> shell on ${route}`);
+    } else if (route === '/') {
       const assetMatch = res.body.match(/<script\b[^>]*\bsrc=["'](\/assets\/[^"'?#]+\.js)["']/i);
       if (!assetMatch) {
         routeRecord.ok = false;
-        pushFailure("app_regression", route, "Root HTML does not reference a built /assets/*.js bundle.");
+        pushFailure('app_regression', route, 'Root HTML does not reference a built /assets/*.js bundle.');
       } else {
         primaryAssetPath = assetMatch[1];
       }
@@ -144,26 +136,26 @@ export async function runWebAppLiveCheck({
         ok: false,
         error: res.error,
       });
-      pushFailure("provider_or_availability", primaryAssetPath, `Asset fetch failed: ${res.error}`);
+      pushFailure('provider_or_availability', primaryAssetPath, `Asset fetch failed: ${res.error}`);
     } else {
-      const contentType = res.headers["content-type"] ?? "";
-      const cacheControl = res.headers["cache-control"] ?? "";
+      const contentType = res.headers['content-type'] ?? '';
+      const cacheControl = res.headers['cache-control'] ?? '';
       let ok = true;
       if (res.status >= 500) {
         ok = false;
-        pushFailure("provider_or_availability", primaryAssetPath, `Asset returned HTTP ${res.status}`);
+        pushFailure('provider_or_availability', primaryAssetPath, `Asset returned HTTP ${res.status}`);
       } else if (res.status !== 200) {
         ok = false;
-        pushFailure("app_regression", primaryAssetPath, `Expected HTTP 200 for asset, got ${res.status}`);
+        pushFailure('app_regression', primaryAssetPath, `Expected HTTP 200 for asset, got ${res.status}`);
       } else if (!/javascript/i.test(contentType)) {
         ok = false;
-        pushFailure("app_regression", primaryAssetPath, `Unexpected asset content-type "${contentType}"`);
-      } else if (!cacheControl.toLowerCase().includes("immutable")) {
+        pushFailure('app_regression', primaryAssetPath, `Unexpected asset content-type "${contentType}"`);
+      } else if (!cacheControl.toLowerCase().includes('immutable')) {
         ok = false;
         pushFailure(
-          "app_regression",
+          'app_regression',
           primaryAssetPath,
-          `Expected immutable Cache-Control on /assets/*, got "${cacheControl || "(none)"}"`
+          `Expected immutable Cache-Control on /assets/*, got "${cacheControl || '(none)'}"`
         );
       }
       results.push({
@@ -181,7 +173,7 @@ export async function runWebAppLiveCheck({
   return {
     schema_version: 1,
     checked_at_utc: new Date().toISOString(),
-    repository: "Clip-Insights/web-app",
+    repository: 'Clip-Insights/web-app',
     origin: targetOrigin,
     read_only: true,
     request_count: requestCount,
@@ -197,31 +189,31 @@ export async function runWebAppLiveCheck({
 
 export function formatLiveSummary(report) {
   const lines = [
-    "### Web App Live Availability (Advisory · Read-Only)",
+    '### Web App Live Availability (Advisory · Read-Only)',
     `- **Origin:** \`${report.origin}\``,
-    `- **Result:** \`${report.ok ? "PASS" : "FAIL"}\``,
+    `- **Result:** \`${report.ok ? 'PASS' : 'FAIL'}\``,
     `- **Requests:** ${report.request_count}/${report.max_requests} (GET only, timeout ${report.timeout_ms} ms)`,
     `- **Triage owner:** ${report.owner}`,
   ];
   if (!report.ok) {
-    lines.push(`- **Failure categories:** \`${report.failure_categories.join(", ")}\``);
-    lines.push("", "#### Observed failures");
+    lines.push(`- **Failure categories:** \`${report.failure_categories.join(', ')}\``);
+    lines.push('', '#### Observed failures');
     for (const item of report.failures) {
       lines.push(`- \`[${item.category}]\` \`${item.route}\`: ${item.detail}`);
     }
   }
-  return lines.join("\n") + "\n";
+  return lines.join('\n') + '\n';
 }
 
 function parseArgs(argv) {
   const args = {};
   for (let i = 0; i < argv.length; i += 1) {
     const token = argv[i];
-    if (token === "--allow-origin") {
+    if (token === '--allow-origin') {
       args[token] = true;
-    } else if (token.startsWith("--")) {
+    } else if (token.startsWith('--')) {
       const value = argv[i + 1];
-      if (value === undefined || value.startsWith("--")) {
+      if (value === undefined || value.startsWith('--')) {
         throw new Error(`Missing value for ${token}`);
       }
       args[token] = value;
@@ -233,8 +225,7 @@ function parseArgs(argv) {
   return args;
 }
 
-const isDirectRun =
-  process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+const isDirectRun = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 
 if (isDirectRun) {
   let parsed;
@@ -245,26 +236,26 @@ if (isDirectRun) {
     process.exit(2);
   }
 
-  const timeoutMs = parsed["--timeout-ms"] ? Number(parsed["--timeout-ms"]) : DEFAULT_TIMEOUT_MS;
+  const timeoutMs = parsed['--timeout-ms'] ? Number(parsed['--timeout-ms']) : DEFAULT_TIMEOUT_MS;
   if (!Number.isFinite(timeoutMs) || timeoutMs <= 0 || timeoutMs > 30_000) {
-    console.error("timeout-ms must be between 1 and 30000.");
+    console.error('timeout-ms must be between 1 and 30000.');
     process.exit(2);
   }
 
   const report = await runWebAppLiveCheck({
-    origin: parsed["--origin"] ?? DEFAULT_ORIGIN,
-    allowCustomOrigin: Boolean(parsed["--allow-origin"]),
+    origin: parsed['--origin'] ?? DEFAULT_ORIGIN,
+    allowCustomOrigin: Boolean(parsed['--allow-origin']),
     timeoutMs,
   });
 
-  const jsonOutput = JSON.stringify(report, null, 2) + "\n";
-  if (parsed["--json"]) {
-    writeFileSync(parsed["--json"], jsonOutput, "utf8");
+  const jsonOutput = JSON.stringify(report, null, 2) + '\n';
+  if (parsed['--json']) {
+    writeFileSync(parsed['--json'], jsonOutput, 'utf8');
   } else {
     process.stdout.write(jsonOutput);
   }
-  if (parsed["--summary"]) {
-    writeFileSync(parsed["--summary"], formatLiveSummary(report), { encoding: "utf8", flag: "a" });
+  if (parsed['--summary']) {
+    writeFileSync(parsed['--summary'], formatLiveSummary(report), { encoding: 'utf8', flag: 'a' });
   }
   if (!report.ok) {
     for (const item of report.failures) {

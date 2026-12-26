@@ -11,7 +11,9 @@ export default function AuthField({ label, hint, error, type = 'text', id, requi
   const describedBy = [error && `${id}-error`, hint && `${id}-hint`].filter(Boolean).join(' ') || undefined;
   return (
     <Field data-invalid={error ? true : undefined}>
-      <FieldLabel htmlFor={id} className="font-semibold">{label}</FieldLabel>
+      <FieldLabel htmlFor={id} className="font-semibold">
+        {label}
+      </FieldLabel>
       <div className="relative">
         <Input
           {...inputProps}
@@ -24,13 +26,29 @@ export default function AuthField({ label, hint, error, type = 'text', id, requi
           className={`h-12 px-4 md:text-base ${isPassword ? 'pr-12' : ''}`}
         />
         {isPassword && (
-          <Button type="button" variant="ghost" size="icon" aria-label={`${visible ? 'Hide' : 'Show'} ${label.toLowerCase()}`} aria-pressed={visible} onClick={() => setVisible(!visible)} className="absolute right-0.5 top-0.5 text-muted-foreground hover:bg-transparent">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label={`${visible ? 'Hide' : 'Show'} ${label.toLowerCase()}`}
+            aria-pressed={visible}
+            onClick={() => setVisible(!visible)}
+            className="absolute right-0.5 top-0.5 text-muted-foreground hover:bg-transparent"
+          >
             {visible ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
           </Button>
         )}
       </div>
-      {error && <FieldError id={`${id}-error`} className="text-xs leading-5">{error}</FieldError>}
-      {hint && <FieldDescription id={`${id}-hint`} className="text-xs leading-5">{hint}</FieldDescription>}
+      {error && (
+        <FieldError id={`${id}-error`} className="text-xs leading-5">
+          {error}
+        </FieldError>
+      )}
+      {hint && (
+        <FieldDescription id={`${id}-hint`} className="text-xs leading-5">
+          {hint}
+        </FieldDescription>
+      )}
     </Field>
   );
 }

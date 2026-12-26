@@ -20,31 +20,59 @@ const files = Array.from({ length: 7 }, (_, index) => ({
   created_date: `2026-01-0${index + 1}T00:00:00Z`,
 }));
 
-function Where() { const location = useLocation(); return <p data-testid="where">{location.pathname + location.search}</p>; }
+function Where() {
+  const location = useLocation();
+  return <p data-testid="where">{location.pathname + location.search}</p>;
+}
 function show(onOpenChange = vi.fn()) {
   render(
     <MemoryRouter initialEntries={['/']}>
-      <Routes><Route path="*" element={<><Where /><CommandPalette open onOpenChange={onOpenChange} /></>} /></Routes>
-    </MemoryRouter>,
+      <Routes>
+        <Route
+          path="*"
+          element={
+            <>
+              <Where />
+              <CommandPalette open onOpenChange={onOpenChange} />
+            </>
+          }
+        />
+      </Routes>
+    </MemoryRouter>
   );
   return { dialog: screen.getByRole('dialog', { name: 'Search' }), onOpenChange };
 }
 
 beforeEach(() => {
-  library = { status: 'ready', files, folders: [{ id: 2, name: 'Physics', tone: 'red' }, { id: 3, name: 'Biology', tone: 'blue' }], unfiledCount: 4, createFolder: vi.fn() };
+  library = {
+    status: 'ready',
+    files,
+    folders: [
+      { id: 2, name: 'Physics', tone: 'red' },
+      { id: 3, name: 'Biology', tone: 'blue' },
+    ],
+    unfiledCount: 4,
+    createFolder: vi.fn(),
+  };
   vi.spyOn(window, 'open').mockImplementation(() => null);
 });
 
 describe('CommandPalette', () => {
   it('lists the newest five files, folders and pages before anything is typed', () => {
     const { dialog } = show();
-    const groups = ['Recent files', 'Folders', 'Actions', 'Pages'].map(name => within(dialog).getByRole('group', { name }));
+    const groups = ['Recent files', 'Folders', 'Actions', 'Pages'].map((name) =>
+      within(dialog).getByRole('group', { name })
+    );
     expect(within(dialog).getAllByRole('group')).toEqual(groups);
     const recent = within(dialog).getByRole('group', { name: 'Recent files' });
-    const names = within(recent).getAllByRole('option').map(option => option.textContent);
+    const names = within(recent)
+      .getAllByRole('option')
+      .map((option) => option.textContent);
     expect(names).toHaveLength(5);
     expect(names[0]).toMatch(/^Lecture 7/);
-    expect(within(within(dialog).getByRole('group', { name: 'Folders' })).getByRole('option', { name: 'Physics' })).toBeTruthy();
+    expect(
+      within(within(dialog).getByRole('group', { name: 'Folders' })).getByRole('option', { name: 'Physics' })
+    ).toBeTruthy();
     expect(within(dialog).getByRole('option', { name: 'Pricing' })).toBeTruthy();
   });
 
@@ -60,7 +88,10 @@ describe('CommandPalette', () => {
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
-  it.each([['sat', '/files?file=8'], ['set', '/settings']])('opens the best match for %s with Enter', async (query, path) => {
+  it.each([
+    ['sat', '/files?file=8'],
+    ['set', '/settings'],
+  ])('opens the best match for %s with Enter', async (query, path) => {
     library.files = [...files, { id: 8, name: 'Saturn and its rings.pdf' }];
     const user = userEvent.setup();
     const { dialog } = show();
@@ -102,7 +133,7 @@ describe('CommandPalette', () => {
     const { dialog } = show();
     const group = within(dialog).getByRole('group', { name: 'Folders' });
     const options = within(group).getAllByRole('option');
-    expect(options.map(option => option.textContent)).toEqual(['Biology', 'Physics', 'Not in a folder']);
+    expect(options.map((option) => option.textContent)).toEqual(['Biology', 'Physics', 'Not in a folder']);
     expect(options[0].querySelector('span').style.backgroundColor).toBe('blue');
   });
 
@@ -117,7 +148,10 @@ describe('CommandPalette', () => {
     expect(toggleSidebar).toHaveBeenCalledOnce();
   });
 
-  it.each([['New folder', 'new-folder'], ['Upload PDF', 'upload']])('launches %s in All files', async (label, action) => {
+  it.each([
+    ['New folder', 'new-folder'],
+    ['Upload PDF', 'upload'],
+  ])('launches %s in All files', async (label, action) => {
     const user = userEvent.setup();
     const { dialog } = show();
     await user.click(within(dialog).getByRole('option', { name: label }));

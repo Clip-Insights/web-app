@@ -50,7 +50,7 @@ export function createSyntheticPdfBuffer(targetBytes = 4096) {
   const padLength = Math.max(0, targetBytes - overheadEstimate);
   const streamContent = padLength > 0 ? `% ${'a'.repeat(padLength)}\n` : '';
   objects.push(
-    `4 0 obj\n<< /Length ${Buffer.byteLength(streamContent, 'latin1')} >>\nstream\n${streamContent}endstream\nendobj\n`,
+    `4 0 obj\n<< /Length ${Buffer.byteLength(streamContent, 'latin1')} >>\nstream\n${streamContent}endstream\nendobj\n`
   );
 
   const offsets = [0];
@@ -104,9 +104,7 @@ function parseMultipartUpload(contentType, bodyBuffer) {
     const headerEnd = bodyBuffer.indexOf(headerSep, partStart);
     if (headerEnd !== -1 && headerEnd < next) {
       const headersText = bodyBuffer.slice(partStart, headerEnd).toString('utf8');
-      const valueEnd = next >= 2 && bodyBuffer[next - 2] === 13 && bodyBuffer[next - 1] === 10
-        ? next - 2
-        : next;
+      const valueEnd = next >= 2 && bodyBuffer[next - 2] === 13 && bodyBuffer[next - 1] === 10 ? next - 2 : next;
       const valueBuf = bodyBuffer.slice(headerEnd + 4, valueEnd);
 
       const nameMatch = /name="([^"]+)"/i.exec(headersText);
@@ -437,7 +435,7 @@ export async function installDashboardHarness(context, page, { baseURL } = {}) {
 
         const { filename, fileSize, folderId } = parseMultipartUpload(
           request.headers()['content-type'],
-          request.postDataBuffer(),
+          request.postDataBuffer()
         );
         const id = `00000000-0000-4000-8000-${String(state.fileSequence++).padStart(12, '0')}`;
         const created = {
@@ -572,15 +570,14 @@ export async function installDashboardHarness(context, page, { baseURL } = {}) {
       return folder;
     },
     countRequests(method, pathPattern) {
-      return requests.filter(
-        (entry) => entry.method === method.toUpperCase() && pathPattern.test(entry.pathname),
-      ).length;
+      return requests.filter((entry) => entry.method === method.toUpperCase() && pathPattern.test(entry.pathname))
+        .length;
     },
     acknowledgeBlockedRequests() {
       const acknowledged = [...unexpectedRequests];
       unexpectedRequests.length = 0;
       const remaining = consoleErrors.filter(
-        (text) => !text.includes('ERR_BLOCKED_BY_CLIENT') && !text.includes('WebSocket connection to'),
+        (text) => !text.includes('ERR_BLOCKED_BY_CLIENT') && !text.includes('WebSocket connection to')
       );
       consoleErrors.splice(0, consoleErrors.length, ...remaining);
       return acknowledged;

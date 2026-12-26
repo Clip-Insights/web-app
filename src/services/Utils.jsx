@@ -1,4 +1,4 @@
-import { toast } from "sonner";
+import { toast } from 'sonner';
 
 export const handleSuccess = (message) => {
   toast.success(message);

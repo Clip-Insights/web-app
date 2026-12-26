@@ -8,8 +8,13 @@ let library;
 vi.mock('../../context/useAuth', () => ({ useAuth: () => auth }));
 vi.mock('../../hooks/useLibrary', () => ({ default: () => library }));
 
-const renderPage = () => render(<MemoryRouter><GetStarted /></MemoryRouter>);
-const step = name => screen.getByRole('heading', { name: new RegExp(name) });
+const renderPage = () =>
+  render(
+    <MemoryRouter>
+      <GetStarted />
+    </MemoryRouter>
+  );
+const step = (name) => screen.getByRole('heading', { name: new RegExp(name) });
 
 beforeEach(() => {
   auth.isAuthenticated = true;
@@ -20,14 +25,22 @@ describe('get started', () => {
   it('shows the three steps to a kept PDF for a new account', () => {
     renderPage();
     expect(screen.getByText(/0 of 3 done/)).toBeTruthy();
-    ['Install the extension', 'Capture and export a PDF while you watch', 'Upload the PDF here to keep it'].forEach(name => expect(step(name)).toBeTruthy());
-    expect(screen.getByRole('link', { name: /How to export a PDF/ }).getAttribute('href')).toBe('https://clipinsights.org/guides/notes-and-pdf-export');
+    ['Install the extension', 'Capture and export a PDF while you watch', 'Upload the PDF here to keep it'].forEach(
+      (name) => expect(step(name)).toBeTruthy()
+    );
+    expect(screen.getByRole('link', { name: /How to export a PDF/ }).getAttribute('href')).toBe(
+      'https://clipinsights.org/guides/notes-and-pdf-export'
+    );
     expect(screen.getByRole('link', { name: 'Open your library' }).getAttribute('href')).toBe('/files');
   });
 
   it('states the five-day limit once and never claims exports arrive by themselves', () => {
     const { container } = renderPage();
-    expect(container.textContent.match(/Notes in the extension stay in your browser for five days\. Export a PDF to keep them\./g)).toHaveLength(1);
+    expect(
+      container.textContent.match(
+        /Notes in the extension stay in your browser for five days\. Export a PDF to keep them\./g
+      )
+    ).toHaveLength(1);
     expect(container.textContent).not.toMatch(/lands? here/);
   });
 

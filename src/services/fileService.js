@@ -39,7 +39,12 @@ export async function uploadFile(authRequest, file, folderId = null) {
   const form = new FormData();
   form.append('file', file);
   if (folderId != null) form.append('folder_id', String(folderId));
-  const response = await authRequest({ method: 'post', url: FILES_URL(), data: form, headers: { 'Content-Type': 'multipart/form-data' } });
+  const response = await authRequest({
+    method: 'post',
+    url: FILES_URL(),
+    data: form,
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
   return parseUploadedFile(response?.data);
 }
 
@@ -78,7 +83,8 @@ export function validateUpload(file, plan) {
   if (!file.size) return 'This file is empty. Choose a PDF with content.';
   const limit = Number(plan?.max_file_size_mb);
   if (!Number.isFinite(limit) || limit <= 0) return 'We couldn’t confirm your upload allowance. Please try again.';
-  if (file.size > limit * 1024 * 1024) return `This file exceeds your plan’s ${limit} MB per-file limit. Choose a smaller PDF.`;
+  if (file.size > limit * 1024 * 1024)
+    return `This file exceeds your plan’s ${limit} MB per-file limit. Choose a smaller PDF.`;
   return null;
 }
 

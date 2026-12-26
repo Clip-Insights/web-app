@@ -14,7 +14,9 @@ export const LIBRARY_SHORTCUTS = [
   [['?'], 'Show these shortcuts'],
 ];
 
-const isMac = () => typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.userAgentData?.platform || navigator.platform || '');
+const isMac = () =>
+  typeof navigator !== 'undefined' &&
+  /Mac|iPhone|iPad/.test(navigator.userAgentData?.platform || navigator.platform || '');
 export const searchKeys = () => (isMac() ? ['⌘', 'K'] : ['Ctrl', 'K']);
 export const sidebarKeys = () => (isMac() ? ['⌘', 'B'] : ['Ctrl', 'B']);
 export const ariaKeys = (keys) => keys.join('+').replace('⌘', 'Meta').replace('Ctrl', 'Control');

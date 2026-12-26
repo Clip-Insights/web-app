@@ -17,7 +17,12 @@ export default function LibraryDialog({ title, description, onClose, busy = fals
   const [opener] = useState(resolveOpener);
 
   return (
-    <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !busy) onClose();
+      }}
+    >
       <DialogContent
         aria-busy={busy}
         showCloseButton={!busy}
@@ -34,7 +39,7 @@ export default function LibraryDialog({ title, description, onClose, busy = fals
         {...(description ? {} : { 'aria-describedby': undefined })}
         className="gap-5 p-6 sm:max-w-md [@media(pointer:coarse)]:[&>[data-slot=dialog-close]]:size-11"
       >
-        <DialogHeader className={!busy ? "[@media(pointer:coarse)]:pr-8" : undefined}>
+        <DialogHeader className={!busy ? '[@media(pointer:coarse)]:pr-8' : undefined}>
           <DialogTitle className="text-xl font-semibold tracking-tight">{title}</DialogTitle>
           {description && <DialogDescription className="leading-6">{description}</DialogDescription>}
         </DialogHeader>
@@ -43,4 +48,10 @@ export default function LibraryDialog({ title, description, onClose, busy = fals
     </Dialog>
   );
 }
-LibraryDialog.propTypes = { title: PropTypes.string.isRequired, description: PropTypes.node, onClose: PropTypes.func.isRequired, busy: PropTypes.bool, children: PropTypes.node };
+LibraryDialog.propTypes = {
+  title: PropTypes.string.isRequired,
+  description: PropTypes.node,
+  onClose: PropTypes.func.isRequired,
+  busy: PropTypes.bool,
+  children: PropTypes.node,
+};

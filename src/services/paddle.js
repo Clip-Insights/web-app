@@ -13,13 +13,13 @@ export const loadPaddle = (environment, clientToken) => {
   if (paddlePromise) return paddlePromise;
 
   paddlePromise = new Promise((resolve, reject) => {
-    const script = document.createElement("script");
-    script.src = "https://cdn.paddle.com/paddle/v2/paddle.js";
+    const script = document.createElement('script');
+    script.src = 'https://cdn.paddle.com/paddle/v2/paddle.js';
     script.async = true;
     script.onload = () => {
       try {
-        if (environment === "sandbox") {
-          window.Paddle.Environment.set("sandbox");
+        if (environment === 'sandbox') {
+          window.Paddle.Environment.set('sandbox');
         }
         window.Paddle.Initialize({
           token: clientToken,
@@ -32,12 +32,15 @@ export const loadPaddle = (environment, clientToken) => {
     };
     script.onerror = () => {
       script.remove();
-      reject(Object.assign(new Error("Failed to load Paddle.js"), { code: PADDLE_LOAD_FAILED }));
+      reject(Object.assign(new Error('Failed to load Paddle.js'), { code: PADDLE_LOAD_FAILED }));
     };
     document.head.appendChild(script);
   });
 
-  paddlePromise = paddlePromise.catch(error => { paddlePromise = null; throw error; });
+  paddlePromise = paddlePromise.catch((error) => {
+    paddlePromise = null;
+    throw error;
+  });
   return paddlePromise;
 };
 
@@ -62,7 +65,7 @@ export const openCheckout = async (config, { onSuccess, onError, onClose } = {})
   let paymentUnconfirmed = false;
   let ambiguousCompletion = false;
   let ended = false;
-  const unsubscribe = onPaddleEvent(event => {
+  const unsubscribe = onPaddleEvent((event) => {
     const match = belongs(event?.data);
     if (match === false || (ended && (match !== true || event.name !== 'checkout.completed'))) return;
     const certain = !config.checkout_id || match === true;
@@ -104,10 +107,13 @@ export const openCheckout = async (config, { onSuccess, onError, onClose } = {})
         ? { user_id: config.user_id, checkout_id: config.checkout_id }
         : { user_id: config.user_id },
       settings: {
-        displayMode: "overlay",
-        theme: document.documentElement.classList.contains("dark") ? "dark" : "light",
+        displayMode: 'overlay',
+        theme: document.documentElement.classList.contains('dark') ? 'dark' : 'light',
         showAddDiscounts: false,
       },
     });
-  } catch (error) { unsubscribe(); throw error; }
+  } catch (error) {
+    unsubscribe();
+    throw error;
+  }
 };

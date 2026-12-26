@@ -12,13 +12,29 @@ const chemistry = () => [
   { id: 2, name: 'Chemistry', created_date: '2024-01-02' },
   { id: 4, name: 'Chemistry', created_date: '2024-01-01' },
 ];
-const files = () => [2, 2, 2, 4].map((folder_id, index) => ({ id: index + 10, name: `Notes ${index}.pdf`, path: '#', size: 1024 * 1024, created_date: '2024-02-01', folder_id }));
-const reply = config => ({ data: config.url.includes('folders/') ? (config.method === 'get' ? chemistry() : { ok: true }) : { files: files() } });
-const calls = method => request.mock.calls.map(([config]) => config).filter(config => config.method === method);
-const rowText = name => screen.getByRole('link', { name }).closest('tr').textContent;
+const files = () =>
+  [2, 2, 2, 4].map((folder_id, index) => ({
+    id: index + 10,
+    name: `Notes ${index}.pdf`,
+    path: '#',
+    size: 1024 * 1024,
+    created_date: '2024-02-01',
+    folder_id,
+  }));
+const reply = (config) => ({
+  data: config.url.includes('folders/') ? (config.method === 'get' ? chemistry() : { ok: true }) : { files: files() },
+});
+const calls = (method) => request.mock.calls.map(([config]) => config).filter((config) => config.method === method);
+const rowText = (name) => screen.getByRole('link', { name }).closest('tr').textContent;
 const folderLinks = (name, options) => screen.getAllByRole('link', { name, ...options });
 const show = async () => {
-  render(<MemoryRouter><LibraryProvider><Folders /></LibraryProvider></MemoryRouter>);
+  render(
+    <MemoryRouter>
+      <LibraryProvider>
+        <Folders />
+      </LibraryProvider>
+    </MemoryRouter>
+  );
   await screen.findAllByRole('link', { name: 'Chemistry' });
 };
 const openDelete = async (user, index = 1) => {
@@ -29,7 +45,7 @@ const openDelete = async (user, index = 1) => {
 
 beforeEach(() => {
   vi.resetAllMocks();
-  request.mockImplementation(async config => reply(config));
+  request.mockImplementation(async (config) => reply(config));
 });
 
 describe('folders with the same name', () => {
@@ -39,7 +55,7 @@ describe('folders with the same name', () => {
     const dialog = await openDelete(user);
     await user.click(within(dialog).getByRole('button', { name: 'Delete folder' }));
     await waitFor(() => expect(folderLinks('Chemistry')).toHaveLength(1));
-    expect(calls('delete').map(config => config.data)).toEqual([{ folder_id: 4 }]);
+    expect(calls('delete').map((config) => config.data)).toEqual([{ folder_id: 4 }]);
     expect(rowText('Chemistry')).toMatch(/^Chemistry3/);
   });
 
@@ -53,7 +69,7 @@ describe('folders with the same name', () => {
     await user.type(input, 'Organic chemistry');
     await user.click(screen.getByRole('button', { name: 'Save name' }));
     await screen.findByRole('link', { name: 'Organic chemistry' });
-    expect(calls('patch').map(config => config.data)).toEqual([{ folder_id: 4, new_name: 'Organic chemistry' }]);
+    expect(calls('patch').map((config) => config.data)).toEqual([{ folder_id: 4, new_name: 'Organic chemistry' }]);
     expect(rowText('Organic chemistry')).toMatch(/^Organic chemistry1/);
     expect(rowText('Chemistry')).toMatch(/^Chemistry3/);
   });
@@ -63,18 +79,22 @@ describe('naming a new folder', () => {
   it('explains that the name is taken, then accepts another one', async () => {
     const user = userEvent.setup();
     await show();
-    request.mockImplementation(async config => (config.method === 'post' ? { data: { id: 9, name: config.data.name, created_date: '2024-03-01' } } : reply(config)));
+    request.mockImplementation(async (config) =>
+      config.method === 'post' ? { data: { id: 9, name: config.data.name, created_date: '2024-03-01' } } : reply(config)
+    );
     await user.click(screen.getByRole('button', { name: 'New folder' }));
     const input = await screen.findByLabelText('Folder name');
     await user.type(input, '  chemistry ');
     await user.click(screen.getByRole('button', { name: 'Create folder' }));
-    expect((await screen.findByRole('alert')).textContent).toBe('You already have a folder called “Chemistry”. Choose another name.');
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'You already have a folder called “Chemistry”. Choose another name.'
+    );
     expect(calls('post')).toHaveLength(0);
     await user.type(input, 'lab');
     expect(screen.queryByRole('alert')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Create folder' }));
     await screen.findByRole('link', { name: 'chemistry lab' });
-    expect(calls('post').map(config => config.data)).toEqual([{ name: 'chemistry lab' }]);
+    expect(calls('post').map((config) => config.data)).toEqual([{ name: 'chemistry lab' }]);
   });
 });
 
@@ -86,7 +106,9 @@ describe('folder delete confirmation', () => {
     expect(dialog.textContent).toMatch(/“Chemistry” and the 3 files in it/);
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    await waitFor(() => expect(document.activeElement).toBe(screen.getAllByRole('button', { name: 'Actions for Chemistry' })[0]));
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getAllByRole('button', { name: 'Actions for Chemistry' })[0])
+    );
     dialog = await openDelete(user, 0);
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -96,9 +118,13 @@ describe('folder delete confirmation', () => {
 
   it('sends exactly one DELETE and shows progress while it runs', async () => {
     let finish;
-    request.mockImplementation(config => config.method === 'delete'
-      ? new Promise(resolve => { finish = () => resolve({ data: { ok: true } }); })
-      : Promise.resolve(reply(config)));
+    request.mockImplementation((config) =>
+      config.method === 'delete'
+        ? new Promise((resolve) => {
+            finish = () => resolve({ data: { ok: true } });
+          })
+        : Promise.resolve(reply(config))
+    );
     const user = userEvent.setup();
     await show();
     const dialog = await openDelete(user);
@@ -117,9 +143,9 @@ describe('folder delete confirmation', () => {
 
   it('keeps the folder and reloads its files when only some of them were deleted', async () => {
     let left = files();
-    request.mockImplementation(async config => {
+    request.mockImplementation(async (config) => {
       if (config.method === 'delete') {
-        left = left.filter(file => file.id !== 10);
+        left = left.filter((file) => file.id !== 10);
         return { status: 207, data: { success: false, files_deleted: 1, files_remaining: 2 } };
       }
       return config.url.includes('folders/') ? reply(config) : { data: { files: left } };
@@ -131,11 +157,13 @@ describe('folder delete confirmation', () => {
     expect((await within(dialog).findByRole('alert')).textContent).toMatch(/couldn’t be deleted/);
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     expect(screen.getAllByRole('link', { name: 'Chemistry' })).toHaveLength(2);
-    await waitFor(() => expect(screen.getAllByRole('link', { name: 'Chemistry' })[0].closest('tr').textContent).toMatch(/2 files/));
+    await waitFor(() =>
+      expect(screen.getAllByRole('link', { name: 'Chemistry' })[0].closest('tr').textContent).toMatch(/2 files/)
+    );
   });
 
   it('keeps the dialog open with an error when the delete fails', async () => {
-    request.mockImplementation(async config => {
+    request.mockImplementation(async (config) => {
       if (config.method === 'delete') throw new Error('Network Error');
       return reply(config);
     });
@@ -161,8 +189,17 @@ describe('folders table', () => {
   });
 
   it('counts files that are not in a folder, in their own row and in every share', async () => {
-    const loose = { id: 99, name: 'Loose.pdf', path: '#', size: 4 * 1024 * 1024, created_date: '2024-02-01', folder_id: null };
-    request.mockImplementation(async config => (config.url.includes('folders/') ? reply(config) : { data: { files: [...files(), loose] } }));
+    const loose = {
+      id: 99,
+      name: 'Loose.pdf',
+      path: '#',
+      size: 4 * 1024 * 1024,
+      created_date: '2024-02-01',
+      folder_id: null,
+    };
+    request.mockImplementation(async (config) =>
+      config.url.includes('folders/') ? reply(config) : { data: { files: [...files(), loose] } }
+    );
     await show();
     const [first, second] = folderLinks('Chemistry');
     expect(first.closest('tr').textContent).toMatch(/38%/);

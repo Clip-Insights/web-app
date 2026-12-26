@@ -12,14 +12,26 @@ describe('allowance model', () => {
   ])('rates %o as %s', (row, status) => expect(allowanceStatus(row)).toBe(status));
 
   it('reads an AI allowance from /plans/me, preferring the server’s remaining count', () => {
-    expect(aiAllowance({ used: 4, limit: 5, remaining: 1, resets_at: '2026-12-09T10:00:00Z' }))
-      .toEqual({ used: 4, limit: 5, left: 1, resetsAt: '2026-12-09T10:00:00Z', status: 'low' });
+    expect(aiAllowance({ used: 4, limit: 5, remaining: 1, resets_at: '2026-12-09T10:00:00Z' })).toEqual({
+      used: 4,
+      limit: 5,
+      left: 1,
+      resetsAt: '2026-12-09T10:00:00Z',
+      status: 'low',
+    });
     expect(aiAllowance({ used: 2, limit: 15 })).toMatchObject({ left: 13, resetsAt: null, status: 'ok' });
     expect(aiAllowance(undefined)).toBeNull();
   });
 
   it('reads storage in megabytes and never refills it', () => {
-    expect(storageAllowance({ usedMb: 95, totalMb: 100 })).toEqual({ used: 95, limit: 100, left: 5, unit: 'MB', resetsAt: null, status: 'low' });
+    expect(storageAllowance({ usedMb: 95, totalMb: 100 })).toEqual({
+      used: 95,
+      limit: 100,
+      left: 5,
+      unit: 'MB',
+      resetsAt: null,
+      status: 'low',
+    });
     expect(storageAllowance({ usedMb: 120, totalMb: 100 }).left).toBe(0);
   });
 
@@ -41,4 +53,3 @@ describe('formatClock', () => {
     expect(formatClock('nonsense', now)).toBeNull();
   });
 });
-

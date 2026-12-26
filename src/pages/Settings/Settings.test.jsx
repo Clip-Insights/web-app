@@ -9,17 +9,38 @@ const auth = { authRequest: vi.fn(), logout: vi.fn() };
 let account;
 vi.mock('../../context/useAuth', () => ({ useAuth: () => auth }));
 vi.mock('../../context/useAccountUsage', () => ({ useAccountUsage: () => account }));
-vi.mock('../../services/accountService', () => ({ fetchProfile: vi.fn(), requestPasswordReset: vi.fn(), updateProfileName: vi.fn() }));
-vi.mock('../../services/planService', () => ({ formatStorage: value => `${value} MB` }));
+vi.mock('../../services/accountService', () => ({
+  fetchProfile: vi.fn(),
+  requestPasswordReset: vi.fn(),
+  updateProfileName: vi.fn(),
+}));
+vi.mock('../../services/planService', () => ({ formatStorage: (value) => `${value} MB` }));
 
-const freePlan = { name: 'Free', daily_summaries: 5, daily_chat_messages: 20, storage_limit_mb: 100, max_file_size_mb: 10 };
-const ready = data => ({ status: 'ready', data, retry: vi.fn() });
+const freePlan = {
+  name: 'Free',
+  daily_summaries: 5,
+  daily_chat_messages: 20,
+  storage_limit_mb: 100,
+  max_file_size_mb: 10,
+};
+const ready = (data) => ({ status: 'ready', data, retry: vi.fn() });
 
 function renderSettings() {
-  return render(<MemoryRouter initialEntries={['/settings']}><Routes>
-    <Route path="/settings" element={<AccountProfileProvider><Settings /></AccountProfileProvider>} />
-    <Route path="/login" element={<h1>Sign-in page</h1>} />
-  </Routes></MemoryRouter>);
+  return render(
+    <MemoryRouter initialEntries={['/settings']}>
+      <Routes>
+        <Route
+          path="/settings"
+          element={
+            <AccountProfileProvider>
+              <Settings />
+            </AccountProfileProvider>
+          }
+        />
+        <Route path="/login" element={<h1>Sign-in page</h1>} />
+      </Routes>
+    </MemoryRouter>
+  );
 }
 
 beforeEach(() => {

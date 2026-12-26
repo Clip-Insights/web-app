@@ -8,13 +8,38 @@ let library = null;
 vi.mock('../../hooks/useLibrary', () => ({ default: () => library }));
 vi.mock('../../context/useAccountUsage', () => ({ useAccountUsage: () => null }));
 
-const folders = [{ id: 7, name: 'Physics', items: 4, size: 10 }, { id: 8, name: 'Chemistry', items: 0, size: 0 }];
-const show = () => render(<MemoryRouter><SidebarProvider open onOpenChange={() => {}}><Sidebar /></SidebarProvider></MemoryRouter>);
-beforeEach(() => { library = { status: 'ready', files: [], folders, foldersError: false, unfiledCount: 0, retry: vi.fn(), createFolder: vi.fn(), move: vi.fn() }; });
+const folders = [
+  { id: 7, name: 'Physics', items: 4, size: 10 },
+  { id: 8, name: 'Chemistry', items: 0, size: 0 },
+];
+const show = () =>
+  render(
+    <MemoryRouter>
+      <SidebarProvider open onOpenChange={() => {}}>
+        <Sidebar />
+      </SidebarProvider>
+    </MemoryRouter>
+  );
+beforeEach(() => {
+  library = {
+    status: 'ready',
+    files: [],
+    folders,
+    foldersError: false,
+    unfiledCount: 0,
+    retry: vi.fn(),
+    createFolder: vi.fn(),
+    move: vi.fn(),
+  };
+});
 
 describe('sidebar folder list', () => {
   it('keeps listing folders, without counts, when only the files request failed', () => {
-    library = { ...library, status: 'error', folders: folders.map(folder => ({ ...folder, items: null, size: null })) };
+    library = {
+      ...library,
+      status: 'error',
+      folders: folders.map((folder) => ({ ...folder, items: null, size: null })),
+    };
     show();
     const nav = screen.getByRole('navigation', { name: 'Workspace navigation' });
     expect(screen.queryByText(/Folders couldn’t load/)).toBeNull();
@@ -40,11 +65,19 @@ describe('sidebar folder list', () => {
 
 describe('sidebar folders item', () => {
   it('is a navigation item with an icon, marked as current on /folders', () => {
-    render(<MemoryRouter initialEntries={['/folders']}><SidebarProvider open onOpenChange={() => {}}><Sidebar /></SidebarProvider></MemoryRouter>);
+    render(
+      <MemoryRouter initialEntries={['/folders']}>
+        <SidebarProvider open onOpenChange={() => {}}>
+          <Sidebar />
+        </SidebarProvider>
+      </MemoryRouter>
+    );
     const link = screen.getByRole('link', { name: 'Folders' });
     expect(link.getAttribute('href')).toBe('/folders');
     expect(link.getAttribute('aria-current')).toBe('page');
     expect(link.querySelector('svg')).toBeTruthy();
-    expect(link.compareDocumentPosition(screen.getByRole('link', { name: /Physics/ })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(
+      link.compareDocumentPosition(screen.getByRole('link', { name: /Physics/ })) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
   });
 });

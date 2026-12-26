@@ -56,7 +56,7 @@ export function requestPdfCover(key, url, signal) {
     queue.push(async () => {
       try {
         signal.throwIfAborted();
-        const cover = covers.get(key) ?? await renderCover(url, signal);
+        const cover = covers.get(key) ?? (await renderCover(url, signal));
         covers.delete(key);
         covers.set(key, cover);
         if (covers.size > MAX_CACHED) covers.delete(covers.keys().next().value);

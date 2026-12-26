@@ -17,7 +17,11 @@ afterEach(() => {
 
 it('the account menu switches the theme and shows the current choice', async () => {
   const user = userEvent.setup();
-  render(<MemoryRouter><AccountMenu /></MemoryRouter>);
+  render(
+    <MemoryRouter>
+      <AccountMenu />
+    </MemoryRouter>
+  );
   await user.click(screen.getByRole('button', { name: 'Your account' }));
   expect(screen.getByRole('menuitemradio', { name: 'System' }).getAttribute('aria-checked')).toBe('true');
   await user.click(screen.getByRole('menuitemradio', { name: 'Dark' }));
@@ -34,7 +38,11 @@ it.each([
 ])('shows initials and the account header for %s', async (name, email, initials) => {
   profile = { name, data: { email } };
   const user = userEvent.setup();
-  render(<MemoryRouter><AccountMenu /></MemoryRouter>);
+  render(
+    <MemoryRouter>
+      <AccountMenu />
+    </MemoryRouter>
+  );
   const trigger = screen.getByRole('button', { name: 'Your account' });
   expect(trigger.textContent).toBe(initials);
   await user.click(trigger);

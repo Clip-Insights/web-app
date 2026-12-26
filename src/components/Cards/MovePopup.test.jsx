@@ -28,7 +28,14 @@ describe('MovePopup', () => {
   it('keeps the form open with a reason when the folder can’t be created', async () => {
     const user = userEvent.setup();
     const onSelect = vi.fn();
-    render(<MovePopup folders={[]} onSelect={onSelect} onCancel={vi.fn()} onCreateFolder={vi.fn().mockRejectedValue(new Error('offline'))} />);
+    render(
+      <MovePopup
+        folders={[]}
+        onSelect={onSelect}
+        onCancel={vi.fn()}
+        onCreateFolder={vi.fn().mockRejectedValue(new Error('offline'))}
+      />
+    );
     await user.type(screen.getByLabelText('New folder name'), 'Physics{Enter}');
     expect((await screen.findByRole('alert')).textContent).toMatch(/couldn’t be created/);
     expect(onSelect).not.toHaveBeenCalled();
@@ -37,14 +44,30 @@ describe('MovePopup', () => {
 
   it('says when the new folder’s name is already taken', async () => {
     const user = userEvent.setup();
-    render(<MovePopup folders={[]} onSelect={vi.fn()} onCancel={vi.fn()} onCreateFolder={vi.fn().mockRejectedValue(new FolderNameTakenError('Physics'))} />);
+    render(
+      <MovePopup
+        folders={[]}
+        onSelect={vi.fn()}
+        onCancel={vi.fn()}
+        onCreateFolder={vi.fn().mockRejectedValue(new FolderNameTakenError('Physics'))}
+      />
+    );
     await user.type(screen.getByLabelText('New folder name'), 'physics{Enter}');
-    expect((await screen.findByRole('alert')).textContent).toBe('You already have a folder called “Physics”. Choose another name.');
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'You already have a folder called “Physics”. Choose another name.'
+    );
   });
 
   it('offers a new folder below the existing ones', async () => {
     const user = userEvent.setup();
-    render(<MovePopup folders={[{ id: 1, name: 'Chemistry' }]} onSelect={vi.fn()} onCancel={vi.fn()} onCreateFolder={vi.fn()} />);
+    render(
+      <MovePopup
+        folders={[{ id: 1, name: 'Chemistry' }]}
+        onSelect={vi.fn()}
+        onCancel={vi.fn()}
+        onCreateFolder={vi.fn()}
+      />
+    );
     expect(screen.queryByLabelText('New folder name')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'New folder' }));
     expect(screen.getByLabelText('New folder name')).toBeTruthy();

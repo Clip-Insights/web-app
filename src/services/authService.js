@@ -53,16 +53,20 @@ export async function signIn(email, password) {
  * @param {string} password
  * @param {string} [name]
  */
-export const signUp = (email, password, name = '') => post('signup/', { email, password, ...(name.trim() && { name: name.trim() }) });
+export const signUp = (email, password, name = '') =>
+  post('signup/', { email, password, ...(name.trim() && { name: name.trim() }) });
 
 /**
  * @param {string} credential
  * @param {string} fallback
  * @returns {Promise<LoginResponse>}
  */
-const google = async (credential, fallback) => parseLoginResponse(await post('google-login/', { token: credential }, fallback));
+const google = async (credential, fallback) =>
+  parseLoginResponse(await post('google-login/', { token: credential }, fallback));
 
 /** @param {string} credential */
-export const signInWithGoogle = credential => google(credential, 'Google sign-in didn’t work. Try again, or sign in with your email.');
+export const signInWithGoogle = (credential) =>
+  google(credential, 'Google sign-in didn’t work. Try again, or sign in with your email.');
 /** @param {string} credential */
-export const signUpWithGoogle = credential => google(credential, 'Google sign-up didn’t work. Try again, or sign up with your email.');
+export const signUpWithGoogle = (credential) =>
+  google(credential, 'Google sign-up didn’t work. Try again, or sign up with your email.');

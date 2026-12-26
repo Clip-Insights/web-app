@@ -11,7 +11,9 @@ describe('LibraryDialog focus management', () => {
       const [open, setOpen] = useState(false);
       return (
         <>
-          <button type="button" onClick={() => setOpen(true)}>Open dialog</button>
+          <button type="button" onClick={() => setOpen(true)}>
+            Open dialog
+          </button>
           {open && (
             <LibraryDialog title="Example" onClose={() => setOpen(false)}>
               <button type="button">Inside</button>
@@ -62,7 +64,9 @@ describe('LibraryDialog focus management', () => {
       const [open, setOpen] = useState(false);
       return (
         <>
-          <button type="button" onClick={() => setOpen(true)}>Open dialog</button>
+          <button type="button" onClick={() => setOpen(true)}>
+            Open dialog
+          </button>
           <a href="#fallback">Fallback destination</a>
           {open && (
             <LibraryDialog title="Confirm" onClose={() => setOpen(false)}>
@@ -86,6 +90,8 @@ describe('LibraryDialog focus management', () => {
     await user.click(screen.getByRole('button', { name: 'Open dialog' }));
     await user.click(await screen.findByRole('button', { name: 'Confirm action' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Fallback destination' })));
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Fallback destination' }))
+    );
   });
 });

@@ -17,9 +17,7 @@ export function AccountProfileProvider({ children }) {
   };
 
   return (
-    <AccountProfileContext.Provider value={{ ...profile, name, saveName }}>
-      {children}
-    </AccountProfileContext.Provider>
+    <AccountProfileContext.Provider value={{ ...profile, name, saveName }}>{children}</AccountProfileContext.Provider>
   );
 }
 
