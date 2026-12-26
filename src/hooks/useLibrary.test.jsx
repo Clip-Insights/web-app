@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
+import { toast } from 'sonner';
 import { useLibraryState } from './useLibrary';
 
 const request = vi.fn();
@@ -121,6 +122,52 @@ describe('library operations', () => {
     request.mockRejectedValue({ response: { data: { message: 'Limit reached' } } });
     await act(async () => { problem = await result.current.upload(pdf); });
     expect(problem).toBe('Limit reached');
+  });
+});
+
+describe('folder names', () => {
+  const ready = async () => {
+    const hook = renderHook(() => useLibraryState());
+    await waitFor(() => expect(hook.result.current.status).toBe('ready'));
+    return hook;
+  };
+  const writes = () => request.mock.calls.map(([config]) => config).filter(config => config.method !== 'get');
+
+  it.each(['Chem', 'chem', '  CHEM  '])('refuses to create “%s” when “Chem” exists', async name => {
+    const { result } = await ready();
+    await act(async () => { await expect(result.current.createFolder(name)).rejects.toThrow('You already have a folder called “Chem”.'); });
+    expect(writes()).toEqual([]);
+    expect(result.current.folders).toHaveLength(1);
+  });
+
+  it('finds an older folder that was saved with spaces around its name', async () => {
+    foldersReply = () => ({ data: [{ id: 7, name: '   Chem ' }] });
+    const { result } = await ready();
+    await act(async () => { await expect(result.current.createFolder('Chem')).rejects.toThrow('You already have a folder called “Chem”.'); });
+  });
+
+  it('refuses to rename a folder to another folder’s name, but lets it change its own capitals', async () => {
+    foldersReply = () => ({ data: [{ id: 7, name: 'Chem' }, { id: 8, name: 'Physics' }] });
+    const { result } = await ready();
+    await act(async () => { await expect(result.current.renameFolder(8, 'chem')).rejects.toThrow('You already have a folder called “Chem”.'); });
+    expect(writes()).toEqual([]);
+    await act(async () => { await result.current.renameFolder(7, 'CHEM'); });
+    expect(writes().map(config => config.data)).toEqual([{ folder_id: 7, new_name: 'CHEM' }]);
+  });
+
+  it('announces the name the server saved', async () => {
+    const { result } = await ready();
+    request.mockImplementation(async () => ({ data: { id: 9, name: 'Physics (1)' } }));
+    await act(async () => { await result.current.createFolder('Physics'); });
+    expect(toast.success).toHaveBeenCalledWith('Folder “Physics (1)” created');
+  });
+
+  it('shows the name the server saved after a rename', async () => {
+    const { result } = await ready();
+    request.mockImplementation(async () => ({ data: { success: true, new_folder_name: 'Physics (1)' } }));
+    await act(async () => { await result.current.renameFolder(7, 'Physics'); });
+    expect(result.current.folders[0].name).toBe('Physics (1)');
+    expect(toast.success).toHaveBeenCalledWith('Folder renamed to Physics (1)');
   });
 });
 

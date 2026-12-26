@@ -62,6 +62,19 @@ export function withTones(folders) {
   return folders.map(folder => ({ ...folder, tone: TONES[order.indexOf(folder) % TONES.length] }));
 }
 
+export class FolderNameTakenError extends Error {
+  constructor(name) {
+    super(`You already have a folder called “${name}”. Choose another name.`);
+    this.name = 'FolderNameTakenError';
+  }
+}
+
+export function assertFolderNameFree(folders, name, renamedId = null) {
+  const key = (value) => value.trim().toLowerCase();
+  const taken = folders.find(folder => !sameId(folder.id, renamedId) && key(folder.name) === key(name));
+  if (taken) throw new FolderNameTakenError(taken.name.trim());
+}
+
 export const DRAG_TYPE = 'application/x-clip-files';
 export const isFileDrag = (event) => Array.from(event.dataTransfer?.types ?? []).includes(DRAG_TYPE);
 export function draggedIds(event) {

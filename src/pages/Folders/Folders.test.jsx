@@ -59,6 +59,25 @@ describe('folders with the same name', () => {
   });
 });
 
+describe('naming a new folder', () => {
+  it('explains that the name is taken, then accepts another one', async () => {
+    const user = userEvent.setup();
+    await show();
+    request.mockImplementation(async config => (config.method === 'post' ? { data: { id: 9, name: config.data.name, created_date: '2024-03-01' } } : reply(config)));
+    await user.click(screen.getByRole('button', { name: 'New folder' }));
+    const input = await screen.findByLabelText('Folder name');
+    await user.type(input, '  chemistry ');
+    await user.click(screen.getByRole('button', { name: 'Create folder' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('You already have a folder called “Chemistry”. Choose another name.');
+    expect(calls('post')).toHaveLength(0);
+    await user.type(input, 'lab');
+    expect(screen.queryByRole('alert')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Create folder' }));
+    await screen.findByRole('link', { name: 'chemistry lab' });
+    expect(calls('post').map(config => config.data)).toEqual([{ name: 'chemistry lab' }]);
+  });
+});
+
 describe('folder delete confirmation', () => {
   it('names the folder and its file count, and Cancel or Escape sends nothing', async () => {
     const user = userEvent.setup();

@@ -19,7 +19,7 @@ const GOOGLE_FAILED = "Google sign-up didn’t work. Try again, or sign up with 
 function FreePlanSummary() {
   const { data } = useAsyncResource(fetchPlans);
   const free = data?.find(plan => plan.slug === 'free');
-  const seePlans = <a href="https://clipinsights.org/pricing" className="rounded-sm font-medium text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring">See plans</a>;
+  const seePlans = <a href="https://clipinsights.org/pricing" className="inline-flex min-h-6 items-center rounded-sm font-medium text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring">See plans</a>;
 
   return (
     <>
@@ -112,7 +112,7 @@ const Signup = () => {
           <AuthSubmit busy={loading}>{loading ? 'Creating account…' : paid ? 'Create account and continue' : 'Create free account'}</AuthSubmit>
         </fieldset>
       </form>
-      <p className="mt-4 text-xs leading-5 text-muted-foreground">By creating an account, you agree to our <a href="https://clipinsights.org/terms" className="rounded-sm underline underline-offset-2 hover:text-foreground focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring">Terms</a> and <a href="https://clipinsights.org/privacy" className="rounded-sm underline underline-offset-2 hover:text-foreground focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring">Privacy Policy</a>.</p>
+      <p className="mt-4 text-xs leading-5 text-muted-foreground">By creating an account, you agree to our <a href="https://clipinsights.org/terms" className="inline-flex min-h-6 items-center rounded-sm underline underline-offset-2 hover:text-foreground focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring">Terms</a> and <a href="https://clipinsights.org/privacy" className="inline-flex min-h-6 items-center rounded-sm underline underline-offset-2 hover:text-foreground focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring">Privacy Policy</a>.</p>
       <p className="mt-6 text-center text-sm text-muted-foreground">Already have an account? <Link to={withPlanSelection("/login", selection)} className="auth-inline-link rounded-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring">Sign in</Link></p>
     </AuthLayout>
   );

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import MovePopup from './MovePopup';
+import { FolderNameTakenError } from '@/lib/library';
 
 describe('MovePopup', () => {
   it('lets someone with no folders name one and moves the file into it', async () => {
@@ -32,6 +33,13 @@ describe('MovePopup', () => {
     expect((await screen.findByRole('alert')).textContent).toMatch(/couldn’t be created/);
     expect(onSelect).not.toHaveBeenCalled();
     expect(screen.getByLabelText('New folder name').value).toBe('Physics');
+  });
+
+  it('says when the new folder’s name is already taken', async () => {
+    const user = userEvent.setup();
+    render(<MovePopup folders={[]} onSelect={vi.fn()} onCancel={vi.fn()} onCreateFolder={vi.fn().mockRejectedValue(new FolderNameTakenError('Physics'))} />);
+    await user.type(screen.getByLabelText('New folder name'), 'physics{Enter}');
+    expect((await screen.findByRole('alert')).textContent).toBe('You already have a folder called “Physics”. Choose another name.');
   });
 
   it('offers a new folder below the existing ones', async () => {
