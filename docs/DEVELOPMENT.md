@@ -92,7 +92,7 @@ scripts/        # bootstrap, verify, check, test-e2e, http-contract.mjs, release
 - All HTTP goes through `src/services/*` (`getApiUrl` in `src/services/apiService.js` and `authRequest` from `useAuth()`).
 - Auth is centralized in `src/context/AuthContext.jsx` — read auth state/actions via `useAuth()`; never duplicate token logic.
 - Styling uses **Tailwind CSS v4** utilities in `src/index.css` and brand CSS variables in `src/styles/theme.css` (there is no `tailwind.config.js`).
-- Surface user feedback and API errors via **`sonner`** (`src/services/Utils.jsx`) — never fail silently and never use `alert()`.
+- Surface user feedback and API errors via **`sonner`** — never fail silently and never use `alert()`.
 
 ## Common failures and reproduction commands
 

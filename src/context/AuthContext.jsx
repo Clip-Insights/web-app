@@ -1,8 +1,8 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import SessionLoading from '../components/Loading/SessionLoading';
 import PropTypes from 'prop-types';
+import { toast } from 'sonner';
 import { apiRequest, logoutSession, refreshSession } from '../services/apiService';
-import { handleError, handleSuccess } from '../services/Utils';
 import { storePendingActivation } from '../lib/pendingActivation';
 import { withRefreshLock } from './authLock';
 import { AuthContext } from './useAuth';
@@ -142,16 +142,16 @@ export function AuthProvider({ children }) {
     }
 
     if (!refreshToRevoke) {
-      handleSuccess('Logged out successfully!');
+      toast.success('Logged out successfully!');
       return;
     }
 
     try {
       await logoutSession(refreshToRevoke, accessToken);
-      handleSuccess('Logged out successfully!');
+      toast.success('Logged out successfully!');
     } catch (error) {
       console.error('Logout error:', error.message);
-      handleError('You have been logged out locally.');
+      toast.error('You have been logged out locally.');
     }
   }, [clearLocalSession, clearSession]);
 
