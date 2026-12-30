@@ -2,7 +2,7 @@
 
 This runbook defines L3 ongoing operations for `Clip-Insights/web-app`: weekly verification metrics review, intermittent/flaky test governance, pinned dependency and workflow updates, escaped incident handling, and clean-clone onboarding readiness.
 
-See also: [VALIDATION.md](VALIDATION.md) · [DEVELOPMENT.md](DEVELOPMENT.md) · [RELEASE_AND_RECOVERY.md](RELEASE_AND_RECOVERY.md) · [AGENTS.md](../AGENTS.md) · [scripts/factory/README.md](../scripts/factory/README.md).
+See also: [VALIDATION.md](VALIDATION.md) · [DEVELOPMENT.md](DEVELOPMENT.md) · [RELEASE_AND_RECOVERY.md](RELEASE_AND_RECOVERY.md) · [ENGINEERING.md](../ENGINEERING.md) · [scripts/factory/README.md](../scripts/factory/README.md).
 
 ## 1. Ownership and Policy Baseline
 

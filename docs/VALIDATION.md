@@ -74,7 +74,7 @@ Keep legacy `/api/userspace/files/` and `/api/userspace/storage-info/` aliases a
 | Auth | `@anaswaleedtahir` | `src/context/`, `src/services/authService.js`, login and signup tests |
 | Billing | `@zubayr-ahmad` | `src/pages/Pricing/`, `src/services/billingService.js`, `src/services/paddle.js`, `src/hooks/usePlanActivation.js` and tests |
 | Files | `@anaswaleedtahir` | `src/services/fileService.js`, `src/context/LibraryContext.jsx`, Files and Folders tests |
-| CI, release & operations | `@zubayr-ahmad`, `@anaswaleedtahir` | `.github/`, `scripts/`, `prek.toml`, `docs/VALIDATION.md`, `docs/RELEASE_AND_RECOVERY.md`, `docs/OPERATIONS.md`, `AGENTS.md` |
+| CI, release & operations | `@zubayr-ahmad`, `@anaswaleedtahir` | `.github/`, `scripts/`, `prek.toml`, `docs/VALIDATION.md`, `docs/RELEASE_AND_RECOVERY.md`, `docs/OPERATIONS.md`, `ENGINEERING.md` |
 
 ## Deployment, recovery, and operations
 
