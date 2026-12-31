@@ -16,7 +16,6 @@ import StorageByFolder from '../../components/Dashboard/StorageByFolder';
 import SetupChecklist from '../../components/Dashboard/SetupChecklist';
 import ResourceError from '../../components/Feedback/ResourceError';
 import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
 
 const greetingForNow = () => {
   const hour = new Date().getHours();
@@ -95,22 +94,18 @@ const Dashboard = () => {
       {noFiles ? (
         <SetupChecklist uploading={uploading} onUpload={() => uploadInput.current?.click()} />
       ) : (
-        <div
-          className={cn(
-            'grid gap-8',
-            library.status !== 'error' &&
-              'lg:grid-cols-[minmax(0,1fr)_240px] xl:grid-cols-[minmax(0,1fr)_260px] xl:gap-10'
-          )}
-        >
-          <div className="min-w-0 space-y-6">
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_280px] lg:items-start lg:gap-8 xl:grid-cols-[minmax(0,1fr)_300px] xl:gap-10">
+          <div className="min-w-0">
             {library.status === 'error' ? (
               <ResourceError title="Your files couldn’t load" onRetry={library.retry} />
             ) : (
               <RecentlySaved library={library} />
             )}
-            <UsageStrip account={account} plans={plans.data} />
           </div>
-          {library.status !== 'error' && <StorageByFolder library={library} />}
+          <div className="min-w-0 divide-y divide-border overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10">
+            <UsageStrip account={account} plans={plans.data} embedded />
+            {library.status !== 'error' && <StorageByFolder library={library} embedded />}
+          </div>
         </div>
       )}
     </div>

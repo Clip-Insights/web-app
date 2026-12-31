@@ -334,6 +334,42 @@ describe('continue studying', () => {
   });
 });
 
+describe('the account card', () => {
+  const cardAround = (element) => element.closest('.rounded-xl.bg-card.ring-1');
+
+  it('stacks usage above the storage breakdown in one card, apart from the files', async () => {
+    show();
+    const files = await screen.findByRole('region', { name: 'Continue studying' });
+    const usage = await strip();
+    const space = screen.getByRole('region', { name: 'Where your storage goes' });
+    const card = cardAround(usage);
+    expect(card).toBeTruthy();
+    expect(card).not.toBe(usage);
+    expect(cardAround(space)).toBe(card);
+    expect([...card.children]).toEqual([usage, space]);
+    expect(usage.compareDocumentPosition(space) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(card.contains(files)).toBe(false);
+    expect(files.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('keeps the usage error and the storage breakdown in the same card, without a card inside it', async () => {
+    fetchMyPlan.mockRejectedValue(new Error('Offline'));
+    request.mockImplementation(async (config) => {
+      if (config.url.includes('storage-info')) throw new Error('Offline');
+      return respond(config);
+    });
+    show();
+    const alert = (await screen.findByRole('heading', { name: 'Your usage couldn’t load' })).closest('[role="alert"]');
+    const space = await screen.findByRole('region', { name: 'Where your storage goes' });
+    const card = cardAround(alert);
+    expect(card).toBeTruthy();
+    expect(card).not.toBe(alert);
+    expect([...card.children]).toEqual([alert, space]);
+    expect(alert.classList.contains('ring-1')).toBe(false);
+    expect(await screen.findByRole('article', { name: 'Cells' })).toBeTruthy();
+  });
+});
+
 describe('an empty library', () => {
   beforeEach(() => {
     library = { folders: [], files: [] };
