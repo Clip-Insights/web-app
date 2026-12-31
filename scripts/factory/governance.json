@@ -63,6 +63,8 @@
   "runbooks": [
     "README.md",
     "AGENTS.md",
+    "CLAUDE.md",
+    "ENGINEERING.md",
     "docs/DEVELOPMENT.md",
     "docs/VALIDATION.md",
     "docs/RELEASE_AND_RECOVERY.md",

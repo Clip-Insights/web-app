@@ -87,7 +87,7 @@ e2e/            # Playwright real-browser journeys (dashboard-files.spec.js)
 scripts/        # bootstrap, verify, check, test-e2e, http-contract.mjs, release-qualify.mjs, factory/
 ```
 
-**Conventions worth knowing** (full standards in [AGENTS.md](../AGENTS.md)):
+**Conventions worth knowing** (full standards in [ENGINEERING.md](../ENGINEERING.md)):
 
 - All HTTP goes through `src/services/*` (`getApiUrl` in `src/services/apiService.js` and `authRequest` from `useAuth()`).
 - Auth is centralized in `src/context/AuthContext.jsx` — read auth state/actions via `useAuth()`; never duplicate token logic.

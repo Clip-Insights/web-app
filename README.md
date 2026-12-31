@@ -67,6 +67,6 @@ To run all pre-commit hooks manually: `prek run --all-files`.
 
 ## Explore further
 
-[Detailed architecture](./ARCHITECTURE.md) · [Development guide](./docs/DEVELOPMENT.md) · [Validation baseline](./docs/VALIDATION.md) · [Release and recovery](./docs/RELEASE_AND_RECOVERY.md) · [Operations and governance](./docs/OPERATIONS.md) · [Agent & coding standards](./AGENTS.md)
+[Detailed architecture](./ARCHITECTURE.md) · [Development guide](./docs/DEVELOPMENT.md) · [Validation baseline](./docs/VALIDATION.md) · [Release and recovery](./docs/RELEASE_AND_RECOVERY.md) · [Operations and governance](./docs/OPERATIONS.md) · [Agent & coding standards](./ENGINEERING.md)
 
 Part of [Clip Insights](https://github.com/Clip-Insights): [Chrome extension](https://github.com/Clip-Insights/chrome-extension) · [backend](https://github.com/Clip-Insights/backend) · [public website](https://github.com/Clip-Insights/main-site).
