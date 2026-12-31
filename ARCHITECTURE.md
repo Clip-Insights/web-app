@@ -1,6 +1,6 @@
 # Web app architecture
 
-The [Clip Insights web app](https://app.clipinsights.org) is the account dashboard for documents saved from the browser extension. It is a React 18 single-page application built with Vite, JavaScript, and Tailwind CSS.
+The [Clip Insights web app](https://app.clipinsights.org) is the account dashboard for documents saved from the browser extension. It is a React 19 single-page application built with Vite, JavaScript, and Tailwind CSS.
 
 ## Application flow
 
