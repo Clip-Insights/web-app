@@ -7,7 +7,7 @@ import { UNFILED, formatBytes, sharePercent, storageBreakdown } from '@/lib/libr
 
 const SHOWN = 5;
 
-export default function StorageByFolder({ library }) {
+export default function StorageByFolder({ library, embedded = false }) {
   const { unfiled, total } = storageBreakdown(library.folders, library.files);
   const entries = [
     ...library.folders.map((folder) => ({
@@ -36,7 +36,10 @@ export default function StorageByFolder({ library }) {
 
   return (
     <Collapsible asChild>
-      <section aria-labelledby="space-title" className="border-t pt-2 lg:border-t-0 lg:pt-0">
+      <section
+        aria-labelledby="space-title"
+        className={embedded ? 'px-4 py-3.5' : 'border-t pt-2 lg:border-t-0 lg:pt-0'}
+      >
         <div className="flex min-h-11 items-center justify-between gap-2">
           <div className="min-w-0">
             <h2 id="space-title" className="text-xs font-medium text-muted-foreground">
@@ -51,7 +54,7 @@ export default function StorageByFolder({ library }) {
             )}
           </div>
           {entries.length > 0 && (
-            <CollapsibleTrigger className="group inline-flex min-h-11 shrink-0 items-center gap-1 rounded-md px-2 text-xs font-medium text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 md:min-h-8 [@media(pointer:coarse)]:min-h-11">
+            <CollapsibleTrigger className="group -mr-2 inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg px-2 text-xs font-medium text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 md:min-h-8 [@media(pointer:coarse)]:min-h-11">
               Details
               <ChevronDown
                 aria-hidden="true"
@@ -61,7 +64,7 @@ export default function StorageByFolder({ library }) {
           )}
         </div>
         <CollapsibleContent>
-          <ul className="mt-2 space-y-3 border-t pt-3">
+          <ul className="mt-3 space-y-3 border-t pt-3">
             {shown.map((entry) => (
               <li key={entry.key}>
                 <div className="flex items-center justify-between gap-3 text-xs">
@@ -101,4 +104,4 @@ export default function StorageByFolder({ library }) {
   );
 }
 
-StorageByFolder.propTypes = { library: PropTypes.object.isRequired };
+StorageByFolder.propTypes = { library: PropTypes.object.isRequired, embedded: PropTypes.bool };

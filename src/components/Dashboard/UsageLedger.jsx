@@ -128,7 +128,7 @@ export default function UsageLedger({ account, plans, nowMs }) {
               <th
                 role="rowheader"
                 scope="row"
-                className="col-start-1 row-start-1 text-left align-middle font-medium @2xl:px-4 @2xl:py-3.5"
+                className="col-start-1 row-start-1 min-w-0 text-left align-middle font-medium @2xl:px-4 @2xl:py-3.5"
               >
                 <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   {row.name}
