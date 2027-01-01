@@ -17,6 +17,7 @@ import { fetchPlans, formatStorage } from '../../services/planService';
 import {
   cancelSubscription,
   createCheckout,
+  createPortalSession,
   fetchBillingCatalog,
   fetchSubscription,
   releaseCheckout,
@@ -34,7 +35,9 @@ const PAID_CTA_NOTE = 'Checkout is on its way — paid plans open soon.';
 const SUBSCRIPTION_ACTIVE_CONFLICT = 'You already have an active subscription. Your plan details have been refreshed.';
 const CHECKOUT_PENDING_CONFLICT = 'A checkout is already in progress. Check your plan status before trying again.';
 
-const ACTIVE_SUBSCRIPTION_STATUSES = new Set(['active', 'trialing']);
+const PORTAL_FAILED = 'The billing page couldn’t be opened. Please try again.';
+
+const ACTIVE_SUBSCRIPTION_STATUSES = new Set(['active', 'trialing', 'past_due']);
 const isActiveSubscription = (subscription) =>
   Boolean(subscription && ACTIVE_SUBSCRIPTION_STATUSES.has(subscription.status));
 
@@ -179,17 +182,20 @@ function PlanAction({
           <Check className="size-4" aria-hidden="true" />
           Your current plan
         </p>
-        {isPaid && hasActiveSubscription && !subscription?.cancel_at_period_end && (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={onCancel}
-            disabled={cancelBusy || checkoutPending}
-            className="w-full text-muted-foreground hover:text-destructive"
-          >
-            {cancelBusy ? 'Cancelling…' : 'Cancel subscription'}
-          </Button>
-        )}
+        {isPaid &&
+          hasActiveSubscription &&
+          subscription?.status !== 'past_due' &&
+          !subscription?.cancel_at_period_end && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={onCancel}
+              disabled={cancelBusy || checkoutPending}
+              className="w-full text-muted-foreground hover:text-destructive"
+            >
+              {cancelBusy ? 'Cancelling…' : 'Cancel subscription'}
+            </Button>
+          )}
         {isPaid && hasActiveSubscription && subscription?.cancel_at_period_end && (
           <p className="text-center text-xs text-warning">
             {endLabel ? `Ends ${endLabel}; won’t renew` : 'Ends at period end; won’t renew'}
@@ -514,6 +520,7 @@ function PlansAndBilling() {
   const [planChecking, setPlanChecking] = useState(() => account?.plan?.status === 'ready');
   const [billingError, setBillingError] = useState(false);
   const [cancelBusy, setCancelBusy] = useState(false);
+  const [portalBusy, setPortalBusy] = useState(false);
   const [confirmingCancel, setConfirmingCancel] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
@@ -551,7 +558,8 @@ function PlansAndBilling() {
   const sharedPlan = account?.plan;
   const currentSlug = sharedPlan?.data?.slug ?? null;
   const activeSubscription = isActiveSubscription(subscription);
-  const needsBillingHelp = ['paused', 'past_due'].includes(subscription?.status);
+  const paused = subscription?.status === 'paused';
+  const pastDue = subscription?.status === 'past_due';
   const activeSubscriptionSlug = activeSubscription
     ? subscription.plan_slug || (currentSlug && currentSlug !== 'free' ? currentSlug : null)
     : null;
@@ -639,7 +647,7 @@ function PlansAndBilling() {
       accountError ||
       billingError ||
       activeSubscription ||
-      needsBillingHelp ||
+      paused ||
       paymentPending ||
       serverSubscriptionConflict
     )
@@ -726,6 +734,18 @@ function PlansAndBilling() {
     }
   };
 
+  const openPortal = async (link) => {
+    setPortalBusy(true);
+    try {
+      const links = await createPortalSession(authRequest);
+      window.location.assign(links[link]);
+    } catch (e) {
+      toast.error(e?.response?.data?.error || PORTAL_FAILED);
+    } finally {
+      setPortalBusy(false);
+    }
+  };
+
   const requestCancel = () => {
     if (!cancelBusy && !checkoutLocked) setConfirmingCancel(true);
   };
@@ -779,7 +799,7 @@ function PlansAndBilling() {
         hasActiveSubscription={activeSubscription}
         busy={busyPlan === plan.slug}
         detailsLoading={catalogLoading || accountLoading}
-        accountError={accountError || billingError || needsBillingHelp}
+        accountError={accountError || billingError || paused}
         cancelBusy={cancelBusy}
         checkoutPending={checkoutLocked}
         paymentPending={paymentPending}
@@ -901,18 +921,26 @@ function PlansAndBilling() {
           </Notice>
         </div>
       )}
-      {needsBillingHelp && (
+      {(paused || pastDue) && (
         <div className="mb-6">
           <Notice
-            tone="info"
+            tone={pastDue ? 'error' : 'info'}
             action={
-              <a className="underline" href="https://clipinsights.org/contact">
-                Contact support
-              </a>
+              <div className="flex flex-wrap items-center gap-4">
+                {pastDue && (
+                  <Button onClick={() => openPortal('updatePaymentMethodUrl')} disabled={portalBusy}>
+                    Update payment method
+                  </Button>
+                )}
+                <Button variant="outline" onClick={() => openPortal('overviewUrl')} disabled={portalBusy}>
+                  Manage subscription
+                </Button>
+              </div>
             }
           >
-            Your subscription is {subscription.status === 'paused' ? 'paused' : 'past due'}. Resolve it before starting
-            a new plan.
+            {pastDue
+              ? 'Your last renewal payment failed. You keep your plan while our payment provider, Paddle, tries again. Update your payment method to avoid losing it.'
+              : 'Your subscription is paused. Resolve it before starting a new plan.'}
           </Notice>
         </div>
       )}
@@ -958,6 +986,7 @@ function PlansAndBilling() {
               <Notice
                 tone="info"
                 action={
+                  !pastDue &&
                   !subscription?.cancel_at_period_end && (
                     <Button variant="outline" size="sm" onClick={requestCancel} disabled={cancelBusy || checkoutLocked}>
                       {cancelBusy ? 'Cancelling…' : 'Cancel subscription'}

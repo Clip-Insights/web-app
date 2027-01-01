@@ -8,6 +8,7 @@ import billingContract from '../../../contracts/http/billing.json';
 import {
   cancelSubscription,
   createCheckout,
+  createPortalSession,
   fetchBillingCatalog,
   fetchSubscription,
   releaseCheckout,
@@ -41,6 +42,7 @@ vi.mock('../../services/billingService', () => ({
   fetchSubscription: vi.fn(),
   createCheckout: vi.fn(),
   cancelSubscription: vi.fn(),
+  createPortalSession: vi.fn(),
   releaseCheckout: vi.fn(),
 }));
 vi.mock('../../services/paddle', () => ({
@@ -755,9 +757,51 @@ describe('pricing catalogue', () => {
           <Pricing />
         </MemoryRouter>
       );
-      expect(await screen.findByText(/Resolve it before starting a new plan/)).toBeTruthy();
+      expect(
+        await screen.findByText(
+          status === 'paused' ? /Resolve it before starting a new plan/ : /Your last renewal payment failed/
+        )
+      ).toBeTruthy();
       expect(screen.queryByRole('button', { name: /Upgrade to/ })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Cancel subscription' })).toBeNull();
       expect(createCheckout).not.toHaveBeenCalled();
+    });
+
+    it('keeps a past due plan current and opens the page that updates its payment method', async () => {
+      account = loaded('pro');
+      fetchPlans.mockResolvedValue([freePlan, plan, premiumPlan]);
+      fetchBillingCatalog.mockResolvedValue(fullCatalog);
+      fetchSubscription.mockResolvedValue({ plan_slug: 'pro', status: 'past_due' });
+      createPortalSession.mockResolvedValue({ overviewUrl: '#overview', updatePaymentMethodUrl: '#card' });
+      render(
+        <MemoryRouter>
+          <Pricing />
+        </MemoryRouter>
+      );
+      expect(await screen.findByText('Your current plan')).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Update payment method' }));
+      await vi.waitFor(() => expect(window.location.hash).toBe('#card'));
+      expect(createPortalSession).toHaveBeenCalledExactlyOnceWith(auth.authRequest);
+      fireEvent.click(screen.getByRole('button', { name: 'Manage subscription' }));
+      await vi.waitFor(() => expect(window.location.hash).toBe('#overview'));
+      window.location.hash = '';
+    });
+
+    it('says when the billing page cannot be opened and allows another try', async () => {
+      fetchPlans.mockResolvedValue([freePlan, plan, premiumPlan]);
+      fetchBillingCatalog.mockResolvedValue(fullCatalog);
+      fetchSubscription.mockResolvedValue({ plan_slug: 'pro', status: 'paused' });
+      createPortalSession.mockRejectedValue(new Error('Invalid billing portal response'));
+      render(
+        <MemoryRouter>
+          <Pricing />
+        </MemoryRouter>
+      );
+      const manage = await screen.findByRole('button', { name: 'Manage subscription' });
+      expect(screen.queryByRole('button', { name: 'Update payment method' })).toBeNull();
+      fireEvent.click(manage);
+      expect(await screen.findByText(/billing page couldn’t be opened/)).toBeTruthy();
+      expect(manage.disabled).toBe(false);
     });
 
     it('unlocks only after a status check confirms the other checkout ended', async () => {

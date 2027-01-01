@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import billingContract from '../../contracts/http/billing.json';
-import { cancelSubscription, createCheckout, fetchSubscription, releaseCheckout } from './billingService';
+import {
+  cancelSubscription,
+  createCheckout,
+  createPortalSession,
+  fetchSubscription,
+  releaseCheckout,
+} from './billingService';
 
 const ops = Object.fromEntries(billingContract.operations.map((operation) => [operation.id, operation]));
 const reply = (sample) => vi.fn().mockResolvedValue({ status: sample.status, data: sample.body });
@@ -72,6 +78,33 @@ describe('billing HTTP contract', () => {
 });
 
 describe('billingService', () => {
+  const card = 'https://sandbox-customer-portal.paddle.com/cpl_1?action=update_subscription_payment_method';
+  const overview = 'https://customer-portal.paddle.com/cpl_1?action=overview';
+
+  it('reads both billing portal links', async () => {
+    const authRequest = vi.fn().mockResolvedValue({
+      data: { overview_url: overview, update_payment_method_url: card },
+    });
+    await expect(createPortalSession(authRequest)).resolves.toEqual({
+      overviewUrl: overview,
+      updatePaymentMethodUrl: card,
+    });
+    expect(authRequest).toHaveBeenCalledExactlyOnceWith({
+      method: 'post',
+      url: expect.stringMatching(/\/api\/billing\/portal\/$/),
+    });
+  });
+
+  it.each([null, undefined, 'not a url', 'http://customer-portal.paddle.com/', 'https://paddle.com.evil.test/'])(
+    'refuses a billing portal link that does not lead to Paddle (%s)',
+    async (link) => {
+      const authRequest = vi.fn().mockResolvedValue({
+        data: { overview_url: overview, update_payment_method_url: link },
+      });
+      await expect(createPortalSession(authRequest)).rejects.toThrow('Invalid billing portal response');
+    }
+  );
+
   it('posts checkout_id to billing/checkout/release/', async () => {
     const authRequest = vi.fn().mockResolvedValue({ data: { released: true } });
     await releaseCheckout(authRequest, 'chk_123');
