@@ -1,27 +1,8 @@
 import PropTypes from 'prop-types';
-import { AlertTriangle, Clock } from 'lucide-react';
 import { MAX_SEGMENTS } from '@/lib/allowance';
 import { cn } from '@/lib/utils';
 
 const FILL = { ok: 'bg-primary', low: 'bg-warning', out: 'bg-destructive' };
-
-export function StatusTag({ status, className }) {
-  if (status !== 'low' && status !== 'out') return null;
-  const out = status === 'out';
-  const Icon = out ? AlertTriangle : Clock;
-  return (
-    <span
-      className={cn(
-        'inline-flex items-center gap-1 rounded-full px-1.5 py-px text-[11px] font-medium leading-4',
-        out ? 'bg-destructive/10 text-destructive' : 'bg-warning/10 text-warning',
-        className
-      )}
-    >
-      <Icon className="size-3" aria-hidden="true" />
-      {out ? 'Used up' : 'Running low'}
-    </span>
-  );
-}
 
 export function AllowanceMeter({ allowance, className }) {
   const fill = FILL[allowance.status];
@@ -60,5 +41,4 @@ const allowanceShape = PropTypes.shape({
   unit: PropTypes.string,
   resetsAt: PropTypes.string,
 });
-StatusTag.propTypes = { status: PropTypes.oneOf(['ok', 'low', 'out']), className: PropTypes.string };
 AllowanceMeter.propTypes = { allowance: allowanceShape.isRequired, className: PropTypes.string };

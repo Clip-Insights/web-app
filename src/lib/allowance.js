@@ -81,7 +81,7 @@ export function leftLabel(allowance) {
  * @param {Pick<Plan, 'monthly_price_usd'> | null | undefined} plan
  * @returns {number}
  */
-export const planPrice = (plan) => Number(plan?.monthly_price_usd) || 0;
+const planPrice = (plan) => Number(plan?.monthly_price_usd) || 0;
 
 /**
  * @param {Plan[] | null | undefined} plans

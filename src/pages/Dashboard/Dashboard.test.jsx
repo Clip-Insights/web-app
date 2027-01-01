@@ -105,9 +105,6 @@ const show = () =>
     </MemoryRouter>
   );
 const strip = async (name = 'Free plan') => (await screen.findByRole('heading', { name })).closest('section');
-const openDetails = async (user) => user.click(within(await strip()).getByRole('button', { name: 'Details' }));
-const ledgerRow = async (name) =>
-  (await screen.findByRole('rowheader', { name: new RegExp(`^${name}`) })).closest('tr');
 const warnings = (region) =>
   [...region.querySelectorAll('[data-slot="usage-warning"]')].map((chip) => chip.textContent);
 
@@ -189,16 +186,12 @@ describe('continue studying', () => {
     expect(card.compareDocumentPosition(await strip()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('shows the storage summary and reveals folders largest first when expanded', async () => {
-    const user = userEvent.setup();
+  it('shows the storage summary and its folders inline, largest first', async () => {
     show();
     const space = await screen.findByRole('region', { name: 'Where your storage goes' });
-    const details = await within(space).findByRole('button', { name: 'Details' });
+    await within(space).findByRole('link', { name: 'Biology' });
     expect(space.textContent).toContain('6.0 MB saved');
-    expect(details.getAttribute('aria-expanded')).toBe('false');
-    expect(within(space).queryByRole('link', { name: 'Biology' })).toBeNull();
-    await user.click(details);
-    expect(details.getAttribute('aria-expanded')).toBe('true');
+    expect(within(space).queryByRole('button')).toBeNull();
     expect(
       within(space)
         .getAllByRole('link')
@@ -412,24 +405,23 @@ describe('an empty library', () => {
 });
 
 describe('usage strip', () => {
-  it('shows the plan, storage and both AI allowances while collapsed', async () => {
+  it('shows the plan, storage and both AI allowances with nothing to expand', async () => {
     show();
     const usage = await strip();
     await waitFor(() => expect(usage.textContent).toMatch(/40 of 100 MB/));
     expect(usage.textContent).toMatch(/4 of 5 left/);
     expect(usage.textContent).toMatch(/20 of 20 left/);
-    expect(within(usage).getByRole('button', { name: 'Details' }).getAttribute('aria-expanded')).toBe('false');
-    expect(screen.queryByRole('table')).toBeNull();
+    expect(within(usage).getByRole('group', { name: 'Last 24 hours' })).toBeTruthy();
+    expect(within(usage).queryByRole('button')).toBeNull();
     expect(warnings(usage)).toEqual([]);
   });
 
-  it('warns at 80% used, with the reset time, while collapsed', async () => {
+  it('warns at 80% used, with the reset time', async () => {
     fetchMyPlan.mockResolvedValue(myPlan({ summary: { used: 4, limit: 5, remaining: 1, resets_at: RESET } }));
     show();
     const usage = await strip();
     expect(warnings(usage)).toHaveLength(1);
     expect(warnings(usage)[0]).toMatch(/^Summaries running low · next back \d{1,2}:40/);
-    expect(within(usage).getByRole('button', { name: 'Details' }).getAttribute('aria-expanded')).toBe('false');
   });
 
   it('names a used-up allowance and when it is back', async () => {
@@ -488,39 +480,12 @@ describe('usage strip', () => {
     await waitFor(() => expect(within(usage).queryByRole('link')).toBeNull());
   });
 
-  it('reveals the full ledger from the Details disclosure, and hides it again', async () => {
-    const user = userEvent.setup();
-    usedMb = 95;
-    show();
-    await openDetails(user);
-    const details = within(await strip()).getByRole('button', { name: 'Details' });
-    expect(details.getAttribute('aria-expanded')).toBe('true');
-    expect(within(await strip()).getByRole('group', { name: 'Last 24 hours' })).toBeTruthy();
-    const summaries = await ledgerRow('Summaries');
-    expect(summaries.textContent).toMatch(/4 of 5 left/);
-    expect(summaries.textContent).toMatch(/1 of 5 used/);
-    expect(summaries.textContent).toMatch(/Next one back: \d{1,2}:40/);
-    expect(summaries.textContent).toMatch(/25 · 5×/);
-    expect((await ledgerRow('AI chat')).textContent).toMatch(/All 20 available/);
-    const storage = await ledgerRow('Storage');
-    await waitFor(() => expect(storage.textContent).toMatch(/Running low/));
-    expect(storage.textContent).toMatch(/Kept until you delete · 5 MB per file/);
-    expect(storage.textContent).toMatch(/Doesn’t refill: delete files to free space/);
-    expect(storage.textContent).toMatch(/2 GB · 20×/);
-    expect(screen.getByRole('columnheader', { name: 'On Pro · $5/mo' })).toBeTruthy();
-    await user.click(details);
-    expect(details.getAttribute('aria-expanded')).toBe('false');
-    expect(screen.queryByRole('table')).toBeNull();
-  });
-
-  it('leaves out the next-plan column when the plan list fails', async () => {
+  it('links to all plans when the plan list fails', async () => {
     fetchPlans.mockRejectedValue(new Error('Offline'));
-    const user = userEvent.setup();
     show();
-    await openDetails(user);
-    expect((await ledgerRow('Summaries')).textContent).toMatch(/4 of 5 left/);
-    expect(screen.queryByRole('columnheader', { name: /On Pro/ })).toBeNull();
-    expect(within(await strip()).getByRole('link', { name: 'See plans' })).toBeTruthy();
+    const usage = await strip();
+    expect((await within(usage).findByRole('link', { name: 'See plans' })).getAttribute('href')).toBe('/pricing');
+    expect(usage.textContent).toMatch(/4 of 5 left/);
   });
 
   it('keeps the notes and storage when usage fails, and retries only the usage', async () => {

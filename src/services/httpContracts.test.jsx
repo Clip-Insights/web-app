@@ -23,7 +23,7 @@ import { refreshSession } from './apiService';
 import { fetchStorage } from './storageService';
 import { fetchFiles, uploadFile } from './fileService';
 import { createFolderRequest, deleteFolderRequest, fetchFolders } from './folderService';
-import { fetchMyPlan, fetchPlans, formatResetTime } from './planService';
+import { fetchMyPlan, fetchPlans } from './planService';
 import { fetchBillingCatalog } from './billingService';
 import { aiAllowance, formatClock, leftLabel } from '@/lib/allowance';
 import { parseUtcIsoTimestamp } from '@/lib/timestamp';
@@ -307,8 +307,6 @@ describe('plans_me HTTP contract (GET /api/plans/me/) and UTC timestamps / allow
     expect(parseUtcIsoTimestamp('2026-01-16T10:00:00.250+00:00')?.getTime()).toBe(
       parseUtcIsoTimestamp('2026-01-16T10:00:00.250Z')?.getTime()
     );
-    expect(formatResetTime(plusOffset, nowMs)).toBe(formatResetTime(zulu, nowMs));
-    expect(formatResetTime(plusOffset, nowMs)).toBe('in about 22 hours');
     expect(formatClock(plusOffset, nowMs)).toBe(formatClock(zulu, nowMs));
     expect(formatClock(plusOffset, nowMs)).not.toBeNull();
 
@@ -322,7 +320,6 @@ describe('plans_me HTTP contract (GET /api/plans/me/) and UTC timestamps / allow
       'nonsense',
     ]) {
       expect(parseUtcIsoTimestamp(bad)).toBeNull();
-      expect(formatResetTime(bad, nowMs)).toBeNull();
       expect(formatClock(bad, nowMs)).toBeNull();
     }
 
@@ -351,9 +348,10 @@ describe('plans_me HTTP contract (GET /api/plans/me/) and UTC timestamps / allow
     await expect(fetchMyPlan(authRequest)).rejects.toBe(authError);
   });
 
-  it('renders plans_me +00:00 timestamps and zero_limit variant accurately in UsageStrip/UsageLedger', () => {
+  it('renders plans_me +00:00 timestamps and zero_limit variant accurately in UsageStrip', () => {
     const nowMs = Date.parse(plansMeOp.success.clock);
-    const active = plansMeOp.success.body;
+    const active = structuredClone(plansMeOp.success.body);
+    Object.assign(active.usage.summary, { used: 5, remaining: 0 });
     const { unmount } = render(
       <MemoryRouter>
         <UsageStrip
@@ -376,11 +374,9 @@ describe('plans_me HTTP contract (GET /api/plans/me/) and UTC timestamps / allow
       </MemoryRouter>
     );
 
-    expect(screen.getByText('3 of 5 left')).toBeTruthy();
+    expect(screen.getByText('0 of 5 left')).toBeTruthy();
     expect(screen.getByText('14 of 15 left')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Details' }));
-    const summaryRow = screen.getByRole('rowheader', { name: /^Summaries/ }).closest('tr');
-    expect(within(summaryRow).getByText(/in about 22 hours/)).toBeTruthy();
+    expect(screen.getByText(/^Summaries used up · back \d{1,2}:\d{2}/)).toBeTruthy();
     unmount();
 
     const guest = plansMeOp.variants.zero_limit.body;
@@ -405,9 +401,8 @@ describe('plans_me HTTP contract (GET /api/plans/me/) and UTC timestamps / allow
         />
       </MemoryRouter>
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Details' }));
-    const guestSummaryRow = screen.getByRole('rowheader', { name: /^Summaries/ }).closest('tr');
-    expect(guestSummaryRow.textContent).toContain('Not included on this plan');
+    expect(screen.getAllByText('0 of 0 left')).toHaveLength(2);
+    expect(screen.getByText('Summaries used up')).toBeTruthy();
   });
 });
 

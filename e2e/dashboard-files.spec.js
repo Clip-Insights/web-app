@@ -337,6 +337,113 @@ test.describe('E2 dashboard file and error journeys', () => {
     await assertNoHorizontalOverflow(page);
   });
 
+  test('condenses the account card on phones and keeps the separate meters from 640px', async ({ page, harness }) => {
+    const { state } = harness;
+    const pro = state.plans.find((plan) => plan.slug === 'pro');
+    state.allowedSpaceBytes = 1024 * MB;
+    state.myPlan = {
+      plan: pro,
+      usage: {
+        summary: { used: 0, limit: 25, remaining: 25, resets_at: null },
+        chat: { used: 4, limit: 100, remaining: 96, resets_at: null },
+      },
+    };
+    const sizes = [12, 9, 6, 3, 1.5, 1, 0.5];
+    const id = (group, index) => `00000000-0000-4000-8000-0000000${group}000${index}`;
+    state.folders = sizes.map((_, index) => ({
+      id: id('a', index),
+      name: index === 1 ? 'A folder name far too long to fit on one line of a phone' : `Folder ${index + 1}`,
+      created_date: `2026-01-1${index}T07:00:00Z`,
+    }));
+    state.files = sizes.map((size, index) => ({
+      id: id('b', index),
+      name: `Lesson ${index + 1}.pdf`,
+      path: `https://api.e2e.invalid/storage/${index}.pdf`,
+      created_date: '2026-01-14T09:30:00Z',
+      size: size * MB,
+      folder_id: id('a', index),
+    }));
+
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto('/');
+    const usage = page.getByRole('region', { name: 'Pro plan' });
+    const space = page.getByRole('region', { name: 'Where your storage goes' });
+    // One read for all boxes: PDF covers above the card can load between two reads and move it.
+    const boxes = async (...locators) => {
+      const handles = await Promise.all(locators.map((locator) => locator.elementHandle()));
+      return page.evaluate((elements) => elements.map((element) => element.getBoundingClientRect().toJSON()), handles);
+    };
+    const middle = ({ y, height }) => y + height / 2;
+    const meters = usage.locator('[data-slot="allowance-meter"]');
+    const segments = space.locator('[data-slot="storage-segments"] > span');
+    await expect(space.getByRole('link')).toHaveCount(6);
+
+    for (const width of [320, 375, 639]) {
+      await page.setViewportSize({ width, height: 812 });
+      await assertNoHorizontalOverflow(page);
+      await expect(meters.filter({ visible: true })).toHaveCount(1);
+      const [card, plan, storageLabel, storage, bar, summaries, chat, title, total] = await boxes(
+        usage,
+        usage.getByRole('heading', { name: 'Pro plan' }),
+        usage.getByText('Storage', { exact: true }),
+        usage.getByText('33 MB of 1 GB'),
+        meters.filter({ visible: true }),
+        usage.getByText('25 of 25 left'),
+        usage.getByText('96 of 100 left'),
+        space.getByRole('heading'),
+        space.getByText('33.0 MB saved')
+      );
+      expect(plan.x - card.x).toBeCloseTo(16, 0);
+      expect(card.x + card.width - storage.x - storage.width).toBeCloseTo(16, 0);
+      expect(storageLabel.x).toBeGreaterThanOrEqual(plan.x + plan.width);
+      expect(storage.x).toBeGreaterThanOrEqual(storageLabel.x + storageLabel.width);
+      expect(Math.abs(middle(plan) - middle(storage))).toBeLessThan(3);
+
+      expect(bar.y).toBeGreaterThan(storage.y + storage.height);
+      expect(bar.width).toBeCloseTo(card.width - 32, 0);
+      await expect(usage.getByText('25 of 25 left')).toHaveCSS('font-size', '15px');
+      expect(summaries.y).toBe(chat.y);
+      expect(chat.x).toBeGreaterThan(card.x + card.width / 2);
+      expect(Math.abs(title.y - total.y)).toBeLessThan(5);
+      expect(total.x).toBeGreaterThanOrEqual(title.x + title.width);
+    }
+
+    await expect(segments).toHaveCount(6);
+    const painted = await segments.evaluateAll((elements) =>
+      elements.map((element) => {
+        const { left, right, width, height } = element.getBoundingClientRect();
+        return { left, right, width, height, color: getComputedStyle(element).backgroundColor };
+      })
+    );
+    painted.forEach((segment, index) => {
+      expect(segment.height).toBe(8);
+      expect(segment.width / painted[0].width).toBeCloseTo([12, 9, 6, 3, 1.5, 1.5][index] / 12, 1);
+      if (index > 0) expect(segment.left - painted[index - 1].right).toBeCloseTo(2, 1);
+    });
+    const dots = await space
+      .getByRole('link')
+      .evaluateAll((links) => links.map((link) => getComputedStyle(link.firstElementChild).backgroundColor));
+    expect(dots).toEqual(painted.map(({ color }) => color));
+    expect(new Set(dots).size).toBe(6);
+    await expect(space.getByRole('link').last()).toHaveText('2 more folders');
+
+    for (const width of [640, 1280]) {
+      await page.setViewportSize({ width, height: 800 });
+      await expect(meters.filter({ visible: true })).toHaveCount(3);
+      await expect(segments.filter({ visible: true })).toHaveCount(0);
+      const [title, total] = await boxes(space.getByRole('heading'), space.getByText('33.0 MB saved'));
+      expect(total.y).toBeGreaterThanOrEqual(title.y + title.height);
+      await assertNoHorizontalOverflow(page);
+    }
+
+    await page.setViewportSize({ width: 375, height: 812 });
+    const rows = space.getByRole('listitem');
+    const [second] = await boxes(rows.nth(1));
+    expect(second.height).toBeGreaterThanOrEqual(24);
+    await rows.nth(1).click({ position: { x: second.width - 4, y: second.height / 2 } });
+    await expect(page).toHaveURL(new RegExp(`/files/${state.folders[1].id}$`));
+  });
+
   test('strict host isolation aborts and records unexpected external host requests', async ({ page, harness }) => {
     await page.goto('/files');
     await expect(page.getByRole('heading', { level: 1 })).toContainText('All files· 2');
