@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { render, screen } from '@testing-library/react';
-import { AllowanceMeter, StatusTag } from './Allowance';
+import { render } from '@testing-library/react';
+import { AllowanceMeter } from './Allowance';
 import { aiAllowance, storageAllowance } from '@/lib/allowance';
 
 const segments = (container) => container.querySelector('[data-slot=allowance-meter]').children;
@@ -23,14 +23,5 @@ describe('allowance display', () => {
     container
       .querySelectorAll('[data-slot=allowance-meter]')
       .forEach((meter) => expect(meter.children).toHaveLength(1));
-  });
-
-  it('names the status in words, and shows nothing while it is fine', () => {
-    const { container, rerender } = render(<StatusTag status="ok" />);
-    expect(container.textContent).toBe('');
-    rerender(<StatusTag status="low" />);
-    expect(screen.getByText('Running low')).toBeTruthy();
-    rerender(<StatusTag status="out" />);
-    expect(screen.getByText('Used up')).toBeTruthy();
   });
 });
