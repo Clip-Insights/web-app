@@ -8,6 +8,7 @@ import { parseBillingCatalogResponse, parseCheckoutConfig, parseSubscriptionResp
  * @typedef {import('./httpContracts').Subscription} Subscription
  * @typedef {import('./httpContracts').CheckoutConfig} Checkout
  * @typedef {{ msg: string | undefined }} CancelSubscriptionResponse
+ * @typedef {{ overviewUrl: string, updatePaymentMethodUrl: string }} PortalLinks
  */
 
 /**
@@ -76,4 +77,30 @@ export async function cancelSubscription(authRequest) {
   const response = await authRequest({ method: 'post', url: getApiUrl('billing/cancel/') });
   const msg = response.data?.msg;
   return { msg: typeof msg === 'string' ? msg : undefined };
+}
+
+/**
+ * @param {unknown} value
+ * @returns {string}
+ */
+function paddleUrl(value) {
+  const url = typeof value === 'string' && URL.canParse(value) ? new URL(value) : null;
+  if (url?.protocol !== 'https:' || !url.hostname.endsWith('.paddle.com')) {
+    throw new Error('Invalid billing portal response');
+  }
+  return url.href;
+}
+
+/**
+ * Temporary, signed-in links to Paddle's billing pages. Open one at once; never store it.
+ *
+ * @param {AuthRequest} authRequest
+ * @returns {Promise<PortalLinks>}
+ */
+export async function createPortalSession(authRequest) {
+  const response = await authRequest({ method: 'post', url: getApiUrl('billing/portal/') });
+  return {
+    overviewUrl: paddleUrl(response.data?.overview_url),
+    updatePaymentMethodUrl: paddleUrl(response.data?.update_payment_method_url),
+  };
 }
