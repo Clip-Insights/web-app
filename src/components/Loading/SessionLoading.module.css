@@ -1,0 +1,25 @@
+@media (prefers-reduced-motion: no-preference) {
+  .lines path {
+    stroke-dasharray: 18 24;
+    animation: draw-and-release 1.65s cubic-bezier(0.45, 0, 0.25, 1) infinite backwards;
+  }
+  .lines path:nth-child(2) {
+    animation-delay: 0.14s;
+  }
+  .lines path:nth-child(3) {
+    animation-delay: 0.28s;
+  }
+}
+
+@keyframes draw-and-release {
+  from {
+    stroke-dashoffset: 19.6;
+  }
+  40%,
+  56% {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -22.4;
+  }
+}
